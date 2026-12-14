@@ -260,7 +260,7 @@ function Bar() {
       <div className="bar-head">
         <Rise><h2 id="bar-title">A taskbar of its own</h2></Rise>
         <Rise i={1}>
-          <p className="lead">On Windows, Crest can take the place of the taskbar. Turn it off, or quit Crest, and Windows' own comes back. Off by default, and not in the Microsoft Store version for now.</p>
+          <p className="lead">On Windows, Crest can take the place of the taskbar. Turn it off, or quit Crest, and Windows' own comes back. Off by default, in the Microsoft Store version too.</p>
         </Rise>
       </div>
       <Rise className="bar-strip">

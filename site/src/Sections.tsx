@@ -202,7 +202,7 @@ const SYSTEMS: { id: string; name: string; steps: React.ReactNode[]; ways: Way[]
       "Point at the top of the screen, or press Ctrl + Alt + Space. For Crest's taskbar, turn it on in Settings, Taskbar.",
     ],
     ways: [
-      { name: "Microsoft Store", text: "Crest Island, signed by Microsoft and kept up to date by the Store. Crest's own taskbar is not in this version for now.", cta: "Open the Store page", href: STORE },
+      { name: "Microsoft Store", text: "Crest Island, signed by Microsoft and kept up to date by the Store. It has Crest's taskbar too, without its glass and the Windows keys.", cta: "Open the Store page", href: STORE },
       { name: "Installer", text: "Crest_x.y.z_x64-setup.exe, or the arm64 one on a Windows on ARM PC. Installs for your user only, no admin rights, and updates itself.", cta: "Latest release", href: RELEASES },
       { name: "Portable zip", text: "Crest-x.y.z-Portable-x64.zip. Unzip it anywhere you can write to and run Crest.exe. Nothing is installed and the data stays in a folder next to it.", cta: "Latest release", href: RELEASES },
     ],
