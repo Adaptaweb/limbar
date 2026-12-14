@@ -352,6 +352,8 @@
  "Höhe": "高さ",
  "Hover": "ホバー",
  "Hover-Verzögerung": "ホバーの遅延",
+ "Im Vollbild nur mit Klick": "全画面時はクリックで開く",
+ "Solange eine App im Vollbild vorne ist, etwa ein Spiel, öffnet nur ein Klick die Notch; beim Darüberfahren zeigt sie sich nur": "ゲームなど全画面のアプリが前面にある間は、クリックでだけノッチが開きます。ホバーではのぞくだけです",
  "Ein Teil öffnet sein Tool": "要素がそのツールを開く",
  "Ein Klick auf einen Teil der geschlossenen Notch öffnet sein Tool, mit Öffnen: Hover auch das Darüberfahren. Aus öffnet sie immer wie bei Öffnet auf gewählt": "閉じたノッチの要素をクリックするとそのツールが開き、「開く: ホバー」ではホバーでも開きます。オフにすると、常に「開く画面」の設定どおりに開きます",
  "Im Explorer zeigen": "エクスプローラーで表示",

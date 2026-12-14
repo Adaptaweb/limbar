@@ -352,6 +352,8 @@
  "Höhe": "Висота",
  "Hover": "Наведення",
  "Hover-Verzögerung": "Затримка наведення",
+ "Im Vollbild nur mit Klick": "У повноекранному режимі відкривати кліком",
+ "Solange eine App im Vollbild vorne ist, etwa ein Spiel, öffnet nur ein Klick die Notch; beim Darüberfahren zeigt sie sich nur": "Поки попереду застосунок у повноекранному режимі, наприклад гра, виріз відкривається лише кліком; при наведенні він лише визирає",
  "Ein Teil öffnet sein Tool": "Частина відкриває свій інструмент",
  "Ein Klick auf einen Teil der geschlossenen Notch öffnet sein Tool, mit Öffnen: Hover auch das Darüberfahren. Aus öffnet sie immer wie bei Öffnet auf gewählt": "Натискання на частину закритого вирізу відкриває її інструмент, а з параметром «Відкриття: Наведення» — також наведення курсора. Якщо вимкнено, виріз завжди відкривається згідно з параметром «Відкривається на»",
  "Im Explorer zeigen": "Показати у Провіднику",

@@ -352,6 +352,8 @@
  "Höhe": "Высота",
  "Hover": "Наведение",
  "Hover-Verzögerung": "Задержка наведения",
+ "Im Vollbild nur mit Klick": "В полноэкранном режиме открывать щелчком",
+ "Solange eine App im Vollbild vorne ist, etwa ein Spiel, öffnet nur ein Klick die Notch; beim Darüberfahren zeigt sie sich nur": "Пока впереди приложение в полноэкранном режиме, например игра, вырез открывается только щелчком; при наведении он лишь выглядывает",
  "Ein Teil öffnet sein Tool": "Элемент открывает свой инструмент",
  "Ein Klick auf einen Teil der geschlossenen Notch öffnet sein Tool, mit Öffnen: Hover auch das Darüberfahren. Aus öffnet sie immer wie bei Öffnet auf gewählt": "Щелчок по элементу закрытого выреза открывает его инструмент, а при «Открыть: Наведение» и наведение. Если выключено, всегда открывается, как задано в «Открывается на»",
  "Im Explorer zeigen": "Показать в проводнике",

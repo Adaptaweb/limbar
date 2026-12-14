@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clickOpens, focusLine, startsOnNotch, togglesFocus } from "./focusRules.ts";
+import { clickOpens, focusLine, openModeNow, startsOnNotch, togglesFocus } from "./focusRules.ts";
 
 test("with the switch off no clicks enter focus mode", () => {
   for (const n of [1, 2, 3, 4, 7]) assert.equal(togglesFocus(n, false, true), false);
@@ -39,4 +39,13 @@ test("in focus mode only a click on a card opens the notch, which ends focus mod
   assert.equal(clickOpens(false, true, true), true);
   // An open panel is not opened again.
   assert.equal(clickOpens(true, false, false), false);
+});
+
+test("with its switch on, a full-screen app in front makes hovering only peek: a click opens (#213)", () => {
+  assert.equal(openModeNow("hover", true, true), "click");
+  // No full-screen app in front, or the switch off: Open as chosen.
+  assert.equal(openModeNow("hover", true, false), "hover");
+  assert.equal(openModeNow("hover", false, true), "hover");
+  assert.equal(openModeNow("click", false, true), "click");
+  assert.equal(openModeNow("click", true, false), "click");
 });

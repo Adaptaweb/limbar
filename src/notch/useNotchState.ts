@@ -4,6 +4,8 @@ import { createStore } from "../lib/store";
 import { setPinned } from "../platform/native";
 import { hoverDelayMs, settings } from "../settings/store";
 import { closeDelayMs } from "../features/window/model";
+import { fullscreen } from "../features/system/gaming";
+import { openModeNow } from "./focusRules";
 
 export type NotchStatus = "closed" | "peek" | "open";
 
@@ -138,9 +140,9 @@ export function useNotchState() {
     window.clearTimeout(timer.current);
     if (statusRef.current === "closed") {
       setStatus("peek");
-      // "Click" mode: only nudge, open on click.
+      // "Click" mode, and hover over a full-screen app with its switch on (#213): only nudge, open on click.
       const s = settings.get();
-      if (s.openMode === "hover") later(hoverDelayMs[s.hoverDelay], "open");
+      if (openModeNow(s.openMode, s.fullscreenClick, fullscreen.get()) === "hover") later(hoverDelayMs[s.hoverDelay], "open");
     }
   }, [setStatus, later]);
 
@@ -168,7 +170,7 @@ export function useNotchState() {
     () =>
       noticeHover.subscribe(() => {
         const s = settings.get();
-        if (!noticeHover.get() && hovering.current && statusRef.current === "peek" && s.openMode === "hover") later(hoverDelayMs[s.hoverDelay], "open");
+        if (!noticeHover.get() && hovering.current && statusRef.current === "peek" && openModeNow(s.openMode, s.fullscreenClick, fullscreen.get()) === "hover") later(hoverDelayMs[s.hoverDelay], "open");
       }),
     [later],
   );

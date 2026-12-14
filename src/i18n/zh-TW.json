@@ -352,6 +352,8 @@
 "Höhe": "高度",
 "Hover": "懸停",
 "Hover-Verzögerung": "懸停延遲",
+"Im Vollbild nur mit Klick": "全螢幕時僅按一下開啟",
+"Solange eine App im Vollbild vorne ist, etwa ein Spiel, öffnet nur ein Klick die Notch; beim Darüberfahren zeigt sie sich nur": "當全螢幕應用程式（例如遊戲）位於前景時，只有按一下才會開啟 Notch；懸停時只會探出",
 "Ein Teil öffnet sein Tool": "項目開啟其工具",
 "Ein Klick auf einen Teil der geschlossenen Notch öffnet sein Tool, mit Öffnen: Hover auch das Darüberfahren. Aus öffnet sie immer wie bei Öffnet auf gewählt": "點擊收起的 Notch 上的項目會開啟其工具，「開啟：懸停」時懸停也會開啟。關閉後，一律依「開啟於」的設定開啟",
 "Im Explorer zeigen": "在檔案總管中顯示",

@@ -9,7 +9,7 @@ import { PrivacyDots, usePrivacyDots } from "../features/privacy/PrivacyDots";
 import { privacy, usePresenting } from "../features/privacy/store";
 import { fullscreen, useGamingLive } from "../features/system/gaming";
 import { focusMode, setFocusMode } from "./focus";
-import { clickOpens, focusLine, startsOnNotch, togglesFocus } from "./focusRules";
+import { clickOpens, focusLine, openModeNow, startsOnNotch, togglesFocus } from "./focusRules";
 import { dragArea, edgeOf, placementKey, useDragToMove, viewLine, windowLength, windowY } from "./drag";
 import { useLiveActivity } from "./live";
 import { CompactRow } from "./row/CompactRow";
@@ -580,7 +580,7 @@ export function Notch() {
     if (!allowed) return;
     if (status === "peek") {
       const s = settings.get();
-      const id = window.setTimeout(() => requestSnapshot(), snapshotLead(s.openMode, hoverDelayMs[s.hoverDelay]));
+      const id = window.setTimeout(() => requestSnapshot(), snapshotLead(openModeNow(s.openMode, s.fullscreenClick, fullscreen.get()), hoverDelayMs[s.hoverDelay]));
       return () => window.clearTimeout(id);
     }
     const now = snapshot.get();

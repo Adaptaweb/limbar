@@ -43,6 +43,8 @@ export interface Settings {
   /** Open on hover or only on click. */
   openMode: "hover" | "click";
   hoverDelay: "fast" | "normal" | "patient";
+  /** With Open on hover, a click opens the notch while a full-screen app is in front, such as a game (focusRules.ts openModeNow, #213). Windows only. */
+  fullscreenClick: boolean;
   /** Order = order in the tool bar. Installed plugins are tools `plugin:<id>` (src/features/plugins). */
   tools: { id: string; enabled: boolean }[];
   /** Portfolio: Trading 212 account, and the base currency ("" = not chosen yet, see features/trading/base.ts). */
@@ -220,6 +222,7 @@ export interface Settings {
 const defaults: Settings = {
   openMode: "hover",
   hoverDelay: "normal",
+  fullscreenClick: false,
   tools: TOOL_IDS.map((id) => ({ id, enabled: !DEFAULT_OFF.has(id) })),
   trading: { env: "live", base: "" },
   usage: { claude: true, codex: true, gemini: true, cursor: false, openrouter: false, deepseek: false, zai: false },
@@ -364,6 +367,7 @@ function migrate({ language: _old, ...s }: Settings & { language?: unknown }): S
     ...s,
     // The old `language` was forced to English, never a choice: those settings start from the system language.
     lang: s.lang === "system" || isLanguage(s.lang) ? s.lang : "system",
+    fullscreenClick: s.fullscreenClick === true,
     tools,
     trading: { ...defaults.trading, ...s.trading },
     usage: { ...defaults.usage, ...s.usage },

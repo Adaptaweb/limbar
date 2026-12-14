@@ -352,6 +352,8 @@
  "Höhe": "ऊँचाई",
  "Hover": "होवर",
  "Hover-Verzögerung": "होवर विलंब",
+ "Im Vollbild nur mit Klick": "फ़ुल स्क्रीन में सिर्फ़ क्लिक से खोलें",
+ "Solange eine App im Vollbild vorne ist, etwa ein Spiel, öffnet nur ein Klick die Notch; beim Darüberfahren zeigt sie sich nur": "जब तक कोई फ़ुल स्क्रीन ऐप सामने है, जैसे कोई गेम, नॉच सिर्फ़ क्लिक से खुलता है; होवर करने पर वह बस झलकता है",
  "Ein Teil öffnet sein Tool": "आइटम अपना टूल खोलता है",
  "Ein Klick auf einen Teil der geschlossenen Notch öffnet sein Tool, mit Öffnen: Hover auch das Darüberfahren. Aus öffnet sie immer wie bei Öffnet auf gewählt": "बंद नॉच के किसी आइटम पर क्लिक उसका टूल खोलता है, और खोलें: होवर के साथ उस पर होवर भी। बंद होने पर यह हमेशा 'किस पर खुले' के अनुसार खुलता है",
  "Im Explorer zeigen": "एक्सप्लोरर में दिखाएँ",

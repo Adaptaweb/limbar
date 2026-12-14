@@ -17,6 +17,11 @@ export function togglesFocus(clicks: number, enabled: boolean, onNotch: boolean)
   return enabled && onNotch && clicks === FOCUS_CLICKS;
 }
 
+/** Open on hover or only on click right now: with its switch on, a full-screen app in front, such as a game, makes hovering only peek (#213). */
+export function openModeNow(openMode: "hover" | "click", fullscreenClick: boolean, fullscreen: boolean): "hover" | "click" {
+  return fullscreenClick && fullscreen ? "click" : openMode;
+}
+
 /** Whether a click opens the notch: not when it is open already, and in focus mode only on a card, whose click opens the notch and so ends focus mode. */
 export function clickOpens(open: boolean, focus: boolean, cardShown: boolean): boolean {
   return !open && (!focus || cardShown);

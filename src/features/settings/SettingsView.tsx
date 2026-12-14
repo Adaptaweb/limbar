@@ -1121,6 +1121,12 @@ export function OpenRows() {
                 ]}
               />
             </Row>
+            {/* Only Windows tells when an app is full screen (display.rs). */}
+            {!noWinApis && (
+              <Row icon="sports_esports" label={t("Im Vollbild nur mit Klick")} hint={t("Solange eine App im Vollbild vorne ist, etwa ein Spiel, öffnet nur ein Klick die Notch; beim Darüberfahren zeigt sie sich nur")}>
+                <Switch label={t("Im Vollbild nur mit Klick")} checked={s.fullscreenClick} onChange={(fullscreenClick) => updateSettings({ fullscreenClick })} />
+              </Row>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

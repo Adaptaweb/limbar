@@ -352,6 +352,8 @@
  "Höhe": "Height",
  "Hover": "Hover",
  "Hover-Verzögerung": "Hover delay",
+ "Im Vollbild nur mit Klick": "Click to open in full screen",
+ "Solange eine App im Vollbild vorne ist, etwa ein Spiel, öffnet nur ein Klick die Notch; beim Darüberfahren zeigt sie sich nur": "While an app is full screen in front, such as a game, only a click opens the notch; hovering just brings it out",
  "Ein Teil öffnet sein Tool": "A part opens its tool",
  "Ein Klick auf einen Teil der geschlossenen Notch öffnet sein Tool, mit Öffnen: Hover auch das Darüberfahren. Aus öffnet sie immer wie bei Öffnet auf gewählt": "A click on a part of the closed notch opens its tool, and with Open: Hover so does hovering it. Off, it always opens as Opens on says",
  "Im Explorer zeigen": "Show in Explorer",
