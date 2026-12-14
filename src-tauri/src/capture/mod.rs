@@ -679,6 +679,11 @@ fn end(app: &AppHandle, why: Option<&'static str>, restore: bool) {
         Media::Screen(recorder) => recorder.stop().is_ok(),
         Media::Voice(v) => v.stop().is_ok(),
     };
+    // A plain MP4 for phones, sites and players (#206). Not on quit, which waits at most EXIT_WAIT: the fragmented file
+    // plays as it is, and so it does when the rewrite fails.
+    if finished && restore {
+        let _ = record::unfragment(&r.path);
+    }
     // Checked after `stop`, which releases the writer and with it the file.
     // Fragmented MP4 still plays when it could not be finished: kept then ("partial"), removed only when unreadable ("save").
     let playable = finished || unsafe { MFCreateSourceReaderFromURL(&HSTRING::from(r.path.as_path()), None) }.is_ok();
@@ -953,6 +958,139 @@ mod live {
         unsafe { MFCreateSourceReaderFromURL(&HSTRING::from(path), None) }.map(|r| (0..2).filter(|&i| unsafe { r.GetNativeMediaType(i, 0) }.is_ok()).count()).unwrap_or(0)
     }
 
+    /// The top-level boxes of an MP4 in order (a fragmented one has `moof` boxes), and its movie header's length in seconds.
+    fn mp4_layout(path: &Path) -> (Vec<String>, f64) {
+        let data = std::fs::read(path).unwrap();
+        let be32 = |b: &[u8]| u32::from_be_bytes(b[..4].try_into().unwrap()) as u64;
+        let be64 = |b: &[u8]| u64::from_be_bytes(b[..8].try_into().unwrap());
+        let (mut boxes, mut seconds, mut at) = (Vec::new(), 0.0, 0usize);
+        while at + 8 <= data.len() {
+            let (mut size, mut head) = (be32(&data[at..]) as usize, 8);
+            if size == 1 {
+                (size, head) = (be64(&data[at + 8..]) as usize, 16);
+            } else if size == 0 {
+                size = data.len() - at;
+            }
+            let kind = String::from_utf8_lossy(&data[at + 4..at + 8]).into_owned();
+            if kind == "moov" {
+                let moov = &data[at + head..(at + size).min(data.len())];
+                if let Some(i) = moov.windows(4).position(|w| w == b"mvhd") {
+                    let m = &moov[i + 4..];
+                    let (scale, length) = if m[0] == 1 { (be32(&m[20..]), be64(&m[24..])) } else { (be32(&m[12..]), be32(&m[16..])) };
+                    seconds = length as f64 / scale.max(1) as f64;
+                }
+            }
+            boxes.push(kind);
+            at += size.max(8);
+        }
+        (boxes, seconds)
+    }
+
+    /// The times, in seconds, of the video's key frames, read without decoding.
+    fn key_frames(path: &Path) -> Vec<f64> {
+        use windows::Win32::Media::MediaFoundation::*;
+        unsafe {
+            let reader = MFCreateSourceReaderFromURL(&HSTRING::from(path), None).unwrap();
+            let video = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+            reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false).unwrap();
+            reader.SetStreamSelection(video, true).unwrap();
+            reader.SetCurrentMediaType(video, None, &reader.GetNativeMediaType(video, 0).unwrap()).unwrap();
+            let mut keys = Vec::new();
+            loop {
+                let (mut flags, mut time, mut sample) = (0u32, 0i64, None);
+                reader.ReadSample(video, 0, None, Some(&mut flags), Some(&mut time), Some(&mut sample)).unwrap();
+                if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                    break;
+                }
+                if sample.is_some_and(|s| s.GetUINT32(&MFSampleExtension_CleanPoint).unwrap_or(0) == 1) {
+                    keys.push(time as f64 / 1e7);
+                }
+            }
+            keys
+        }
+    }
+
+    /// How many video frames decode, and whether any sample failed to: a file whose index points at the wrong bytes still
+    /// reads without decoding.
+    fn decoded_frames(path: &Path) -> (usize, bool) {
+        use windows::Win32::Media::MediaFoundation::*;
+        unsafe {
+            let reader = MFCreateSourceReaderFromURL(&HSTRING::from(path), None).unwrap();
+            let video = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+            reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false).unwrap();
+            reader.SetStreamSelection(video, true).unwrap();
+            let nv12 = MFCreateMediaType().unwrap();
+            nv12.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).unwrap();
+            nv12.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_NV12).unwrap();
+            reader.SetCurrentMediaType(video, None, &nv12).unwrap();
+            let (mut frames, mut failed) = (0, false);
+            loop {
+                let (mut flags, mut sample) = (0u32, None);
+                if reader.ReadSample(video, 0, None, Some(&mut flags), None, Some(&mut sample)).is_err() || flags & MF_SOURCE_READERF_ERROR.0 as u32 != 0 {
+                    failed = true;
+                    break;
+                }
+                if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                    break;
+                }
+                frames += sample.is_some() as usize;
+            }
+            (frames, failed)
+        }
+    }
+
+    /// Six seconds of a window whose text changes every frame, with system audio (#206): the finished file is a plain MP4
+    /// with its length in the header, every frame decodes, and a key frame comes at least every two seconds, so a player
+    /// can jump anywhere in it.
+    #[test]
+    #[ignore]
+    fn a_finished_recording_shows_its_length_and_can_be_skipped_through() {
+        use windows::core::w;
+        init();
+        let hwnd = unsafe { CreateWindowExW(WS_EX_TOOLWINDOW, w!("STATIC"), w!("0"), WS_POPUP | WS_VISIBLE, 40, 40, 320, 240, None, None, None, None) }.unwrap();
+        let path = std::env::temp_dir().join("crest-capture-seek.mp4");
+        let _ = std::fs::remove_file(&path);
+        let (inputs, _) = audio::open_inputs(true, false);
+        let recorder = record::start(record::Source::Window(hwnd), &path, 30, true, true, now, no_end()).unwrap();
+        let audio = audio::start(recorder.shared.clone(), inputs, now);
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(6);
+        let (mut msg, mut n) = (MSG::default(), 0u32);
+        while std::time::Instant::now() < until {
+            n += 1;
+            unsafe {
+                let _ = SetWindowTextW(hwnd, &HSTRING::from(n.to_string()));
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        audio.stop();
+        recorder.stop().unwrap();
+        // What `end` does after a stop that is not Crest quitting.
+        let rewrite = std::time::Instant::now();
+        record::unfragment(&path).unwrap();
+        eprintln!("rewritten in {:?}, {} bytes", rewrite.elapsed(), std::fs::metadata(&path).unwrap().len());
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        let (boxes, seconds) = mp4_layout(&path);
+        let keys = key_frames(&path);
+        eprintln!("boxes {boxes:?}, header length {seconds:.2} s, {} frames written, key frames at {keys:.2?}", n);
+        assert!(!boxes.iter().any(|b| b == "moof"), "{boxes:?}");
+        assert!(boxes.iter().any(|b| b == "moov") && boxes.iter().any(|b| b == "mdat"), "{boxes:?}");
+        let (frames, failed) = decoded_frames(&path);
+        eprintln!("{frames} frames decoded");
+        assert!(!failed && frames >= 150, "{frames} {failed}");
+        assert!((5.0..=7.0).contains(&seconds), "{seconds}");
+        assert_eq!(streams(&path), 2);
+        assert!(keys.first().is_some_and(|&t| t < 0.1), "{keys:?}");
+        let longest = keys.windows(2).map(|k| k[1] - k[0]).chain([seconds - keys.last().copied().unwrap_or(0.0)]).fold(0.0, f64::max);
+        assert!(longest <= 2.5, "{keys:?}");
+        std::fs::remove_file(&path).unwrap();
+    }
+
     /// Crest killed mid-recording: the writer is dropped without finishing, the fragmented MP4 still plays.
     #[test]
     #[ignore]
@@ -989,6 +1127,7 @@ mod live {
         std::thread::sleep(std::time::Duration::from_millis(1000));
         audio.stop();
         shared.stop().unwrap();
+        record::unfragment(&path).unwrap();
         assert_eq!(streams(&path), 1);
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -1115,6 +1254,7 @@ mod live {
         std::thread::sleep(std::time::Duration::from_millis(1000));
         audio.stop();
         recorder.stop().unwrap();
+        record::unfragment(&path).unwrap();
         let size = std::fs::metadata(&path).unwrap().len();
         unsafe {
             use windows::Win32::Media::MediaFoundation::*;

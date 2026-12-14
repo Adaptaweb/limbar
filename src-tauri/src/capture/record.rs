@@ -1,7 +1,8 @@
 //! Screen recording: Windows.Graphics.Capture delivers frames of a monitor or a window
 //! as D3D11 textures; the Media Foundation Sink Writer encodes them to H.264 in an MP4,
 //! with the audio track from `audio.rs` as AAC. No ffmpeg. The MP4 is fragmented, so a
-//! file cut off by a crash still plays.
+//! file cut off by a crash still plays; once finished it is rewritten as a plain MP4
+//! (`unfragment`), which phones, sites and players read better (#206).
 //!
 //! The GPU path hands the textures to the encoder through a DXGI device manager. If the
 //! writer cannot start that way (old driver, no hardware encoder), it starts again with
@@ -27,6 +28,7 @@ use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SA
 use windows::Win32::Graphics::Dxgi::IDXGIDevice;
 use windows::Win32::Graphics::Gdi::HMONITOR;
 use windows::Win32::Media::MediaFoundation::*;
+use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 use windows::Win32::System::WinRT::Direct3D11::{CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess};
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
 
@@ -462,6 +464,66 @@ impl Writer {
             buffer.SetCurrentLength(row as u32 * h)?;
             Ok(buffer)
         }
+    }
+}
+
+/// Rewrites a finished recording, a fragmented MP4 or M4A, as a plain one, copying the encoded samples as they are: a
+/// phone showed a fragmented recording as 0:00 long, a site refused it and a player stalled when skipping through it
+/// (#206). The fragmented file is replaced only once the plain one is complete; on any failure it stays, and it plays.
+pub(super) fn unfragment(path: &Path) -> Result<()> {
+    let mut plain = path.as_os_str().to_owned();
+    plain.push(".tmp");
+    let plain = std::path::PathBuf::from(plain);
+    let copied = unsafe { copy_plain(path, &plain) }.and_then(|()| std::fs::rename(&plain, path).map_err(|e| windows::core::Error::new(E_FAIL, e.to_string())));
+    if copied.is_err() {
+        let _ = std::fs::remove_file(&plain);
+    }
+    copied
+}
+
+/// Every stream of `from`, still encoded, into a plain MP4 at `to`.
+unsafe fn copy_plain(from: &Path, to: &Path) -> Result<()> {
+    unsafe {
+        // `end` may run on a thread that has not used COM yet.
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let reader = MFCreateSourceReaderFromURL(&HSTRING::from(from), None)?;
+        let mut attrs = None;
+        MFCreateAttributes(&mut attrs, 1)?;
+        let attrs = out(attrs)?;
+        // The index after the data, as cameras and phones write it. MF_MPEG4SINK_MOOV_BEFORE_MDAT fails here with
+        // E_ACCESSDENIED, and with a read-write byte stream it leaves the index pointing at the wrong bytes (14/12/2026).
+        attrs.SetGUID(&MF_TRANSCODE_CONTAINERTYPE, &MFTranscodeContainerType_MPEG4)?;
+        let writer = MFCreateSinkWriterFromURL(&HSTRING::from(to), None, &attrs)?;
+        // The same type in and out: the writer copies the samples, with no decoder or encoder.
+        let mut streams = Vec::new();
+        while let Ok(native) = reader.GetNativeMediaType(streams.len() as u32, 0) {
+            let i = streams.len() as u32;
+            reader.SetStreamSelection(i, true)?;
+            reader.SetCurrentMediaType(i, None, &native)?;
+            let s = writer.AddStream(&native)?;
+            writer.SetInputMediaType(s, &native, None)?;
+            streams.push(s);
+        }
+        writer.BeginWriting()?;
+        let mut open = streams.len();
+        while open > 0 {
+            let (mut i, mut flags, mut time, mut sample) = (0u32, 0u32, 0i64, None);
+            reader.ReadSample(MF_SOURCE_READER_ANY_STREAM.0 as u32, 0, Some(&mut i), Some(&mut flags), Some(&mut time), Some(&mut sample))?;
+            if flags & MF_SOURCE_READERF_ERROR.0 as u32 != 0 {
+                return Err(E_FAIL.into());
+            }
+            let Some(&s) = streams.get(i as usize) else { continue };
+            if let Some(sample) = sample {
+                writer.WriteSample(s, &sample)?;
+            }
+            if flags & MF_SOURCE_READERF_STREAMTICK.0 as u32 != 0 {
+                writer.SendStreamTick(s, time)?;
+            }
+            if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                open -= 1;
+            }
+        }
+        writer.Finalize()
     }
 }
 
