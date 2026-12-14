@@ -5,7 +5,7 @@
  */
 
 /** The interface languages, in the order the setting lists them. */
-export const LANGUAGES = ["en", "zh-CN", "zh-TW", "es", "hi", "ar", "fr", "pt-BR", "ru", "ja", "de", "it"] as const;
+export const LANGUAGES = ["en", "zh-CN", "zh-TW", "es", "hi", "ar", "fr", "pt-BR", "ru", "ja", "de", "it", "uk"] as const;
 export type Language = (typeof LANGUAGES)[number];
 export type LanguageSetting = "system" | Language;
 export type Dict = Record<string, string>;
@@ -24,6 +24,7 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   ja: "日本語",
   de: "Deutsch",
   it: "Italiano",
+  uk: "Українська",
 };
 
 /** The Intl locale when the system's own locale is not one of the language's regions. */
@@ -40,6 +41,7 @@ const LOCALES: Record<Language, string> = {
   ja: "ja-JP",
   de: "de-DE",
   it: "it-IT",
+  uk: "uk-UA",
 };
 
 export const isLanguage = (v: unknown): v is Language => (LANGUAGES as readonly unknown[]).includes(v);

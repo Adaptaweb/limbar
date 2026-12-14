@@ -17,6 +17,7 @@ test("the system language picks a supported language, English otherwise", () => 
   assert.equal(resolveLanguage("system", "zh-Hant"), "zh-TW");
   assert.equal(resolveLanguage("system", "zh-Hans"), "zh-CN");
   assert.equal(resolveLanguage("system", "pt-PT"), "pt-BR");
+  assert.equal(resolveLanguage("system", "uk-UA"), "uk");
   assert.equal(resolveLanguage("system", "nl-NL"), "en");
   assert.equal(resolveLanguage("system", ""), "en");
   assert.equal(resolveLanguage("system", undefined), "en");
@@ -53,6 +54,8 @@ test("the locale keeps the system's region for the same language", () => {
   assert.equal(localeFor("ar", undefined), "ar-u-nu-latn");
   assert.equal(new Intl.NumberFormat(localeFor("ar", "ar-EG")).format(1234.5), "1,234.5");
   assert.equal(localeFor("ar", "ar-SA-u-nu-arab"), "ar-SA-u-nu-latn");
+  assert.equal(localeFor("uk", "uk-UA"), "uk-UA");
+  assert.equal(localeFor("uk", "en-US"), "uk-UA");
   for (const l of LANGUAGES) assert.doesNotThrow(() => new Intl.NumberFormat(localeFor(l, "")));
 });
 
