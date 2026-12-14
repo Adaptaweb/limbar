@@ -33,8 +33,13 @@ export const REVENUE_POLL_MS = 5 * 60_000;
 
 /** Stripe's currencies without minor units: their amounts are already whole. */
 const ZERO_DECIMAL = ["bif", "clp", "djf", "gnf", "jpy", "kmf", "krw", "mga", "pyg", "rwf", "ugx", "vnd", "vuv", "xaf", "xof", "xpf"];
+/** Stripe's three-decimal currencies: their minor units are thousandths (5.124 KWD is 5124). */
+const THREE_DECIMAL = ["bhd", "jod", "kwd", "omr", "tnd"];
 
-export const toMajor = (amount: number, currency: string) => (ZERO_DECIMAL.includes(currency.toLowerCase()) ? amount : amount / 100);
+export const toMajor = (amount: number, currency: string) => {
+  const c = currency.toLowerCase();
+  return ZERO_DECIMAL.includes(c) ? amount : THREE_DECIMAL.includes(c) ? amount / 1000 : amount / 100;
+};
 
 const seconds = (d: Date) => d.getTime() / 1000;
 

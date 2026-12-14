@@ -17,6 +17,14 @@ test("minor units become the currency's own, yen and the other zero-decimal curr
   assert.equal(toMajor(500, "krw"), 500);
 });
 
+test("the three-decimal currencies count their minor units in thousandths", () => {
+  assert.equal(toMajor(5120, "kwd"), 5.12);
+  assert.equal(toMajor(12500, "BHD"), 12.5);
+  for (const c of ["jod", "omr", "tnd"]) assert.equal(toMajor(1000, c), 1);
+  // A monthly price of 15.000 KWD is 15 a month, not 150.
+  assert.deepEqual(mrr([{ amount: 15000, currency: "kwd", interval: "month", intervalCount: 1, quantity: 1 }]), { currency: "kwd", amount: 15 });
+});
+
 test("the main currency is the one most sales use, the newest (first) on a tie, none without sales", () => {
   assert.equal(mainCurrency([{ currency: "usd" }, { currency: "eur" }, { currency: "eur" }]), "eur");
   assert.equal(mainCurrency([{ currency: "usd" }, { currency: "eur" }]), "usd");
