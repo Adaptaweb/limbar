@@ -77,6 +77,9 @@ export function normalizePet(saved: unknown): PetSettings {
 /** "title · artist"; with only one of them, just that one. */
 export const trackCaption = (title: string, artist: string) => [title.trim(), artist.trim()].filter(Boolean).join(" · ");
 
+/** The parts that stay beside a sung line of the lyrics-only row: a running timer, a Discord call, and the readings while gaming mode is live (#214). */
+export const besideLyric = (id: PartId, gaming: boolean) => id === "timer" || id === "discord" || (gaming && id === "readings");
+
 /**
  * The tool a part of the closed row opens, with a click or with the hover that opens the notch over it: the cover, the title,
  * a lyric line and the equalizer open the music, the timer and the clock the timer, and so on. null: the notch opens as usual.

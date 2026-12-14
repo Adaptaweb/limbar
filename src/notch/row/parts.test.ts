@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BAR_ONLY, CLOSED_DEFAULTS, PART_IDS, normalizeClosed, normalizePet, partTool, shownLoads, trackCaption } from "./parts.ts";
+import { BAR_ONLY, CLOSED_DEFAULTS, PART_IDS, besideLyric, normalizeClosed, normalizePet, partTool, shownLoads, trackCaption } from "./parts.ts";
 
 test("defaults and upgrade", () => {
   assert.deepEqual(normalizeClosed(undefined), CLOSED_DEFAULTS);
@@ -87,4 +87,14 @@ test("the CPU, RAM and GPU switches choose the loads, gaming mode too; gaming al
   assert.deepEqual(shownLoads(with_(true, { ram: false }), true), ["cpu", "gpu"]);
   assert.deepEqual(shownLoads(with_(false, { cpu: false, ram: false, gpu: false }), true), ["cpu", "ram", "gpu"]);
   assert.deepEqual(shownLoads(with_(false, {}), false), []);
+});
+
+test("a sung line keeps a running timer, a Discord call and, in gaming mode, the readings beside it (#214)", () => {
+  assert.equal(besideLyric("timer", false), true);
+  assert.equal(besideLyric("discord", false), true);
+  assert.equal(besideLyric("readings", true), true);
+  // Outside gaming mode the line still takes the row alone.
+  assert.equal(besideLyric("readings", false), false);
+  assert.equal(besideLyric("clock", true), false);
+  assert.equal(besideLyric("weather", false), false);
 });

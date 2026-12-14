@@ -13,7 +13,7 @@ import { useGamingLive } from "../../features/system/gaming";
 import { usage } from "../../features/usage/store";
 import { Dots, dotsWidth, usePrivacyDots } from "../../features/privacy/PrivacyDots";
 import { naturalWidth, planVisible, type PlacedPart, type RowItem } from "./layout";
-import { partTool, trackCaption } from "./parts";
+import { besideLyric, partTool, trackCaption } from "./parts";
 import { useRowVisible } from "./visibility";
 import { fontEpoch, measureText } from "./measure";
 import { Carousel } from "./Carousel";
@@ -85,7 +85,8 @@ export function CompactRow({ room, scale, covered, onWidth }: { room: number; sc
   const running = timer.use().endsAt !== null;
   const call = useDiscordCall();
   const rings = ringProviders(usage.use().providers);
-  const readings = useReadings(closed, useGamingLive());
+  const gaming = useGamingLive();
+  const readings = useReadings(closed, gaming);
   const dots = usePrivacyDots();
   const awakeOn = !!awake.use();
   const gh = useGithubToday();
@@ -105,7 +106,7 @@ export function CompactRow({ room, scale, covered, onWidth }: { room: number; sc
   // while paused and without lyrics.
   const titleLyric = music.titleLyrics && np?.isPlaying && lyric;
   const caption = titleLyric ? lyric : np ? trackCaption(np.title ?? "", np.artist ?? "") : "";
-  // Lyrics in the closed notch: while a line is sung, cover and line (with a running timer or a Discord call) replace the row,
+  // Lyrics in the closed notch: while a line is sung, cover and line (with a running timer, a Discord call or gaming mode's readings) replace the row,
   // which grows and shrinks with each line.
   const lyricOnly = music.notchLyrics && lyric && np?.isPlaying ? lyric : null;
 
@@ -120,8 +121,8 @@ export function CompactRow({ room, scale, covered, onWidth }: { room: number; sc
   }
   for (const id of closed.order) {
     if (!closed.parts[id] && id !== "readings") continue;
-    // A running timer and a Discord call stay next to the line; they only show while active anyway.
-    if (lyricOnly && id !== "timer" && id !== "discord") continue;
+    // A running timer, a Discord call and gaming mode's readings stay next to the line; they only show while active anyway.
+    if (lyricOnly && !besideLyric(id, gaming)) continue;
     if (id === "timer" && running) fixed(id, timerWidth(timer.get().duration), () => <TimerPart paused={covered} />);
     else if (id === "discord" && call) fixed(id, DISCORD_WIDTH, () => <DiscordPart call={call} paused={covered} />);
     else if (id === "equalizer" && np && playing) fixed(id, 16, () => <Equalizer playing={np.isPlaying && !covered} />);
