@@ -1051,6 +1051,8 @@
  "Titel wiederholen": "单曲循环",
  "Wiederholen aus": "关闭循环",
  "Zeigt beim Abspielen nur Cover und die aktuelle Zeile, die Notch passt sich jeder Zeile an": "播放时只显示封面和当前歌词行，刘海随每行歌词调整",
+ "Mit der Songtext-Taste": "跟随歌词按钮",
+ "Die geschlossene Notch zeigt Songtext nur, solange die Songtext-Taste in Musik an ist": "仅在“音乐”中的歌词按钮开启时，收起的刘海才显示歌词",
  "Zeigt, was gerade spielt": "显示正在播放的内容",
  "Zufallswiedergabe": "随机播放",
  "{app} bleibt in der Notch, auch wenn eine andere App spielt": "即使其他应用在播放，{app} 也会留在刘海中",

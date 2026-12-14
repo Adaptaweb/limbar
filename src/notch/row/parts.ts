@@ -87,6 +87,9 @@ export const besideLyric = (id: PartId, gaming: boolean) => id === "timer" || id
 export const closedLyrics = (music: { titleLyrics: boolean; notchLyrics: boolean }) => music.titleLyrics || music.notchLyrics;
 export const closedLyricsPatch = (on: boolean): { titleLyrics: boolean; notchLyrics?: boolean } => (on ? { titleLyrics: true } : { titleLyrics: false, notchLyrics: false });
 
+/** With its switch on (Settings > Display > Music), the closed notch shows lyrics only while the lyrics button in Music is on (#209). */
+export const lyricsButtonAllows = (music: { lyricsOpen: boolean; closedFollowsButton: boolean }) => !music.closedFollowsButton || music.lyricsOpen;
+
 /**
  * The tool a part of the closed row opens, with a click or with the hover that opens the notch over it: the cover, the title,
  * a lyric line and the equalizer open the music, the timer and the clock the timer, and so on. null: the notch opens as usual.

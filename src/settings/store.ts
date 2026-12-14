@@ -135,6 +135,8 @@ export interface Settings {
     /** A title too wide for its part keeps scrolling while the song plays, instead of three laps (#53). */
     titleLoop: boolean;
     notchLyrics: boolean;
+    /** The closed notch's lyrics only while the lyrics button in Music is on (`lyricsOpen`, row/parts.ts lyricsButtonAllows, #209). */
+    closedFollowsButton: boolean;
     pinned: string | null;
     lyricSources: LyricSourceSetting[];
     lyricWords: boolean;
@@ -253,6 +255,7 @@ const defaults: Settings = {
     titleLyrics: false,
     titleLoop: false,
     notchLyrics: false,
+    closedFollowsButton: false,
     pinned: null,
     lyricSources: LYRIC_SOURCE_DEFAULTS,
     lyricWords: true,

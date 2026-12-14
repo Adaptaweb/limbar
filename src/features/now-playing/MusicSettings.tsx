@@ -42,6 +42,11 @@ export function MusicSettings() {
             <Switch label={t("Lautschrift in der geschlossenen Notch")} checked={music.closedRoman} onChange={(closedRoman) => setMusic({ closedRoman })} />
           </Row>
         )}
+        {(music.notchLyrics || music.titleLyrics) && (
+          <Row icon="mic" label={t("Mit der Songtext-Taste")} hint={t("Die geschlossene Notch zeigt Songtext nur, solange die Songtext-Taste in Musik an ist")}>
+            <Switch label={t("Mit der Songtext-Taste")} checked={music.closedFollowsButton} onChange={(closedFollowsButton) => setMusic({ closedFollowsButton })} />
+          </Row>
+        )}
         {/* The Mac sends no audio levels, so the looks would only move on their own. */}
         {!isMac && (
           <Row icon="equalizer" label={t("Equalizer-Stil")} hint={t("Im Musik-Tool; die geschlossene Notch behält ihre vier Balken")}>

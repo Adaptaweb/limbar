@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BAR_ONLY, CLOSED_DEFAULTS, PART_IDS, besideLyric, closedLyrics, closedLyricsPatch, normalizeClosed, normalizePet, partTool, shownLoads, trackCaption } from "./parts.ts";
+import { BAR_ONLY, CLOSED_DEFAULTS, PART_IDS, besideLyric, closedLyrics, closedLyricsPatch, lyricsButtonAllows, normalizeClosed, normalizePet, partTool, shownLoads, trackCaption } from "./parts.ts";
 
 test("defaults and upgrade", () => {
   assert.deepEqual(normalizeClosed(undefined), CLOSED_DEFAULTS);
@@ -106,4 +106,12 @@ test("the title part's Lyrics switch shows and turns off every lyric in the clos
   assert.equal(closedLyrics({ titleLyrics: false, notchLyrics: true }), true);
   assert.deepEqual(closedLyricsPatch(false), { titleLyrics: false, notchLyrics: false });
   assert.deepEqual(closedLyricsPatch(true), { titleLyrics: true });
+});
+
+test("with its switch on, the lyrics button in Music also shows and hides the closed notch's lyrics (#209)", () => {
+  // Off (the default): the closed notch's own switches decide, whatever the button says.
+  assert.equal(lyricsButtonAllows({ lyricsOpen: false, closedFollowsButton: false }), true);
+  assert.equal(lyricsButtonAllows({ lyricsOpen: true, closedFollowsButton: false }), true);
+  assert.equal(lyricsButtonAllows({ lyricsOpen: true, closedFollowsButton: true }), true);
+  assert.equal(lyricsButtonAllows({ lyricsOpen: false, closedFollowsButton: true }), false);
 });

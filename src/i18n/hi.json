@@ -1051,6 +1051,8 @@
  "Titel wiederholen": "एक दोहराएँ",
  "Wiederholen aus": "दोहराना बंद",
  "Zeigt beim Abspielen nur Cover und die aktuelle Zeile, die Notch passt sich jeder Zeile an": "चलते समय केवल कवर और वर्तमान पंक्ति दिखाता है; नॉच हर पंक्ति के अनुसार ढल जाता है",
+ "Mit der Songtext-Taste": "बोल बटन के अनुसार",
+ "Die geschlossene Notch zeigt Songtext nur, solange die Songtext-Taste in Musik an ist": "बंद नॉच बोल तभी दिखाता है जब संगीत में बोल बटन चालू हो",
  "Zeigt, was gerade spielt": "दिखाता है कि क्या चल रहा है",
  "Zufallswiedergabe": "शफ़ल",
  "{app} bleibt in der Notch, auch wenn eine andere App spielt": "{app} नॉच में रहता है, भले ही कोई दूसरा ऐप चल रहा हो",

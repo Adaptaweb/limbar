@@ -13,7 +13,7 @@ import { useGamingLive } from "../../features/system/gaming";
 import { usage } from "../../features/usage/store";
 import { Dots, dotsWidth, usePrivacyDots } from "../../features/privacy/PrivacyDots";
 import { naturalWidth, planVisible, type PlacedPart, type RowItem } from "./layout";
-import { besideLyric, partTool, trackCaption } from "./parts";
+import { besideLyric, lyricsButtonAllows, partTool, trackCaption } from "./parts";
 import { useRowVisible } from "./visibility";
 import { fontEpoch, measureText } from "./measure";
 import { Carousel } from "./Carousel";
@@ -101,14 +101,16 @@ export function CompactRow({ room, scale, covered, onWidth }: { room: number; sc
   const [hovered, setHovered] = useState(false);
   // The title stays while paused, like the cover; it only scrolls while playing.
   const music = s.music;
-  const lyric = useRememberedLyric(np, useLyricLine(np, (closed.parts.title && music.titleLyrics) || music.notchLyrics, { roman: music.closedRoman === true, translation: music.closedTranslation === true }));
+  // With its switch on, the lyrics button in Music shows and hides them here too (#209).
+  const lyricsOn = lyricsButtonAllows(music);
+  const lyric = useRememberedLyric(np, useLyricLine(np, lyricsOn && ((closed.parts.title && music.titleLyrics) || music.notchLyrics), { roman: music.closedRoman === true, translation: music.closedTranslation === true }));
   // Lyric mode of the title part: the current line while the song plays; the title before the first line, in long pauses,
   // while paused and without lyrics.
-  const titleLyric = music.titleLyrics && np?.isPlaying && lyric;
+  const titleLyric = lyricsOn && music.titleLyrics && np?.isPlaying && lyric;
   const caption = titleLyric ? lyric : np ? trackCaption(np.title ?? "", np.artist ?? "") : "";
   // Lyrics in the closed notch: while a line is sung, cover and line (with a running timer, a Discord call or gaming mode's readings) replace the row,
   // which grows and shrinks with each line.
-  const lyricOnly = music.notchLyrics && lyric && np?.isPlaying ? lyric : null;
+  const lyricOnly = lyricsOn && music.notchLyrics && lyric && np?.isPlaying ? lyric : null;
 
   const parts: { item: RowItem; draw: (p: PlacedPart) => ReactNode }[] = [];
   const fixed = (id: string, width: number, draw: () => ReactNode) => parts.push({ item: { id, kind: "fixed", width }, draw });
