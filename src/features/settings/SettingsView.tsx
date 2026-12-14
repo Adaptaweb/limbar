@@ -70,7 +70,7 @@ import { leetcode } from "../leetcode/store";
 import { settings, updateAsk, updateSettings, type AskProvider } from "../../settings/store";
 import { Button, Group, RoomyContext, Row, Segmented, Select, Slider, StyleCards, SubSwitch, Switch, TextField } from "../../ui/controls";
 import type { RowSymbol } from "../../ui/materialNames";
-import { BAR_ONLY, PET_IDS, PET_SIZE, type ClosedSettings, type PartId, type PetId } from "../../notch/row/parts";
+import { BAR_ONLY, PET_IDS, PET_SIZE, closedLyrics, closedLyricsPatch, type ClosedSettings, type PartId, type PetId } from "../../notch/row/parts";
 import { partInfo } from "../../notch/row/partInfo";
 import { PetArt } from "../../notch/pet/Nest";
 import { PET_NAMES } from "../../notch/pet/art";
@@ -1612,7 +1612,8 @@ function ClosedParts() {
                 {/* Not on a side edge: the narrow column shows the time alone. */}
                 {on && id === "clock" && !across(dock.edge) && <SubSwitch label={t("Datum")} checked={c.clockDate} onChange={(clockDate) => setClosed(() => ({ clockDate }))} />}
                 {on && id === "clock" && <SubSwitch label={t("Sekunden")} checked={c.clockSeconds} onChange={(clockSeconds) => setClosed(() => ({ clockSeconds }))} />}
-                {on && id === "title" && <SubSwitch label={t("Songtext")} checked={music.titleLyrics} onChange={(titleLyrics) => setMusic({ titleLyrics })} />}
+                {/* Every lyric in the closed notch, the lyrics-only row included, which shows lyrics with the title off too (#212). */}
+                {id === "title" && (on || music.notchLyrics) && <SubSwitch label={t("Songtext")} checked={closedLyrics(music)} onChange={(v) => setMusic(closedLyricsPatch(v))} />}
                 {on && id === "title" && <SubSwitch label={t("Endlos scrollen")} checked={music.titleLoop} onChange={(titleLoop) => setMusic({ titleLoop })} />}
                 <Switch label={t(label)} checked={on} onChange={(v) => setClosed((cur) => ({ parts: { ...cur.parts, [id]: v } }))} />
               </div>

@@ -81,6 +81,13 @@ export const trackCaption = (title: string, artist: string) => [title.trim(), ar
 export const besideLyric = (id: PartId, gaming: boolean) => id === "timer" || id === "discord" || (gaming && id === "readings");
 
 /**
+ * Lyrics anywhere in the closed notch: in the title part, or the lyrics-only row (Lyrics in the closed notch, Settings > Display >
+ * Music), which shows them with the title part off too. The title part's Lyrics switch shows either and turns both off (#212).
+ */
+export const closedLyrics = (music: { titleLyrics: boolean; notchLyrics: boolean }) => music.titleLyrics || music.notchLyrics;
+export const closedLyricsPatch = (on: boolean): { titleLyrics: boolean; notchLyrics?: boolean } => (on ? { titleLyrics: true } : { titleLyrics: false, notchLyrics: false });
+
+/**
  * The tool a part of the closed row opens, with a click or with the hover that opens the notch over it: the cover, the title,
  * a lyric line and the equalizer open the music, the timer and the clock the timer, and so on. null: the notch opens as usual.
  */

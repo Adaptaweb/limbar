@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BAR_ONLY, CLOSED_DEFAULTS, PART_IDS, besideLyric, normalizeClosed, normalizePet, partTool, shownLoads, trackCaption } from "./parts.ts";
+import { BAR_ONLY, CLOSED_DEFAULTS, PART_IDS, besideLyric, closedLyrics, closedLyricsPatch, normalizeClosed, normalizePet, partTool, shownLoads, trackCaption } from "./parts.ts";
 
 test("defaults and upgrade", () => {
   assert.deepEqual(normalizeClosed(undefined), CLOSED_DEFAULTS);
@@ -97,4 +97,13 @@ test("a sung line keeps a running timer, a Discord call and, in gaming mode, the
   assert.equal(besideLyric("readings", false), false);
   assert.equal(besideLyric("clock", true), false);
   assert.equal(besideLyric("weather", false), false);
+});
+
+test("the title part's Lyrics switch shows and turns off every lyric in the closed notch (#212)", () => {
+  assert.equal(closedLyrics({ titleLyrics: false, notchLyrics: false }), false);
+  assert.equal(closedLyrics({ titleLyrics: true, notchLyrics: false }), true);
+  // Lyrics in the closed notch (Settings > Display > Music) counts too: it shows lyrics with the title part's own off.
+  assert.equal(closedLyrics({ titleLyrics: false, notchLyrics: true }), true);
+  assert.deepEqual(closedLyricsPatch(false), { titleLyrics: false, notchLyrics: false });
+  assert.deepEqual(closedLyricsPatch(true), { titleLyrics: true });
 });
