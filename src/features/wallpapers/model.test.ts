@@ -1,16 +1,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WALLPAPER_DEFAULTS, baseName, dueIn, normalizeWallpapers } from "./model.ts";
+import { WALLPAPER_DEFAULTS, baseName, dueIn, liveOn, normalizeWallpapers, withLive } from "./model.ts";
 
 test("the wallpapers' settings: what is known is kept, anything else takes its default", () => {
-  assert.deepEqual(WALLPAPER_DEFAULTS, { source: "crest", folder: "", fit: "fill", every: 0 });
+  assert.deepEqual(WALLPAPER_DEFAULTS, { source: "crest", folder: "", fit: "fill", every: 0, live: { folder: "", all: "", screens: {} } });
   for (const v of [undefined, null, "x", [], 3]) assert.deepEqual(normalizeWallpapers(v), WALLPAPER_DEFAULTS);
-  const saved = { source: "folder", folder: "D:\\Bilder", fit: "span", every: 60 };
+  const saved = { source: "folder", folder: "D:\\Bilder", fit: "span", every: 60, live: { folder: "D:\\Videos", all: "D:\\Videos\\a.mp4", screens: { one: "" } } };
   assert.deepEqual(normalizeWallpapers(saved), saved);
   assert.equal(normalizeWallpapers({ every: 30 }).every, 0);
   assert.equal(normalizeWallpapers({ fit: "tile" }).fit, "fill");
   assert.equal(normalizeWallpapers({ folder: 3 }).folder, "");
   assert.equal(normalizeWallpapers({ source: "web" }).source, "crest");
+  assert.deepEqual(normalizeWallpapers({ live: { folder: 1, all: null, screens: { one: "a.mp4", two: 2 } } }).live, { folder: "", all: "", screens: { one: "a.mp4" } });
+  assert.deepEqual(normalizeWallpapers({ live: { screens: [] } }).live, WALLPAPER_DEFAULTS.live);
+});
+
+test("a video for every screen ends the screens' own, and one screen can go without", () => {
+  const none = WALLPAPER_DEFAULTS.live;
+  const own = withLive(withLive(none, null, "a.mp4"), "two", "b.mp4");
+  assert.deepEqual([liveOn(own, "one"), liveOn(own, "two")], ["a.mp4", "b.mp4"]);
+  const off = withLive(own, "one", "");
+  assert.deepEqual([liveOn(off, "one"), liveOn(off, "two"), liveOn(off, "three")], ["", "b.mp4", "a.mp4"]);
+  assert.deepEqual(withLive(off, null, "c.mp4"), { folder: "", all: "c.mp4", screens: {} });
+  assert.deepEqual(withLive(off, null, ""), none);
 });
 
 test("the automatic change waits its interval from the last change, never longer, and is due at once when late", () => {

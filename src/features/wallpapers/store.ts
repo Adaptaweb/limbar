@@ -3,11 +3,11 @@
 import { useEffect } from "react";
 import { t } from "../../i18n";
 import { createStore } from "../../lib/store";
-import { isNative } from "../../platform/native";
+import { isNative, noWinApis } from "../../platform/native";
 import { wallpapers, type WallNow, type WallScreen } from "../../platform/services";
-import { settings } from "../../settings/store";
+import { settings, updateSettings } from "../../settings/store";
 import { COLLECTION } from "./collection";
-import { baseName, dueIn } from "./model";
+import { baseName, dueIn, withLive } from "./model";
 import { THUMBS } from "./thumbs";
 
 /** The screens' wallpapers, from the first window that follows them (followWall) on. */
@@ -59,14 +59,25 @@ export const wallShow = createStore<{ at: number }>({ at: 0 }, { persist: "wallp
 
 const changed = () => wallShow.set({ at: Date.now() });
 
-/** A picture of the collection or a file on one screen, or every screen with `screen` null, with the saved fit. */
+/** A video behind the icons of one screen, or every screen with `screen` null; "" brings the picture back. The notch plays it (startLiveWallpapers). */
+export function setLive(file: string, screen: string | null): void {
+  updateSettings((s) => ({ wallpapers: { ...s.wallpapers, live: withLive(s.wallpapers.live, screen, file) } }));
+}
+
+/** A picture of the collection or a file on one screen, or every screen with `screen` null, with the saved fit; a video there ends. */
 export async function setWallpaper(pick: { crest?: string; path?: string }, screen: string | null): Promise<void> {
   await wallpapers.set(pick, screen, settings.get().wallpapers.fit);
+  setLive("", screen);
   changed();
 }
 
-/** The next (1) or the previous (-1) picture of the source on every screen; rejects when there is none to step to. */
+/** The next (1) or the previous (-1) picture of the source on every screen, instead of any video; rejects when there is none to step to. */
 export async function stepWallpaper(by: 1 | -1): Promise<void> {
+  await step(by);
+  setLive("", null);
+}
+
+async function step(by: 1 | -1): Promise<void> {
   const { source, folder, fit } = settings.get().wallpapers;
   await wallpapers.step(by, source, folder, fit);
   changed();
@@ -89,7 +100,8 @@ export function startWallpaperShow(): void {
       return;
     }
     stepping = true;
-    void stepWallpaper(1)
+    // Under a video the picture changes unseen, and the video stays.
+    void step(1)
       .catch(changed)
       .finally(() => {
         stepping = false;
@@ -99,4 +111,19 @@ export function startWallpaperShow(): void {
   settings.subscribe(tick);
   wallShow.subscribe(tick);
   tick();
+}
+
+/** Hands the chosen videos and their fit to Rust, at the start and at each change; the notch on Windows runs it. */
+export function startLiveWallpapers(): void {
+  if (!isNative || noWinApis) return;
+  let last = "";
+  const sync = () => {
+    const { live, fit } = settings.get().wallpapers;
+    const key = JSON.stringify([live.all, live.screens, fit]);
+    if (key === last) return;
+    last = key;
+    void wallpapers.live(live, fit).catch(() => {});
+  };
+  settings.subscribe(sync);
+  sync();
 }

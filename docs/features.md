@@ -343,7 +343,7 @@ Details: [themes.md](themes.md).
 
 ## Wallpapers
 
-**Wallpapers** sets the desktop's picture. It is off until you turn it on under **Settings → Tools**; on Windows its button on the taskbar, and the **Wallpaper** widget, open it in the bar's panel either way.
+**Wallpapers** sets the desktop's picture. It is off until you turn it on under **Settings → Tools**; on Windows its button on the taskbar, and the **Wallpaper** widget, open it in the bar's panel either way, as does **Wallpapers** in the menu of a right click on the bar. It is also a page of the settings, under **Notch** and **Taskbar**, whether the tool is on or not.
 
 - **Collection** shows Crest's 24 pictures: 18 photos from Unsplash, each named with its photographer under the pointer and to a screen reader, and 6 whose source is unknown (one carries the WallpapersWide watermark it came with). The Microsoft Store version leaves those 6 out. Crest ships only their thumbnails: a picture comes from GitHub, about 0.2 to 2.4 MB, the first time you use it, and stays on the PC. **Download** fetches all the others at once (about 27 MB in all), **Remove** deletes them. They go to the `wallpapers` folder of Crest's local data folder (never the roaming profile), beside Crest.exe in the portable build, and each is checked against the fingerprint Crest knows before it is kept.
 - **Your folder** shows the pictures of a folder you pick with **Folder …** (JPEG, PNG and BMP, up to 500, by name, without its subfolders and without files kept only in the cloud, which Crest never downloads).
@@ -351,6 +351,7 @@ Details: [themes.md](themes.md).
 - **Picture fit**: **Fill** (the default, cutting what overflows), **Fit** (the whole picture), and on Windows with more than one screen **Span** (one picture across them all). Windows' Stretch, Centre and Tile stay in its own Settings.
 - **Change automatically**: **Off** (the default), every 15 minutes, every hour or every day, while Crest runs, on to the next picture of the collection or the folder by name and back to the first at the end, on every screen. It counts from the last change Crest made, also after a restart.
 - Windows changes the picture with its own fade, as from its Settings; Crest draws nothing on the desktop. On a Mac the picture goes on the current Space only, as macOS does.
+- **In motion** (Windows only) plays the videos of a folder you pick (MP4, M4V and MOV) behind the desktop's icons, over and over and without sound, on every screen or the one chosen in **Monitor**. A video stands still while a window covers its screen, on battery and while the PC is locked. **Turn off**, or choosing a picture, ends it.
 - The bottom line names the photographer of the main screen's picture. Credits and terms: [src/assets/wallpapers/CREDITS.md](../src/assets/wallpapers/CREDITS.md). The pictures are not under Crest's GPL.
 
 ## Files

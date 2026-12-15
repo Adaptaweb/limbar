@@ -328,8 +328,8 @@ export function WindowList({ b, close, onRefused }: { b: BarButton; close: () =>
   );
 }
 
-/** The tray menu's entries: the notch, the Taskbar settings, Start with Windows (read each time the menu opens), Quit. */
-export function CrestMenu({ close }: { close: () => void }) {
+/** The tray menu's entries: the notch, Wallpapers in the bar's panel, the Taskbar settings, Start with Windows (read each time the menu opens), Quit. */
+export function CrestMenu({ close, openTool }: { close: () => void; openTool: (tool: string) => void }) {
   const [auto, setAuto] = useState<boolean | null>(null);
   const autoHide = settings.use().taskbar.autoHide;
   useEffect(() => {
@@ -343,6 +343,13 @@ export function CrestMenu({ close }: { close: () => void }) {
     <>
       <Row label={t("Crest öffnen")} onClick={run(() => settingsWindow.notchOpen(null))} />
       <Row label={t("Task-Manager")} onClick={run(() => taskbar.shell("taskmgr"))} />
+      <Row
+        label={t("Hintergründe")}
+        onClick={() => {
+          close();
+          openTool("wallpapers");
+        }}
+      />
       <Row label={t("Einstellungen …")} onClick={run(() => settingsWindow.open("taskbar"))} />
       <Row label={t("Widget hinzufügen …")} onClick={run(() => settingsWindow.open("taskbar-widgets"))} />
       <Row

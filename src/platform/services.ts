@@ -26,7 +26,7 @@ import type { Rect } from "../features/taskbar/autoHide";
 import type { BtDevice, WifiList } from "../features/taskbar/quickPages";
 import type { BarSeen } from "../features/taskbar/widgets";
 import type { Favorite } from "../features/launcher/apps";
-import type { WallFit, WallSource } from "../features/wallpapers/model";
+import type { LiveWallpapers, WallFit, WallSource } from "../features/wallpapers/model";
 import type { License, Op, RunLine } from "../features/files/model";
 import { COLLECTION } from "../features/wallpapers/collection";
 import bundledChangelog from "../changelog.json";
@@ -2289,8 +2289,8 @@ export interface WallNow { screens: WallScreen[]; thumb: string | null }
 /** The desktop's pictures (wallpaper.rs): errors are short codes ("folder", "empty", "busy", "unavailable", "checksum", "unsupported"). Nothing changes in the browser. */
 export const wallpapers = {
   current: (): Promise<WallNow> => (isNative ? invoke<WallNow>("wallpaper_current") : Promise.resolve({ screens: [], thumb: null })),
-  /** The collection's ids present on the PC, or a folder's pictures by path; in the browser the whole collection, as if downloaded. */
-  list: (source: WallSource, folder: string): Promise<string[]> =>
+  /** The collection's ids present on the PC, or a folder's pictures or videos ("live") by path; in the browser the whole collection, as if downloaded. */
+  list: (source: WallSource | "live", folder: string): Promise<string[]> =>
     isNative ? invoke<string[]>("wallpaper_list", { source, folder }) : Promise.resolve(source === "crest" ? COLLECTION.map((p) => p.id) : []),
   /** A picture of the collection (`crest`) or a file (`path`) on one screen, or on every screen with `screen` null. */
   set: (pick: { crest?: string; path?: string }, screen: string | null, fit: WallFit): Promise<void> =>
@@ -2304,6 +2304,15 @@ export const wallpapers = {
   download: (): Promise<number> => (isNative ? invoke<number>("wallpaper_pack_download") : Promise.resolve(0)),
   /** Deletes the downloaded pictures. */
   remove: (): Promise<void> => (isNative ? invoke("wallpaper_pack_remove") : Promise.resolve()),
+  /** The videos behind the icons (wallpaper_live.rs); only the notch may. */
+  live: ({ all, screens }: LiveWallpapers, fit: WallFit): Promise<void> => (isNative ? invoke("wallpaper_live_apply", { live: { all, screens, fit } }) : Promise.resolve()),
+  /** The chosen videos that do not play, now and at each change (`wallpaper://live`); returns the stop. */
+  onLiveFailed: (handler: (files: string[]) => void): (() => void) => {
+    if (!isNative) return () => {};
+    const off = listen<string[]>("wallpaper://live", (e) => handler(e.payload));
+    void invoke<string[]>("wallpaper_live_failed").then(handler, () => {});
+    return () => void off.then((f) => f());
+  },
   /** The wallpaper changed, by Crest or by Windows (`wallpaper://changed`); returns the stop. */
   onChanged: (handler: (now: WallNow) => void): (() => void) => {
     if (!isNative) return () => {};

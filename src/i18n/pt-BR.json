@@ -2494,5 +2494,10 @@
  "Gesamtdauer zeigen": "Mostrar a duração total",
  "Alle GPUs zeigen": "Mostrar todas as GPUs",
  "Eine Zeile pro GPU im Tool, statt per Klick zu wechseln": "Uma linha por GPU na ferramenta, em vez de trocar com um clique",
- "Schalte die Leiste aus, bevor du Crest deinstallierst. Sonst kommt die Windows-Taskleiste erst bei der nächsten Anmeldung zurück, und blendet sie sich dann automatisch aus, schaltest du das in den Windows-Einstellungen unter Taskleiste aus": "Desligue a barra antes de desinstalar o Crest. Senão a barra de tarefas do Windows só volta no próximo login, e se ela passar a se ocultar sozinha, desligue isso nas Configurações do Windows, em Barra de tarefas"
+ "Schalte die Leiste aus, bevor du Crest deinstallierst. Sonst kommt die Windows-Taskleiste erst bei der nächsten Anmeldung zurück, und blendet sie sich dann automatisch aus, schaltest du das in den Windows-Einstellungen unter Taskleiste aus": "Desligue a barra antes de desinstalar o Crest. Senão a barra de tarefas do Windows só volta no próximo login, e se ela passar a se ocultar sozinha, desligue isso nas Configurações do Windows, em Barra de tarefas",
+ "In Bewegung": "Em movimento",
+ "Keine Videos in diesem Ordner": "Nenhum vídeo nesta pasta",
+ "Dieses Video lässt sich nicht abspielen": "Não é possível reproduzir este vídeo",
+ "Videos aus einem Ordner: MP4, M4V und MOV, ohne Ton": "Vídeos de uma pasta: MP4, M4V e MOV, sem som",
+ "Ausschalten": "Desativar"
 }

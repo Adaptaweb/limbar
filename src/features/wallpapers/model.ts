@@ -6,17 +6,40 @@ export type WallFit = "fill" | "fit" | "span";
 export const EVERY = [0, 15, 60, 1440] as const;
 export type WallEvery = (typeof EVERY)[number];
 
-/** Crest's collection or a folder (any path: Rust checks it), how a picture fills the screen, and the automatic change. */
+/** The videos behind the icons (wallpaper_live.rs): their folder, the file for every screen, and a screen's own by its id; "" is none. */
+export interface LiveWallpapers {
+  folder: string;
+  all: string;
+  screens: Record<string, string>;
+}
+
+/** Crest's collection or a folder (any path: Rust checks it), how a picture fills the screen, the automatic change, and the videos. */
 export interface WallpaperSettings {
   source: WallSource;
   folder: string;
   fit: WallFit;
   every: WallEvery;
+  live: LiveWallpapers;
 }
 
-export const WALLPAPER_DEFAULTS: WallpaperSettings = { source: "crest", folder: "", fit: "fill", every: 0 };
+export const WALLPAPER_DEFAULTS: WallpaperSettings = { source: "crest", folder: "", fit: "fill", every: 0, live: { folder: "", all: "", screens: {} } };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+function normalizeLive(v: unknown): LiveWallpapers {
+  const s = isObj(v) ? v : {};
+  const screens = Object.entries(isObj(s.screens) ? s.screens : {}).filter((e): e is [string, string] => typeof e[1] === "string");
+  return { folder: str(s.folder), all: str(s.all), screens: Object.fromEntries(screens) };
+}
+
+/** The video a screen plays, "" for its picture. */
+export const liveOn = (live: LiveWallpapers, screen: string): string => live.screens[screen] ?? live.all;
+
+/** `file` ("" for none) on one screen, or on every screen with `screen` null, where a screen's own choice ends. */
+export const withLive = (live: LiveWallpapers, screen: string | null, file: string): LiveWallpapers =>
+  screen === null ? { ...live, all: file, screens: {} } : { ...live, screens: { ...live.screens, [screen]: file } };
 
 /** Saved settings as valid ones: an unknown value takes its default. */
 export function normalizeWallpapers(v: unknown): WallpaperSettings {
@@ -26,6 +49,7 @@ export function normalizeWallpapers(v: unknown): WallpaperSettings {
     folder: typeof s.folder === "string" ? s.folder : d.folder,
     fit: s.fit === "fit" || s.fit === "span" ? s.fit : d.fit,
     every: EVERY.includes(s.every as WallEvery) ? (s.every as WallEvery) : d.every,
+    live: normalizeLive(s.live),
   };
 }
 

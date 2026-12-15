@@ -21,6 +21,8 @@ const FILE_MAX: usize = 16 * 1024 * 1024;
 const MAX_FOLDER: usize = 500;
 /// What Windows and macOS both show as a wallpaper without extensions.
 const EXTENSIONS: [&str; 4] = ["jpg", "jpeg", "png", "bmp"];
+/// What a live wallpaper can be (wallpaper_live.rs): the containers every Windows reads by itself.
+const VIDEOS: [&str; 3] = ["mp4", "m4v", "mov"];
 
 /// The collection in file name order, the order Next follows: the id (the file is `<id>.jpg`), the file's SHA-256, and whether
 /// its source is unknown. scripts/wallpapers.py prints both; src/features/wallpapers/collection.ts lists the same ids.
@@ -85,7 +87,7 @@ pub enum Fit {
 }
 
 /// The saved fit's name as a fit; anything unknown fills.
-fn fit_of(name: &str) -> Fit {
+pub(crate) fn fit_of(name: &str) -> Fit {
     match name {
         "fit" => Fit::Fit,
         "span" => Fit::Span,
@@ -93,8 +95,16 @@ fn fit_of(name: &str) -> Fit {
     }
 }
 
+fn has_extension(path: &Path, of: &[&str]) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| of.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
 fn is_picture(path: &Path) -> bool {
-    path.extension().and_then(|e| e.to_str()).is_some_and(|e| EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
+    has_extension(path, &EXTENSIONS)
+}
+
+pub(crate) fn is_video(path: &Path) -> bool {
+    has_extension(path, &VIDEOS)
 }
 
 /// A file only in the cloud (OneDrive): reading it would download it, and Explorer could not show it as a wallpaper.
@@ -135,14 +145,19 @@ fn crest_id(dir: &Path, path: &Path) -> Option<String> {
     collection().any(|(known, _)| known == id).then(|| id.to_string())
 }
 
-/// A folder's pictures, first level only, by name, without the files only in the cloud; Err("folder") when it cannot be read.
+/// A folder's pictures (`folder_files`).
 fn folder_pictures(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    folder_files(dir, is_picture)
+}
+
+/// A folder's files of a kind, first level only, by name, without the files only in the cloud; Err("folder") when it cannot be read.
+fn folder_files(dir: &Path, kind: fn(&Path) -> bool) -> Result<Vec<PathBuf>, String> {
     let mut found: Vec<(String, PathBuf)> = std::fs::read_dir(dir)
         .map_err(|_| "folder".to_string())?
         .flatten()
         .filter(|e| e.metadata().is_ok_and(|m| m.is_file() && !cloud_only(&m)))
         .map(|e| e.path())
-        .filter(|p| is_picture(p))
+        .filter(|p| kind(p))
         .map(|p| (p.file_name().unwrap_or_default().to_string_lossy().to_lowercase(), p))
         .collect();
     found.sort();
@@ -247,11 +262,12 @@ pub async fn wallpaper_current(app: AppHandle) -> Result<Now, String> {
     blocking(move || now(&app)).await
 }
 
-/// The collection's ids present on the PC (`source` "crest"), or a folder's pictures by path.
+/// The collection's ids present on the PC (`source` "crest"), or by path a folder's pictures ("folder") or videos ("live").
 #[tauri::command]
 pub async fn wallpaper_list(app: AppHandle, source: String, folder: String) -> Result<Vec<String>, String> {
-    if source == "folder" {
-        return blocking(move || Ok(folder_pictures(Path::new(&folder))?.iter().map(|p| p.to_string_lossy().into_owned()).collect())).await;
+    if source == "folder" || source == "live" {
+        let kind = if source == "live" { is_video } else { is_picture };
+        return blocking(move || Ok(folder_files(Path::new(&folder), kind)?.iter().map(|p| p.to_string_lossy().into_owned()).collect())).await;
     }
     let dir = pack_dir(&app)?;
     Ok(collection().filter(|(id, _)| dir.join(format!("{id}.jpg")).is_file()).map(|(id, _)| id.to_string()).collect())
@@ -340,6 +356,12 @@ pub async fn wallpaper_pack_remove(app: AppHandle) -> Result<(), String> {
     }
 }
 
+/// The attached screens' ids with their rectangles, in pixels (wallpaper_live.rs).
+#[cfg(windows)]
+pub(crate) fn screen_rects() -> Result<Vec<(String, windows::Win32::Foundation::RECT)>, String> {
+    platform::rects()
+}
+
 /// IDesktopWallpaper, the way Windows' own Settings set the wallpaper: per screen, with its fade. COM on a thread of its own.
 #[cfg(windows)]
 mod platform {
@@ -401,6 +423,22 @@ mod platform {
             }
             out.sort_by_key(|(left, _)| *left);
             Ok(out.into_iter().map(|(_, s)| s).collect())
+        })
+    }
+
+    pub(super) fn rects() -> Result<Vec<(String, windows::Win32::Foundation::RECT)>, String> {
+        with(|w| {
+            let mut out = Vec::new();
+            // SAFETY: as in `read`.
+            unsafe {
+                for i in 0..w.GetMonitorDevicePathCount()? {
+                    let id = take(w.GetMonitorDevicePathAt(i)?);
+                    if let Ok(r) = w.GetMonitorRECT(&HSTRING::from(&id)) {
+                        out.push((id, r));
+                    }
+                }
+            }
+            Ok(out)
         })
     }
 
@@ -537,6 +575,10 @@ mod tests {
         for bad in [dir.join("c.txt"), dir.join("sub.jpg"), dir.join("gone.jpg")] {
             assert!(usable(&bad.to_string_lossy()).is_err(), "{bad:?}");
         }
+        for name in ["z.MP4", "y.mov", "x.mkv"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        assert_eq!(folder_files(&dir, is_video).unwrap(), vec![dir.join("y.mov"), dir.join("z.MP4")]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

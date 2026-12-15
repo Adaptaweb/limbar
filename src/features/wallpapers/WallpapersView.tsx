@@ -3,24 +3,26 @@ import { AnimatePresence, motion } from "motion/react";
 import { artwork, fade, springs } from "../../design/motion";
 import { locale, t } from "../../i18n";
 import { holdOpen } from "../../notch/useNotchState";
-import { isMac } from "../../platform/native";
-import { filePreview, wallpapers, type WallNow } from "../../platform/services";
+import { isMac, noWinApis } from "../../platform/native";
+import { filePreview, fileSearch, wallpapers } from "../../platform/services";
 import { settings, updateSettings } from "../../settings/store";
 import { Button, Segmented, Select } from "../../ui/controls";
 import { CheckCircle } from "../../ui/iconset";
 import { COLLECTION, bytesOf } from "./collection";
-import { EVERY, baseName, type WallEvery, type WallFit, type WallpaperSettings } from "./model";
-import { creditOf, screenOf, setWallpaper, useWallNow, wallShow } from "./store";
+import { EVERY, baseName, liveOn, type WallEvery, type WallFit, type WallpaperSettings } from "./model";
+import { creditOf, screenOf, setLive, setWallpaper, useWallNow, wallShow } from "./store";
 import { THUMBS } from "./thumbs";
 
 /*
  * Wallpapers: Crest's collection or a folder, a click on a picture to set it on every screen or the one chosen in Monitor, the fit
  * and the automatic change. A picture of the collection comes from GitHub the first time it is used; Download fetches the rest at
- * once, Remove deletes them. The tool follows the wallpaper while it is open (store.ts followWall).
+ * once, Remove deletes them. In motion plays a folder's videos behind the desktop's icons (Windows only). The tool follows the wallpaper while it is open (store.ts followWall).
  */
 
 const setWall = (patch: Partial<WallpaperSettings>) => updateSettings((s) => ({ wallpapers: { ...s.wallpapers, ...patch } }));
 const mb = (bytes: number) => (bytes / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 1 });
+/** A video's picture as Explorer shows it. */
+const videoPreview = (path: string) => fileSearch.thumb(path, 256);
 /** The collection this build shows: the pictures it carries a thumbnail of (thumbs.ts). */
 const GALLERY = COLLECTION.filter((p) => THUMBS[p.id]);
 
@@ -28,6 +30,10 @@ export function WallpapersView() {
   const cfg = settings.use().wallpapers;
   const now = useWallNow();
   const screens = now?.screens ?? [];
+  // The tab, not saved as the source: the automatic change goes on with the pictures of the source under a video.
+  const [moving, setMoving] = useState(() => !noWinApis && [cfg.live.all, ...Object.values(cfg.live.screens)].some(Boolean));
+  const [broken, setBroken] = useState<string[]>([]);
+  useEffect(() => wallpapers.onLiveFailed(setBroken), []);
   // Not saved: a screen chosen once is not where the next picture should go.
   const [picked, setPicked] = useState<string | null>(null);
   const screen = screens.some((s) => s.id === picked) ? picked : null;
@@ -58,14 +64,18 @@ export function WallpapersView() {
   const choose = (pick: { crest?: string; path?: string }) => change(pick, () => setWallpaper(pick, screen));
   const current = screenOf(now, screen);
   const label = (i: number) => (screens[i].primary ? t("Hauptbildschirm") : t("Bildschirm {n}", { n: i + 1 }));
+  const live = liveOn(cfg.live, current?.id ?? "");
+  const unplayable = moving && broken.includes(live);
   const fits: { value: WallFit; label: string }[] = [
     { value: "fill", label: t("Füllen") },
     { value: "fit", label: t("Einpassen") },
-    ...(!isMac && (screens.length > 1 || cfg.fit === "span") ? [{ value: "span" as const, label: t("Über alle Bildschirme") }] : []),
+    ...(!isMac && !moving && (screens.length > 1 || cfg.fit === "span") ? [{ value: "span" as const, label: t("Über alle Bildschirme") }] : []),
   ];
   const every = (v: WallEvery) => (v === 0 ? t("Aus") : v === 1440 ? t("Jeden Tag") : v === 60 ? t("{n} Std.", { n: 1 }) : t("{n} Min.", { n: v }));
   const credit = creditOf(screenOf(now, null));
   const busy = pending !== null;
+  const problem = unplayable ? t("Dieses Video lässt sich nicht abspielen") : failed ? t("Hintergrundbild nicht geändert") : null;
+  const note = moving ? live && baseName(live) : credit;
 
   return (
     <div className="flex h-full flex-col gap-2 px-3 pt-1 pb-3">
@@ -73,9 +83,16 @@ export function WallpapersView() {
         <Segmented
           id="wallpapers-source"
           label={t("Hintergründe")}
-          value={cfg.source}
-          options={[{ value: "crest", label: t("Sammlung") }, { value: "folder", label: t("Eigener Ordner") }]}
-          onChange={(source) => setWall({ source })}
+          value={moving ? "live" : cfg.source}
+          options={[
+            { value: "crest", label: t("Sammlung") },
+            { value: "folder", label: t("Eigener Ordner") },
+            ...(noWinApis ? [] : [{ value: "live" as const, label: t("In Bewegung") }]),
+          ]}
+          onChange={(tab) => {
+            setMoving(tab === "live");
+            if (tab !== "live") setWall({ source: tab });
+          }}
         />
         {screens.length > 1 && (
           <span className="ms-auto flex items-center gap-2">
@@ -90,7 +107,19 @@ export function WallpapersView() {
         )}
       </div>
 
-      {cfg.source === "crest" ? (
+      {moving ? (
+        <FolderPart
+          key="live"
+          kind="live"
+          folder={cfg.live.folder}
+          current={live}
+          busy={busy}
+          onFolder={(folder) => setWall({ live: { ...cfg.live, folder } })}
+          onChoose={(path) => setLive(path, screen)}
+        >
+          {live && <Button onClick={() => setLive("", screen)}>{t("Ausschalten")}</Button>}
+        </FolderPart>
+      ) : cfg.source === "crest" ? (
         <>
           <PackRow present={present} fetching={!!pending?.crest && !!present && !present.includes(pending.crest)} busy={busy} onDone={reread} />
           <Grid>
@@ -101,13 +130,21 @@ export function WallpapersView() {
           </Grid>
         </>
       ) : (
-        <FolderPart folder={cfg.folder} now={now} screen={screen} busy={busy} onChoose={(path) => choose({ path })} />
+        <FolderPart
+          key="folder"
+          kind="folder"
+          folder={cfg.folder}
+          current={current?.path ?? ""}
+          busy={busy}
+          onFolder={(folder) => setWall({ folder })}
+          onChoose={(path) => choose({ path })}
+        />
       )}
 
       <div className="flex h-8 shrink-0 items-center gap-2">
         <span className="text-footnote text-label-2">{t("Bildanpassung")}</span>
         <Select
-          value={cfg.fit}
+          value={moving && cfg.fit === "span" ? "fill" : cfg.fit}
           width="w-28"
           options={fits}
           onChange={(fit) => {
@@ -115,19 +152,23 @@ export function WallpapersView() {
             change(null, () => wallpapers.fit(fit));
           }}
         />
-        <span className="ms-1 text-footnote text-label-2">{t("Automatisch wechseln")}</span>
-        <Select
-          value={String(cfg.every)}
-          width="w-28"
-          options={EVERY.map((v) => ({ value: String(v), label: every(v) }))}
-          onChange={(v) => {
-            // Turned on, or a new interval: it waits a whole one from now.
-            wallShow.set({ at: Date.now() });
-            setWall({ every: Number(v) as WallEvery });
-          }}
-        />
-        <span dir="auto" title={failed ? undefined : (credit ?? undefined)} className={`ms-auto min-w-0 truncate text-caption ${failed ? "text-orange" : "text-label-3"}`}>
-          {failed ? t("Hintergrundbild nicht geändert") : credit}
+        {!moving && (
+          <>
+            <span className="ms-1 text-footnote text-label-2">{t("Automatisch wechseln")}</span>
+            <Select
+              value={String(cfg.every)}
+              width="w-28"
+              options={EVERY.map((v) => ({ value: String(v), label: every(v) }))}
+              onChange={(v) => {
+                // Turned on, or a new interval: it waits a whole one from now.
+                wallShow.set({ at: Date.now() });
+                setWall({ every: Number(v) as WallEvery });
+              }}
+            />
+          </>
+        )}
+        <span dir="auto" title={problem ?? note ?? undefined} className={`ms-auto min-w-0 truncate text-caption ${problem ? "text-orange" : "text-label-3"}`}>
+          {problem ?? note}
         </span>
       </div>
     </div>
@@ -180,8 +221,21 @@ function PackRow({ present, fetching, busy, onDone }: { present: string[] | null
   );
 }
 
-/** The chosen folder's name and Folder …, then its pictures. */
-function FolderPart({ folder, now, screen, busy, onChoose }: { folder: string; now: WallNow | null; screen: string | null; busy: boolean; onChoose: (path: string) => void }) {
+interface FolderPartProps {
+  /** Its pictures or its videos. */
+  kind: "folder" | "live";
+  folder: string;
+  /** The file on the chosen screen, "" for none. */
+  current: string;
+  busy: boolean;
+  onFolder: (folder: string) => void;
+  onChoose: (path: string) => void;
+  /** Buttons before Folder …. */
+  children?: ReactNode;
+}
+
+/** The chosen folder's name and Folder …, then its pictures or videos. */
+function FolderPart({ kind, folder, current, busy, onFolder, onChoose, children }: FolderPartProps) {
   // "folder": gone or unreadable.
   const [files, setFiles] = useState<string[] | "folder" | null>(null);
   // The previews read so far, kept while the folder stays.
@@ -189,32 +243,34 @@ function FolderPart({ folder, now, screen, busy, onChoose }: { folder: string; n
   useEffect(() => {
     let alive = true;
     setFiles(null);
-    if (folder) void wallpapers.list("folder", folder).then((list) => alive && setFiles(list), () => alive && setFiles("folder"));
+    if (folder) void wallpapers.list(kind, folder).then((list) => alive && setFiles(list), () => alive && setFiles("folder"));
     return () => void (alive = false);
-  }, [folder]);
+  }, [kind, folder]);
   const pick = async () => {
     // The picker takes the pointer off the notch and the focus off the bar's panel: both stay open meanwhile.
     holdOpen(true);
     try {
       const path = await wallpapers.folder();
-      if (path) setWall({ folder: path });
+      if (path) onFolder(path);
     } finally {
       holdOpen(false);
     }
   };
-  const current = screenOf(now, screen)?.path.toLowerCase();
+  const empty = kind === "live" ? t("Keine Videos in diesem Ordner") : t("Keine Bilder in diesem Ordner");
+  const name = folder ? baseName(folder) : kind === "live" && t("Videos aus einem Ordner: MP4, M4V und MOV, ohne Ton");
   return (
     <>
       <div className="flex h-8 shrink-0 items-center gap-2">
         <span dir="auto" title={folder || undefined} className="min-w-0 flex-1 truncate text-caption text-label-3">
-          {files === "folder" ? t("Ordner nicht verfügbar") : files?.length === 0 ? t("Keine Bilder in diesem Ordner") : folder && baseName(folder)}
+          {files === "folder" ? t("Ordner nicht verfügbar") : files?.length === 0 ? empty : name}
         </span>
+        {children}
         <Button onClick={() => void pick()}>{t("Ordner …")}</Button>
       </div>
       <Grid>
         {Array.isArray(files) &&
           files.map((path) => (
-            <FolderTile key={path} path={path} label={baseName(path)} previews={previews} current={path.toLowerCase() === current} disabled={busy} onClick={() => onChoose(path)} />
+            <FolderTile key={path} path={path} label={baseName(path)} read={kind === "live" ? videoPreview : filePreview} previews={previews} current={path.toLowerCase() === current.toLowerCase()} disabled={busy} onClick={() => onChoose(path)} />
           ))}
       </Grid>
     </>
@@ -226,8 +282,8 @@ function Grid({ children }: { children: ReactNode }) {
   return <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-4 gap-2 overflow-y-auto [scrollbar-width:thin]">{children}</div>;
 }
 
-/** A folder's picture, its preview read once it scrolls into view. */
-function FolderTile({ path, previews, ...rest }: { path: string; previews: Map<string, string | null> } & Omit<TileProps, "src">) {
+/** A folder's picture or video, its preview read once it scrolls into view. */
+function FolderTile({ path, read, previews, ...rest }: { path: string; read: (path: string) => Promise<string | null>; previews: Map<string, string | null> } & Omit<TileProps, "src">) {
   const ref = useRef<HTMLButtonElement>(null);
   const [src, setSrc] = useState(previews.get(path) ?? null);
   useEffect(() => {
@@ -237,7 +293,7 @@ function FolderTile({ path, previews, ...rest }: { path: string; previews: Map<s
     const seen = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       seen.disconnect();
-      void filePreview(path).then(
+      void read(path).then(
         (url) => {
           previews.set(path, url);
           if (alive) setSrc(url);
@@ -250,7 +306,7 @@ function FolderTile({ path, previews, ...rest }: { path: string; previews: Map<s
       alive = false;
       seen.disconnect();
     };
-  }, [path, previews]);
+  }, [path, read, previews]);
   return <Tile ref={ref} src={src} {...rest} />;
 }
 

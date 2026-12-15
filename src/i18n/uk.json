@@ -2493,5 +2493,10 @@
  "Gesamtdauer zeigen": "Показувати загальну тривалість",
  "Alle GPUs zeigen": "Показувати всі GPU",
  "Eine Zeile pro GPU im Tool, statt per Klick zu wechseln": "По рядку на кожен GPU в інструменті замість перемикання натисканням",
- "Schalte die Leiste aus, bevor du Crest deinstallierst. Sonst kommt die Windows-Taskleiste erst bei der nächsten Anmeldung zurück, und blendet sie sich dann automatisch aus, schaltest du das in den Windows-Einstellungen unter Taskleiste aus": "Вимкніть панель перед видаленням Crest. Інакше панель завдань Windows повернеться лише під час наступного входу в систему, а якщо після цього вона приховуватиметься автоматично, вимкніть це в Налаштуваннях Windows у розділі «Панель завдань»"
+ "Schalte die Leiste aus, bevor du Crest deinstallierst. Sonst kommt die Windows-Taskleiste erst bei der nächsten Anmeldung zurück, und blendet sie sich dann automatisch aus, schaltest du das in den Windows-Einstellungen unter Taskleiste aus": "Вимкніть панель перед видаленням Crest. Інакше панель завдань Windows повернеться лише під час наступного входу в систему, а якщо після цього вона приховуватиметься автоматично, вимкніть це в Налаштуваннях Windows у розділі «Панель завдань»",
+ "In Bewegung": "Живі",
+ "Keine Videos in diesem Ordner": "У цій папці немає відео",
+ "Dieses Video lässt sich nicht abspielen": "Не вдається відтворити це відео",
+ "Videos aus einem Ordner: MP4, M4V und MOV, ohne Ton": "Відео з папки: MP4, M4V і MOV, без звуку",
+ "Ausschalten": "Вимкнути"
 }

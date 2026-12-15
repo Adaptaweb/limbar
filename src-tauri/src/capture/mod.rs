@@ -756,7 +756,7 @@ pub struct Details {
 
 /// Media Foundation, delay-loaded (build.rs), is missing on Windows N editions without the Media Feature Pack, and a call into a
 /// missing delay-loaded DLL ends the process: recording asks here first. The modules stay loaded for the delay-load to use.
-fn media_foundation() -> bool {
+pub(crate) fn media_foundation() -> bool {
     static FOUND: OnceLock<bool> = OnceLock::new();
     *FOUND.get_or_init(|| unsafe {
         LoadLibraryExW(windows::core::w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).is_ok()

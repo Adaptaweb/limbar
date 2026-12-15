@@ -544,6 +544,8 @@ export function TaskbarWindow() {
 
   /** Opens `tool` over its button, or closes it on a second click there: in the panel, or in the notch for a tool the panel does not show (openPanel). */
   const openTool = (tool: string, button: HTMLElement) => togglePanel({ kind: "tool", tool }, spanOf(button));
+  /** A menu's tool, over the span the menu opened over: a widget in the hidden items' panel is gone once the menu closed that panel. */
+  const openOver = (tool: string) => menu && togglePanel({ kind: "tool", tool }, { x: menu.x, w: menu.w });
 
   /** The search box's field, in the panel over its button. */
   const openSearch = (button: HTMLElement) => {
@@ -1145,7 +1147,7 @@ export function TaskbarWindow() {
               onPlace={placeMenuZone}
             >
               {menu.kind === "crest" ? (
-                <CrestMenu close={closeMenu} />
+                <CrestMenu close={closeMenu} openTool={openOver} />
               ) : menu.kind === "recycle" ? (
                 <RecycleMenu close={closeMenu} anchor={menu.anchor instanceof HTMLElement ? spanOf(menu.anchor) : { x: menu.x, w: menu.w }} />
               ) : menu.kind === "recent" ? (
@@ -1154,13 +1156,12 @@ export function TaskbarWindow() {
                 // Its answer goes above the button it opened over, as the button's own would.
                 <EjectMenu close={closeMenu} say={(text, failed) => (failed ? setError : setNote)({ key: "sys:eject", text })} />
               ) : menu.kind === "hotspot" ? (
-                <HotspotMenu close={closeMenu} />
+                <HotspotMenu close={closeMenu} openTool={openOver} />
               ) : menu.kind === "widget" ? (
                 <WidgetMenu
                   id={menu.id}
                   close={closeMenu}
-                  // Over the span the menu opened over: a widget in the hidden items' panel is gone once the menu closed that panel.
-                  openTool={(tool) => togglePanel({ kind: "tool", tool }, { x: menu.x, w: menu.w })}
+                  openTool={openOver}
                 />
               ) : menu.kind === "window" ? (
                 <WindowMenu win={menu.b.windows[0]} close={closeMenu} />

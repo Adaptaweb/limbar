@@ -111,6 +111,7 @@ mod vault;
 mod mic;
 mod sharing;
 mod wallpaper;
+mod wallpaper_live;
 
 // The Mac's own versions of what the shared modules call into (src/macos/); the other Windows modules have no Mac
 // counterpart yet and their tools are hidden there.
@@ -186,8 +187,7 @@ const SETTINGS_DENIED: &[&str] = &[
     "display_rescale", "taskbar_input", "taskbar_app_volume", "taskbar_spread", "taskbar_jump_list", "taskbar_jump_open", "taskbar_recent",
     "taskbar_keys", "taskbar_focus", "taskbar_recycle", "taskbar_recycle_do", "taskbar_all_desktops", "taskbar_window_menu", "taskbar_arrange",
     "taskbar_window_order", "taskbar_end_task", "taskbar_decor", "taskbar_decor_images", "taskbar_badges", "taskbar_disks", "taskbar_disk_open",
-    "taskbar_disk_scan", "taskbar_disk_scan_stop", "screentime_set", "wallpaper_set", "wallpaper_step", "wallpaper_fit", "wallpaper_folder",
-    "wallpaper_pack_download", "wallpaper_pack_remove", "taskbar_desktop_icons", "taskbar_desktop_icons_set", "taskbar_eject", "taskbar_hotspot",
+    "taskbar_disk_scan", "taskbar_disk_scan_stop", "screentime_set", "wallpaper_live_apply", "taskbar_desktop_icons", "taskbar_desktop_icons_set", "taskbar_eject", "taskbar_hotspot",
     "taskbar_hotspot_set", "taskbar_toggles", "taskbar_airplane_set", "taskbar_night_set", "taskbar_dnd_set", "quick_night_light",
 ];
 
@@ -236,7 +236,7 @@ const TASKBAR_ALLOWED: &[&str] = &[
     "ai_chat", "ai_cancel", "launcher_apps", "launcher_add_file",
     "capture_list", "capture_details", "capture_start", "capture_stop", "capture_pause", "capture_state", "capture_delete",
     "screentime_days", "wallpaper_current", "wallpaper_list", "wallpaper_set", "wallpaper_step", "wallpaper_fit", "wallpaper_folder",
-    "wallpaper_pack_download", "wallpaper_pack_remove",
+    "wallpaper_pack_download", "wallpaper_pack_remove", "wallpaper_live_failed",
 ];
 
 /// The notch window may call every command; the settings, timer, mirror and bar windows only what they need. Tauri lets every
@@ -1027,6 +1027,8 @@ pub fn run() {
             wallpaper::wallpaper_folder,
             wallpaper::wallpaper_pack_download,
             wallpaper::wallpaper_pack_remove,
+            wallpaper_live::wallpaper_live_apply,
+            wallpaper_live::wallpaper_live_failed,
             agents::agents_list,
             mic::mic_mute,
             sharing::sharing_hide,
@@ -1722,11 +1724,14 @@ mod tests {
         assert!(ok("taskbar", "screentime_days") && ok("taskbar-1", "screentime_days") && ok("settings", "screentime_days"));
         assert!(!ok("taskbar", "screentime_set") && !ok("settings", "screentime_set") && ok("notch", "screentime_set"));
         assert!(!ok("taskbar", "screentime_clear") && ok("settings", "screentime_clear"));
-        // Wallpapers runs whole in the bar's panel; the settings window, which has no such page, changes nothing of the desktop.
+        // Wallpapers runs whole in the bar's panel and as a page of the settings window.
         assert!(ok("taskbar", "wallpaper_current") && ok("taskbar", "wallpaper_list") && ok("settings", "wallpaper_current") && ok("settings", "wallpaper_list"));
         for c in ["wallpaper_set", "wallpaper_step", "wallpaper_fit", "wallpaper_folder", "wallpaper_pack_download", "wallpaper_pack_remove"] {
-            assert!(ok("taskbar", c) && ok("taskbar-1", c) && ok("notch", c) && !ok("settings", c) && !ok("timer", c), "{c}");
+            assert!(ok("taskbar", c) && ok("taskbar-1", c) && ok("notch", c) && ok("settings", c) && !ok("timer", c), "{c}");
         }
+        // The live wallpapers' choice is a setting, which the notch alone hands to Rust.
+        assert!(ok("notch", "wallpaper_live_apply") && !ok("taskbar", "wallpaper_live_apply") && !ok("settings", "wallpaper_live_apply"));
+        assert!(ok("taskbar", "wallpaper_live_failed") && ok("settings", "wallpaper_live_failed") && !ok("timer", "wallpaper_live_failed"));
         // The Unread widget's app icons: an icon is no data to keep from the bar.
         assert!(ok("taskbar", "notices_icon") && ok("taskbar-1", "notices_icon"));
         // The desktop's icons, ejecting a drive and the hotspot: the bars' Windows buttons, never the settings window's.

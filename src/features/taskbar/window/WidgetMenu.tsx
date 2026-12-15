@@ -36,7 +36,7 @@ export function WidgetMenu({ id, close, openTool }: { id: PartId; close: () => v
       {id === "keepawake" && <AwakeRows close={close} openTool={openTool} />}
       {id === "unread" && <UnreadRows close={close} openTool={openTool} />}
       {id === "wallpaper" && <WallpaperRows close={close} openTool={openTool} />}
-      <CrestMenu close={close} />
+      <CrestMenu close={close} openTool={openTool} />
     </>
   );
 }
