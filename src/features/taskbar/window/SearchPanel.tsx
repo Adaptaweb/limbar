@@ -26,7 +26,8 @@ import { RECENT_KEY, readRecent, remember, type Recent } from "../search/recent"
 import { runAction, type RunOutcome } from "../search/run";
 import { SearchGlow } from "./SearchGlow";
 import { COLOUR_KEYS, SETTINGS, settingHits } from "../search/settingsTable";
-import { barWindows } from "../store";
+import { zonesFor } from "../screens";
+import { barScreen, barWindows } from "../store";
 import { toolInfo } from "../toolInfo";
 import { label } from "../../window/hotkeys";
 
@@ -158,7 +159,7 @@ export function SearchPanel() {
         ...appHits(apps, query, running, t),
         ...toolHits(query, tools, names),
         ...settingHits(query, { ...names, themes }),
-        ...widgetHits(query, widgets, s.taskbar.zones, names),
+        ...widgetHits(query, widgets, zonesFor(s.taskbar, barScreen.get()), names),
         ...(files.q === query ? fileHits(files.found, query) : []),
         askOn ? understandHit(query.trim(), t) : aiSetupHit(query.trim(), t),
         settingsSearchHit(query.trim(), t),

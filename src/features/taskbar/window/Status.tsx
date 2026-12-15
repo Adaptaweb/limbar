@@ -5,6 +5,7 @@ import { batteryTint } from "../../../ui/glyphModel";
 import { BatteryGlyph, NetGlyph, SpeakerGlyph } from "../../../ui/glyphs";
 import { settings } from "../../../settings/store";
 import { batteryOnBar } from "../model";
+import { useBarZones } from "../store";
 import { barStatus, startStatus } from "../status";
 import { batteryGlyph, batteryRatio, glyphGap, glyphSize, netGlyph, soundGlyph, statusParts, statusPill, statusWidth } from "../statusModel";
 import { StyledBattery, StyledNet, StyledSound } from "./StatusGlyphs";
@@ -38,7 +39,7 @@ export function Status(props: {
   // With the Battery widget on the bar the battery is left out here, name included.
   // shortcut: a Battery widget a narrow bar moves into its hidden widgets' panel still takes it out; check what the bar shows if that matters.
   const { taskbar } = settings.use();
-  const widget = batteryOnBar(taskbar.zones);
+  const widget = batteryOnBar(useBarZones());
   const s = { ...barStatus.use() };
   if (widget) s.power = null;
   const net = s.network && netGlyph(s.network);

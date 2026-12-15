@@ -33,7 +33,7 @@ test("without a number a setting goes up or down a step, or opens where it lives
   assert.deepEqual(actions("höhe"), [
     { do: "nudge", id: "height", by: 1 },
     { do: "nudge", id: "height", by: -1 },
-    { do: "settings", section: "taskbar-look" },
+    { do: "settings", section: "taskbar-size" },
   ]);
   assert.deepEqual(actions("lautstärke"), [
     { do: "nudge", id: "volume", by: 1 },

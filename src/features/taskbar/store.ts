@@ -1,13 +1,15 @@
+import { useMemo } from "react";
 import { followStores } from "../../lib/bridge";
 import { createStore } from "../../lib/store";
 import { listening, tauriTransport } from "../../lib/tauriTransport";
-import { isNative, noWinApis } from "../../platform/native";
+import { isNative, noWinApis, settingsWindow } from "../../platform/native";
 import { display, status, taskbar, type RecycleBin } from "../../platform/services";
 import { islandOff } from "../window/model";
 import { settings, updateSettings } from "../../settings/store";
 import { normalizeFavorites } from "../launcher/apps";
 import { feedStores, panelStores } from "./barStores";
-import { applyWindowsPins, keptPinIds, keysWanted, micWanted, statusWanted, trayOnBar, type TaskbarSettings, type WindowList } from "./model";
+import { applyWindowsPins, keptPinIds, everyZones, keysWanted, micWanted, statusWanted, trayOnBar, type BarItem, type BarSize, type TaskbarSettings, type WindowList, type Zone } from "./model";
+import { ownHeights, ownSize, screensOff, sizeFor, withSize, withZones, zonesFor } from "./screens";
 
 /** In the bar's window: the open windows grouped by app, as Rust last sent them. */
 export const barWindows = createStore<WindowList>({ groups: [], active: null });
@@ -17,12 +19,76 @@ export const groupIcons = createStore<Record<string, string | null>>({});
 export const barShown = createStore(true);
 /** The site's full-screen demo offers a bar of its own, in the notch's page (src/dev/demo.ts); never set in the app. */
 export const demoBarOffered = createStore(false);
-/** In the primary bar's window, while its Recycle Bin button shows: the bin's count as Rust last sent it. */
+/**
+ * The monitor whose bar this window works on, null the main one: a bar's own in its window (followScreen), the one picked on the
+ * Settings page (BarStage); "" for another monitor's bar that does not know its monitor yet, which follows the main bar.
+ */
+export const barScreen = createStore<string | null>(null);
+/** In the settings: the item picked on the bar of Settings → Taskbar → Screens, "add" for what can be added to it; null before any pick. */
+export const barPick = createStore<BarItem | "add" | null>(null);
+/** In a bar's window, while its Recycle Bin button shows: the bin's count as Rust last sent it. */
 export const recycleBin = createStore<RecycleBin | null>(null);
 
 /** A change to the bar's settings, from the Taskbar pages and their widget rows; the notch applies on/off and the height to Rust (startTaskbar), the bar reads the rest itself. */
 export function setTaskbar(patch: Partial<TaskbarSettings> | ((cur: TaskbarSettings) => Partial<TaskbarSettings>)) {
   updateSettings((s) => ({ taskbar: { ...s.taskbar, ...(typeof patch === "function" ? patch(s.taskbar) : patch) } }));
+}
+
+/** The items of the bar this window works on (barScreen). */
+export const useBarZones = () => zonesFor(settings.use().taskbar, barScreen.use());
+export const barZones = () => zonesFor(settings.get().taskbar, barScreen.get());
+
+/** A change to the items of the bar this window works on (barScreen). */
+export const setBarZones = (change: (zones: Record<Zone, BarItem[]>) => Record<Zone, BarItem[]>) => setTaskbar((cur) => withZones(cur, barScreen.get(), change));
+
+/** The settings with the size of the bar this window works on (barScreen) in place of the main bar's; the same object while nothing changes. */
+export function useBarSettings(): TaskbarSettings {
+  const { taskbar } = settings.use(), screen = barScreen.use();
+  return useMemo(() => (screen === null || !ownSize(taskbar, screen) ? taskbar : { ...taskbar, ...sizeFor(taskbar, screen) }), [taskbar, screen]);
+}
+export const barSize = (): BarSize => sizeFor(settings.get().taskbar, barScreen.get());
+
+/** A change to the size the bar of this window has: its own, or the main bar's while it follows that. */
+export const setBarSize = (patch: Partial<BarSize>) =>
+  setTaskbar((cur) => {
+    const screen = barScreen.get();
+    return withSize(cur, screen !== null && ownSize(cur, screen) ? screen : null, patch);
+  });
+
+/** Where a bar's window leaves which bar's settings it opens, for the settings window (followAskedBar). */
+const ASKED = "crest:settings-bar";
+
+/** From a bar's menu: opens the settings window at a page of the bar's, on this bar's monitor. */
+export function openBarSettings(section: string): Promise<void> {
+  // The time makes each ask a change, which the storage event needs.
+  localStorage.setItem(ASKED, JSON.stringify({ screen: barScreen.get(), at: Date.now() }));
+  return settingsWindow.open(section);
+}
+
+/** In the settings window: its pages work on the monitor of the bar it was opened from, now and each time a bar asks again. */
+export function followAskedBar() {
+  const take = (raw: string | null, since: number) => {
+    try {
+      const asked = JSON.parse(raw ?? "null") as { screen?: unknown; at?: unknown } | null;
+      if (asked && Number(asked.at) >= since) barScreen.set(typeof asked.screen === "string" ? asked.screen : null);
+    } catch {
+      // Not ours to read: the window stays on the main bar.
+    }
+  };
+  // Opened from elsewhere long after, the window starts on the main bar.
+  take(localStorage.getItem(ASKED), Date.now() - 15_000);
+  window.addEventListener("storage", (e) => e.key === ASKED && take(e.newValue, 0));
+}
+
+/** In the window of another monitor's bar: which monitor it stands on, now and whenever that changes. Settles once it is known. */
+export function followScreen(label: string): Promise<void> {
+  const take = (bars: { label: string; monitor: string }[]) => {
+    const mine = bars.find((b) => b.label === label);
+    if (mine) barScreen.set(mine.monitor);
+  };
+  barScreen.set("");
+  taskbar.onScreens(take);
+  return taskbar.screens().then(take, () => {});
 }
 
 /**
@@ -75,16 +141,18 @@ export function startTaskbar() {
   };
   const sync = () => {
     const { enabled, height, shape, pinned, autoHide, activeScreenOnly, hideAlways, allScreens, appsOn, position, allDesktops, endTask, keepClear } = settings.get().taskbar;
-    const wantTray = trayOnBar(settings.get().taskbar.zones);
+    const wantTray = everyZones(settings.get().taskbar).some(trayOnBar);
     // Outside the queue: a flag the display poll reads, which never waits for a bar to be built or taken down.
     if (`${autoHide}|${activeScreenOnly}|${hideAlways}` !== hides) {
       hides = `${autoHide}|${activeScreenOnly}|${hideAlways}`;
       void taskbar.autoHide(autoHide, activeScreenOnly, hideAlways);
     }
     // Likewise, the other monitors' bars and which windows each lists: Rust takes the bars down or builds them and lists again.
-    if (`${allScreens}|${appsOn}` !== spread) {
-      spread = `${allScreens}|${appsOn}`;
-      void taskbar.spread(allScreens, appsOn).catch(() => {});
+    const off = screensOff(settings.get().taskbar);
+    const bars = JSON.stringify([allScreens, appsOn, off]);
+    if (bars !== spread) {
+      spread = bars;
+      void taskbar.spread(allScreens, appsOn, off).catch(() => {});
     }
     // Likewise, whether the list takes the windows of the other virtual desktops.
     if (allDesktops !== desktops) {
@@ -136,12 +204,14 @@ export function startTaskbar() {
     const docked = shape === "docked";
     // Another shape keeps its room only when asked (#108).
     const clear = !docked && keepClear;
-    const key = `${enabled}|${height}|${docked}|${position}|${clear}`;
+    // The bars with a height of their own; the page of each draws it, Rust keeps its room (bar.rs `band_on`).
+    const heights = ownHeights(settings.get().taskbar);
+    const key = JSON.stringify([enabled, height, docked, position, clear, heights]);
     if (key !== last) {
       last = key;
       // One change at a time, in their order: Rust finishes each (an Off once its window is gone) before the next is sent, after a
       // failed one too.
-      const apply = () => taskbar.apply(enabled, height, docked, position, clear);
+      const apply = () => taskbar.apply(enabled, height, docked, position, clear, heights);
       queue = queue.then(apply, apply);
     }
     // The notch off only while the bar is on (#137), after the bar's change so the bar is there first.
@@ -191,10 +261,10 @@ export function startBarWindows() {
 
 /**
  * The bar's entry: follows whether this bar shows (Rust tells each bar its own), on every monitor, since a hidden bar's glass must
- * stop; the primary also follows the notch's stores (barStores.ts), the other bars only the panel's, which the notch sends them while
- * their panel shows a tool (feed.tsx). The hello goes through Rust, as the bar may not emit, and only the primary's has the notch send.
+ * stop, and the notch's stores (barStores.ts): the widgets' data, which another monitor's bar gets while it has items of its own, and the
+ * panel's, sent while the panel shows a tool (feed.tsx). The hello goes through Rust, as the bar may not emit.
  */
-export function followBar(primary: boolean) {
+export function followBar() {
   let heard = false;
   taskbar.onShown((on) => {
     heard = true;
@@ -207,7 +277,7 @@ export function followBar(primary: boolean) {
         // A change heard while the hello was on its way is newer than its answer.
         if (!heard) barShown.set(on);
       }, () => {});
-  followStores(tauriTransport, primary ? { ...feedStores, ...panelStores } : panelStores, hello);
+  followStores(tauriTransport, { ...feedStores, ...panelStores }, hello);
 }
 
 const asked = new Set<string>();

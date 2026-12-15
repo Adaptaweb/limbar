@@ -1,6 +1,6 @@
 import { RocketLaunch, Sparkle, Star } from "../../../ui/iconset";
 import { CrestMark } from "../../../ui/CrestMark";
-import { WindowsMark } from "../../../ui/WindowsMark";
+import { RoundWindowsMark, WindowsMark } from "../../../ui/WindowsMark";
 import type { StartIcon } from "../model";
 
 const GLYPH = { rocket: RocketLaunch, sparkle: Sparkle, star: Star } as const;
@@ -8,6 +8,7 @@ const GLYPH = { rocket: RocketLaunch, sparkle: Sparkle, star: Star } as const;
 /** The Start button's icon, in the text colour and in the box of `size` the Windows mark fills, so the bar does not move when it changes. */
 export function StartMark({ icon, size, className }: { icon: StartIcon; size: number; className?: string }) {
   if (icon === "windows") return <WindowsMark size={size} className={className} />;
+  if (icon === "windows-round") return <RoundWindowsMark size={size} className={className} />;
   // The C's own bounds (cells 233..791 x 160..864), so it fills the box as the Windows mark does.
   if (icon === "crest") return <CrestMark size={size} className={className} viewBox="160 160 704 704" />;
   if (icon === "dots")

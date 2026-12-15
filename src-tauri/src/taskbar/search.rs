@@ -103,11 +103,11 @@ fn tell(panel: Option<HWND>) {
         let mut r = RECT::default();
         unsafe { GetWindowRect(h, &mut r) }.ok().map(|_| (r, tasks::monitor_of(h)))
     });
-    let (band, top) = (bar::band_css(), bar::top());
+    let top = bar::top();
     let wanted: Vec<(String, bool)> = screens::all()
         .into_iter()
         .map(|(label, hwnd)| {
-            let hwnd = HWND(hwnd as _);
+            let (hwnd, band) = (HWND(hwnd as _), bar::band_on(&label));
             let covers = !start::open() && at.is_some_and(|(rect, on)| {
                 on == tasks::monitor_of(hwnd)
                     && monitor_rect(on).is_some_and(|monitor| steps_aside(rect, monitor, reserve::band_px(band * crate::text_scale::get(), unsafe { GetDpiForWindow(hwnd) }), top))

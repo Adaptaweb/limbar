@@ -33,6 +33,7 @@ pub fn screens(app: &AppHandle) -> Result<Vec<Screen>, String> {
             .enumerate()
             .map(|(i, screen)| Screen {
                 id: i.to_string(),
+                monitor: String::new(),
                 primary: i == 0,
                 path: workspace.desktopImageURLForScreen(&screen).and_then(|url| url.to_file_path()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
                 crest: None,

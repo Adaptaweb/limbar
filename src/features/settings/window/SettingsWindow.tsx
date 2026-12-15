@@ -6,6 +6,7 @@ import { HeaderButton } from "../../../notch/header";
 import { nav } from "../../../notch/nav";
 import { isNative } from "../../../platform/native";
 import { SetupView } from "../../setup/SetupView";
+import { useTaskbarShown } from "../../taskbar/TaskbarSettings";
 import { ScopeSwitch, SettingsView, useScopes } from "../SettingsView";
 
 const close = () => isNative && void getCurrentWindow().close();
@@ -15,13 +16,14 @@ const drag = (e: React.MouseEvent) => {
 };
 
 /**
- * The settings window: a title row to drag the window by and to close it, then the settings as the notch shows them. Where the
- * Taskbar's or Pomelo's settings show, the title gives way to the switch between the Notch's pages, the Taskbar's and Pomelo's,
- * which opens the last page used on that side. Under Material the settings draw that row's actions in their own page header.
+ * The settings window: a title row to drag the window by and to close it, then the settings as the notch shows them. Where Pomelo's
+ * settings show and the Taskbar's do not, the title gives way to the switch between the Notch's pages and Pomelo's, which opens the last
+ * page used on that side. Under Material the settings draw that row's actions in their own page header.
  * No data-tauri-drag-region: its double click asks for a maximize the window cannot do.
  */
 export function SettingsWindow({ onClose = close }: { onClose?: () => void }) {
   const scopes = useScopes();
+  const bar = useTaskbarShown();
   const material = design.use() === "material";
   // The first-run setup takes the window, under its own title (main.tsx, section "setup").
   const setup = nav.use().tabId === "setup";
@@ -39,9 +41,9 @@ export function SettingsWindow({ onClose = close }: { onClose?: () => void }) {
         </div>
       </div>
     );
-  // Only with more than the notch's scope: the Taskbar's where the bar can run, Pomelo's on Windows outside the Store.
-  const taskbarShown = scopes.length > 1;
-  const scopeSwitch = taskbarShown && <ScopeSwitch scopes={scopes} />;
+  // Only Pomelo's beside the notch's: where the bar can run, the navigation itself leads from one scope to the other.
+  const switched = !bar && scopes.length > 1;
+  const scopeSwitch = switched && <ScopeSwitch scopes={scopes} />;
   if (material)
     return (
       <div className="flex h-full flex-col bg-notch">
@@ -55,8 +57,8 @@ export function SettingsWindow({ onClose = close }: { onClose?: () => void }) {
     <div className="flex h-full flex-col bg-notch">
       <div className="relative flex h-11 shrink-0 items-center justify-end ps-4 pe-2" onMouseDown={drag}>
         {/* Still the window's heading for a screen reader when the switch takes its place. */}
-        <h1 className={taskbarShown ? "sr-only" : "me-auto text-[13px] font-semibold text-label-2"}>{t("Einstellungen")}</h1>
-        {taskbarShown && (
+        <h1 className={switched ? "sr-only" : "me-auto text-[13px] font-semibold text-label-2"}>{t("Einstellungen")}</h1>
+        {switched && (
           // Centred on the window, not on the room the close button leaves.
           <div className="absolute left-1/2 -translate-x-1/2">{scopeSwitch}</div>
         )}

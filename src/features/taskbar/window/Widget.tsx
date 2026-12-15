@@ -17,6 +17,7 @@ import { ScriptParts, scriptPartsWidth } from "../../../notch/row/parts/ScriptPa
 import { TimerPart, timerWidth } from "../../../notch/row/parts/TimerPart";
 import { WeatherPart, weatherWidth } from "../../../notch/row/parts/WeatherPart";
 import { settings } from "../../../settings/store";
+import { useBarSettings } from "../store";
 import { Equalizer } from "../../now-playing/Equalizer";
 import { LiveLyric } from "../../now-playing/LiveLyric";
 import { clocks } from "../../clocks/store";
@@ -311,7 +312,8 @@ export function WidgetItem({ id, item, paused, onClick, onContextMenu, onPointer
   onPointerDown: ItemProps["onPointerDown"];
 }) {
   fontEpoch.use();
-  const { taskbar, units, music } = settings.use();
+  const { units, music } = settings.use();
+  const taskbar = useBarSettings();
   const { endsAt, duration } = timer.use();
   const feed = useSlices(SLICES[id]);
   const lifted = useHovered(item.hover);

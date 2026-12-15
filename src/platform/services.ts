@@ -24,6 +24,7 @@ import type { DiskDrive, DiskScan } from "../features/taskbar/disks";
 import type { BarStatus, NetworkState, SoundState } from "../features/taskbar/statusModel";
 import type { Rect } from "../features/taskbar/autoHide";
 import type { BtDevice, WifiList } from "../features/taskbar/quickPages";
+import type { BarScreen } from "../features/taskbar/screens";
 import type { BarSeen } from "../features/taskbar/widgets";
 import type { Favorite } from "../features/launcher/apps";
 import type { LiveWallpapers, WallFit, WallSource } from "../features/wallpapers/model";
@@ -522,6 +523,8 @@ export interface MonitorInfo {
   /** The work area's left edge from the monitor's left, and its width (a taskbar on the left or right), in CSS px. */
   workLeft: number;
   workWidth: number;
+  /** Where it stands on the desktop and its size, physical px, as one picture with the others (ScreenMap.tsx). */
+  area: { x: number; y: number; w: number; h: number };
 }
 
 export const display = {
@@ -529,8 +532,8 @@ export const display = {
     isNative
       ? invoke<MonitorInfo[]>("display_monitors")
       : Promise.resolve([
-          { name: "\\\\.\\DISPLAY1", primary: true, width: 2560, height: 1440, workTop: 0, workHeight: 1440 - 48, workLeft: 0, workWidth: 2560 },
-          { name: "\\\\.\\DISPLAY2", primary: false, width: 1920, height: 1080, workTop: 0, workHeight: 1080 - 48, workLeft: 0, workWidth: 1920 },
+          { name: "\\\\.\\DISPLAY1", primary: true, width: 2560, height: 1440, workTop: 0, workHeight: 1440 - 48, workLeft: 0, workWidth: 2560, area: { x: 0, y: 0, w: 2560, h: 1440 } },
+          { name: "\\\\.\\DISPLAY2", primary: false, width: 1920, height: 1080, workTop: 0, workHeight: 1080 - 48, workLeft: 0, workWidth: 1920, area: { x: -1920, y: 267, w: 1920, h: 1080 } },
         ]),
   /**
    * `y`: window top in CSS px below the monitor's top edge (default 0); `rules`: screen_policy.rs Rules; `zoom`: panel scale (0.8 to 2, panelSize.ts PANEL_SCALES).
@@ -1512,8 +1515,9 @@ export const taskbar = {
   /** On or off, `height` CSS px tall, docked to the screen's edge (no gaps) or not, on the bottom or the top edge. The notch only. */
   /** How windows animate into and out of the bar (src-tauri taskbar/genie); "off" also while the bar is off. Windows only. */
   windowAnimation: (kind: "off" | "genie"): Promise<void> => (isNative ? invoke("taskbar_window_animation", { kind }) : Promise.resolve()),
-  apply: (enabled: boolean, height: number, docked: boolean, edge: "bottom" | "top", keepClear = false): Promise<void> =>
-    isNative ? invoke("taskbar_apply", { enabled, height, docked, edge, keepClear }) : Promise.resolve(),
+  /** `heights`: the bars on other monitors with a height of their own, by the monitor's name. */
+  apply: (enabled: boolean, height: number, docked: boolean, edge: "bottom" | "top", keepClear = false, heights: Record<string, number> = {}): Promise<void> =>
+    isNative ? invoke("taskbar_apply", { enabled, height, docked, edge, keepClear, heights }) : Promise.resolve(),
   /** The Start entries pinned on Windows' taskbar, in Windows' order; empty when none is pinned or none can be read, an error only when the Start list cannot be read. The notch and the settings only. */
   importPins: (): Promise<Favorite[]> => (isNative ? invoke<Favorite[]>("taskbar_import_pins") : Promise.resolve([])),
   /** The ids to remember (those pinned on Windows' taskbar now, then those the read missed but kept), the apps pinned there and the ids unpinned since `last` (the `now` of the answer before; null the first time, which changes nothing); `ok` false with all else empty when that cannot be read, and nothing is to change. The notch only. */
@@ -1589,7 +1593,7 @@ export const taskbar = {
   shell: (action: "start" | "winx" | "quick" | "taskmgr" | "search" | "taskview" | "widgets" | "input" | "desktop" | "keyboard" | "cast"): Promise<void> => (isNative ? invoke("taskbar_shell", { action }) : Promise.resolve()),
   /** The keyboard language of the window in front, as Windows' indicator writes it; null with one layout installed. */
   input: (): Promise<InputLang | null> => (isNative ? invoke<InputLang | null>("taskbar_input") : Promise.resolve(null)),
-  /** The input language each time it changes; Rust sends it to the primary bar only. */
+  /** The input language each time it changes; Rust sends it to every bar. */
   onInput(handler: (lang: InputLang | null) => void): () => void {
     if (!isNative) return () => {};
     const off = getCurrentWebviewWindow().listen<InputLang | null>("taskbar://input", (e) => handler(e.payload));
@@ -1646,11 +1650,25 @@ export const taskbar = {
   slideBlocked: (): Promise<number> => (isNative ? invoke<number>("taskbar_slide_blocked") : Promise.resolve(0)),
   /** Whether a docked bar with auto-hide off can reserve its strip: false while another program stands in for Windows' taskbar. The settings only. */
   reserveReachable: (): Promise<boolean> => (isNative ? invoke<boolean>("taskbar_reserve_reachable") : Promise.resolve(true)),
-  /** Whether the other monitors get a bar, and where the apps' buttons show; the notch sends it, the bars follow at once. */
-  spread: (all: boolean, apps: "own" | "main" | "all"): Promise<void> => (isNative ? invoke("taskbar_spread", { all, apps }) : Promise.resolve()),
+  /** Whether the other monitors get a bar, all but those in `off` (by name), and where the apps' buttons show; the notch sends it, the bars follow at once. */
+  spread: (all: boolean, apps: "own" | "main" | "all", off: string[]): Promise<void> => (isNative ? invoke("taskbar_spread", { all, apps, off }) : Promise.resolve()),
+  /** The bars on the monitors other than the main one, for the notch and the bars. */
+  screens: (): Promise<BarScreen[]> => (isNative ? invoke<BarScreen[]>("taskbar_screens") : Promise.resolve([])),
+  /** Those bars each time one comes, goes or stands on another monitor. */
+  onScreens(handler: (bars: BarScreen[]) => void): () => void {
+    if (!isNative) return () => {};
+    const off = getCurrentWebviewWindow().listen<BarScreen[]>("taskbar://screens", (e) => handler(e.payload));
+    return () => void off.then((f) => f());
+  },
+  /** In the notch: the page of a bar on another monitor has loaded and listens (its `hello`), by its window's label. */
+  onBarHere(handler: (label: string) => void): () => void {
+    if (!isNative) return () => {};
+    const off = getCurrentWebviewWindow().listen<string>("bar://here", (e) => handler(e.payload));
+    return () => void off.then((f) => f());
+  },
   /** Whether a zone of the bar holds the tray (trayOnBar), sent on or off; Rust adds whether the bar runs and runs Crest's tray (the spy that records the notification area's icons) while both hold. The notch only. */
   trayOn: (on: boolean): Promise<void> => (isNative ? invoke("taskbar_tray_on", { on }) : Promise.resolve()),
-  /** This bar slid off the screen (useAutoHide) or back up: Rust tells this bar that it is hidden while down (onShown), and the notch the primary's slide (onBarSeen). */
+  /** This bar slid off the screen (useAutoHide) or back up: Rust tells this bar that it is hidden while down (onShown), and the notch the slide (onBarSeen). */
   slid: (down: boolean): Promise<void> => (isNative ? invoke("taskbar_slid", { down }) : Promise.resolve()),
   /** The frame of the window in front of this bar's monitor, in the page's CSS px, as Rust last sent it: null without one and while the option is off. */
   front: (): Promise<Rect | null> => (isNative ? invoke<Rect | null>("taskbar_front") : Promise.resolve(null)),
@@ -1674,7 +1692,7 @@ export const taskbar = {
   },
   /** Ends Crest (the Crest menu's Quit). */
   quit: (): Promise<void> => (isNative ? invoke("app_quit") : Promise.resolve()),
-  /** In the primary bar, has the notch send the widgets' data (`bar://hello`); call it once the page listens. Whether this bar shows now, so the page starts paused or not. */
+  /** Has the notch send this bar the widgets' data (`bar://hello`, `bar://here` from another monitor's); call it once the page listens. Whether this bar shows now, so the page starts paused or not. */
   hello: (): Promise<boolean> => (isNative ? invoke<boolean>("taskbar_hello") : Promise.resolve(true)),
   /** The click on a clock on the other monitors' bars and on the Notification centre button: Windows' notification centre, with the calendar (the main bar's clock opens Crest's own). */
   calendar: (): Promise<void> => (isNative ? invoke("taskbar_calendar") : Promise.resolve()),
@@ -1745,12 +1763,12 @@ export const taskbar = {
     return () => void off.then((f) => f());
   },
   /**
-   * In the notch: the primary bar's window shows or hides (a full-screen app, the hide hotkey), or its page slides it away or back
+   * In the notch: a bar's window (`label`) shows or hides (a full-screen app, the hide hotkey), or its page slides it away or back
    * (`bar://shown`, bar.rs `tell_notch`), so the widgets' sources run through a short slide and stop at once on a hide.
    */
-  onBarSeen(handler: (seen: BarSeen) => void): () => void {
+  onBarSeen(handler: (seen: BarSeen & { label: string }) => void): () => void {
     if (!isNative) return () => {};
-    const off = getCurrentWebviewWindow().listen<BarSeen>("bar://shown", (e) => handler(e.payload));
+    const off = getCurrentWebviewWindow().listen<BarSeen & { label: string }>("bar://shown", (e) => handler(e.payload));
     return () => void off.then((f) => f());
   },
   /** Whether the desktop shows its icons; rejects with "desktop" while Explorer's desktop cannot be found. Shown in the browser. */
@@ -2282,7 +2300,8 @@ export const screenTime = {
 // ---------- Wallpapers (src-tauri/src/wallpaper.rs) ----------
 
 /** A screen as the wallpaper sees it, from the left: its id, the main one, its picture's path ("" for a plain colour) and the collection's id when the picture is one of Crest's. */
-export interface WallScreen { id: string; primary: boolean; path: string; crest: string | null }
+/** `monitor`: the name its monitor goes by in MonitorInfo, "" where it is not known. */
+export interface WallScreen { id: string; monitor: string; primary: boolean; path: string; crest: string | null }
 /** The screens' wallpapers and the main screen's as a small PNG data URL (null without one). */
 export interface WallNow { screens: WallScreen[]; thumb: string | null }
 

@@ -58,6 +58,21 @@ struct Bound {
     open_label: String,
 }
 
+impl Bound {
+    /// The tray's "Open Crest" item with the text it now has, for `show_open` once the lock is free.
+    fn tray_item(&self) -> Option<(MenuItem<Wry>, String)> {
+        self.tray_open.clone().map(|item| (item, label_text(&self.open_text, &self.open_label)))
+    }
+}
+
+/// Never with `Hotkeys` locked: the text is set on the main thread, which may itself be waiting for that lock (`set_open_text`
+/// while `hotkeys_apply` ends), and neither would ever go on.
+fn show_open(shown: Option<(MenuItem<Wry>, String)>) {
+    if let Some((item, text)) = shown {
+        let _ = item.set_text(text);
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HotkeyConfig {
@@ -176,10 +191,10 @@ pub async fn hotkeys_apply(config: HotkeyConfig, app: AppHandle, state: State<'_
     }
     let mut b = state.0.lock().unwrap();
     b.open_label = if open.is_some() { config.open_label } else { String::new() };
-    if let Some(item) = &b.tray_open {
-        let _ = item.set_text(label_text(&b.open_text, &b.open_label));
-    }
+    let shown = b.tray_item();
     (b.open, b.hide, b.resize, b.find, b.mic, b.search, b.todo_done, b.tools) = (open, hide, resize, find, mic, search, todo_done, tools);
+    drop(b);
+    show_open(shown);
     Ok(status)
 }
 
@@ -332,9 +347,9 @@ pub fn set_open_text(app: &AppHandle, text: String) {
     let state = app.state::<Hotkeys>();
     let mut b = state.0.lock().unwrap();
     b.open_text = text;
-    if let Some(item) = &b.tray_open {
-        let _ = item.set_text(label_text(&b.open_text, &b.open_label));
-    }
+    let shown = b.tray_item();
+    drop(b);
+    show_open(shown);
 }
 
 /// At start: credentials copied from the old prefix, crash log, the default open shortcut.

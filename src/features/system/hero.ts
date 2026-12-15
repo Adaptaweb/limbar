@@ -80,11 +80,8 @@ export const MARKS: Record<string, readonly [lobes: number, amplitude: number]> 
   resources: [4, 0.11],
   taskbar: [9, 0.07],
   "taskbar-items": [5, 0.1],
-  "taskbar-widgets": [8, 0.11],
-  "taskbar-apps": [12, 0.05],
-  "taskbar-look": [10, 0.06],
+  "taskbar-crest": [10, 0.06],
   wallpapers: [7, 0.1],
-  "taskbar-wallpapers": [7, 0.1],
   search: [7, 0.12],
 };
 

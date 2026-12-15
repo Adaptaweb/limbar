@@ -1,13 +1,14 @@
 import { t } from "../../../i18n";
 import { taskbar } from "../../../platform/services";
-import { CrestMenu, Row } from "./BarMenu";
+import { Row } from "./BarMenu";
 import { holdBriefly } from "./hold";
+import { ItemRows } from "./WidgetMenu";
 
 /**
  * The hotspot button's right-click menu: Windows' Mobile hotspot page, where its name, password and band are seen and changed (Crest
- * reads none of them), then the Crest menu's rows.
+ * reads none of them), then the rows of every item.
  */
-export function HotspotMenu({ close, openTool }: { close: () => void; openTool: (tool: string) => void }) {
+export function HotspotMenu({ close }: { close: () => void }) {
   return (
     <>
       <Row
@@ -19,7 +20,7 @@ export function HotspotMenu({ close, openTool }: { close: () => void; openTool: 
         }}
       />
       <div className="h-px bg-separator my-1" />
-      <CrestMenu close={close} openTool={openTool} />
+      <ItemRows id="sys:hotspot" close={close} versions={close} />
     </>
   );
 }

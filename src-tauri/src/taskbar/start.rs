@@ -2,7 +2,9 @@
 //! desktop and On-Screen Keyboard from the bar's Windows buttons (Windows only).
 //!
 //! The button sends the Windows key, or Win+X for a right click, once Explorer's process may take the front: no taskbar window
-//! is looked for, so it works with Windows' taskbar hidden, and Windows picks where Start opens. A click on the bar brings the
+//! is looked for, so it works with Windows' taskbar hidden. The Windows key opens Start on the main monitor alone, so the Start
+//! button of another monitor's bar presses the one on Explorer's own taskbar there, hidden as it is, through UI Automation
+//! (`press_start`), and sends the key when there is none. A click on the bar brings the
 //! bar to the front, which closes Start before the click arrives: Windows says when Start shows and hides (`IAppVisibility`),
 //! and a click that comes just after it hid only leaves it closed and gives the keyboard back to the app that had it (tasks.rs
 //! `release`).
@@ -18,10 +20,14 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use windows::core::{implement, w, BOOL, HSTRING, PCWSTR};
-use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_EVENT, WAIT_OBJECT_0, WAIT_TIMEOUT};
-use windows::Win32::Graphics::Gdi::HMONITOR;
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, WAIT_EVENT, WAIT_OBJECT_0, WAIT_TIMEOUT};
+use windows::Win32::Graphics::Gdi::{MonitorFromWindow, HMONITOR, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::System::Threading::{CreateEventW, SetEvent, WaitForMultipleObjects, INFINITE};
+use windows::Win32::System::Variant::VARIANT;
+use windows::Win32::UI::Accessibility::{
+    CUIAutomation, IUIAutomation, IUIAutomationTogglePattern, TreeScope_Descendants, UIA_AutomationIdPropertyId, UIA_TogglePatternId,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_A, VK_LWIN, VK_S, VK_SPACE, VK_TAB,
     VK_K, VK_W, VK_X,
@@ -30,9 +36,9 @@ use windows::Win32::UI::Shell::{
     AppVisibility, IAppVisibility, IAppVisibilityEvents, IAppVisibilityEvents_Impl, IShellDispatch4, Shell, ShellExecuteW,
     MONITOR_APP_VISIBILITY,
 };
-use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY, SW_SHOWNORMAL};
+use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, FindWindowExW, ASFW_ANY, SW_SHOWNORMAL};
 
-use super::{explorer, tasks};
+use super::{bar, explorer, tasks};
 use crate::launcher;
 
 /// A click this soon after Start hid came while it showed: the click on the bar hid it on its way.
@@ -46,6 +52,10 @@ const RETRY_MS: u32 = 30_000;
 static OPEN: AtomicBool = AtomicBool::new(false);
 /// When Start last hid, in ms since `BASE`.
 static CLOSED_AT: AtomicU64 = AtomicU64::new(NEVER);
+/// The monitor whose bar was last asked to open Start, until Start shows; 0 for the main one, where the Windows key opens it.
+static ASKED: AtomicIsize = AtomicIsize::new(0);
+/// The monitor Start last showed on, as `ASKED`.
+static ON: AtomicIsize = AtomicIsize::new(0);
 static BASE: LazyLock<Instant> = LazyLock::new(Instant::now);
 /// The visibility thread's stop event and the thread, while it runs.
 static THREAD: Mutex<Option<(isize, JoinHandle<()>)>> = Mutex::new(None);
@@ -58,8 +68,12 @@ enum Click {
     Close,
 }
 
-/// A click on the Start button opens Start, unless Start shows or that click has just hidden it: then it only stays closed.
-fn start_click(visible: bool, closed_ms_ago: Option<u64>) -> Click {
+/// A click on the Start button opens Start, unless Start shows or that click has just hidden it: then it only stays closed. A
+/// click on another monitor's bar than the one Start showed on (`same` false) opens it there.
+fn start_click(visible: bool, closed_ms_ago: Option<u64>, same: bool) -> Click {
+    if !same {
+        return Click::Open;
+    }
     if visible || closed_ms_ago.is_some_and(|ms| ms <= JUST_CLOSED_MS) { Click::Close } else { Click::Open }
 }
 
@@ -192,6 +206,8 @@ impl IAppVisibilityEvents_Impl for Sink_Impl {
         // Before `OPEN`, so a click that reads Start hidden also reads when.
         if !visible {
             CLOSED_AT.store(now_ms(), Ordering::SeqCst);
+        } else {
+            ON.store(ASKED.swap(0, Ordering::SeqCst), Ordering::SeqCst);
         }
         OPEN.store(visible, Ordering::SeqCst);
         // The bars' hold and their place over a full-screen app follow Start at once (taskbar/front.rs `poll`); unpark never waits.
@@ -210,15 +226,54 @@ fn system_exe(root: Option<std::ffi::OsString>, exe: &str) -> PathBuf {
     PathBuf::from(root.unwrap_or_else(|| r"C:\Windows".into())).join("System32").join(exe)
 }
 
+/// Explorer's own taskbar on `monitor`, one other than the main.
+fn other_taskbar(monitor: isize) -> Option<HWND> {
+    let shell = explorer::shell_pid();
+    explorer::windows_of(w!("Shell_SecondaryTrayWnd")).into_iter().find(|&hwnd| {
+        crate::display::window_pid(hwnd) == shell && unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) }.0 as isize == monitor
+    })
+}
+
+/// Presses the Start button of Explorer's taskbar on `monitor`, which opens Start there, the taskbar hidden or not. False when
+/// there is none to press: Windows shows its taskbar on the main monitor alone, or draws it without XAML (Windows 10). It waits
+/// on Explorer, so never on the main thread.
+fn press_start(monitor: isize) -> bool {
+    let press = || -> windows::core::Result<()> {
+        let taskbar = other_taskbar(monitor).ok_or_else(windows::core::Error::empty)?;
+        unsafe {
+            // The taskbar's own element does not reach into its XAML: the island's window does.
+            let island = FindWindowExW(Some(taskbar), None, w!("Windows.UI.Composition.DesktopWindowContentBridge"), PCWSTR::null())?;
+            let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+            let id = automation.CreatePropertyCondition(UIA_AutomationIdPropertyId, &VARIANT::from("StartButton"))?;
+            let button = automation.ElementFromHandle(island)?.FindFirst(TreeScope_Descendants, &id)?;
+            button.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId)?.Toggle()
+        }
+    };
+    press().is_ok()
+}
+
+/// The monitor of a bar other than the main one's, as a number; 0 for the main bar's.
+fn other_monitor(window: &tauri::WebviewWindow) -> isize {
+    if window.label() == bar::LABEL {
+        return 0;
+    }
+    window.hwnd().map_or(0, |hwnd| unsafe { MonitorFromWindow(HWND(hwnd.0), MONITOR_DEFAULTTONEAREST) }.0 as isize)
+}
+
+/// The bar's Start button and Windows buttons (`shell`), from the bar of any monitor.
+#[tauri::command]
+pub fn taskbar_shell(action: String, window: tauri::WebviewWindow) -> Result<(), String> {
+    shell(&action, other_monitor(&window))
+}
+
 /// The Start button: "start" opens Windows' Start, unless that click hid it (`start_click`): then the keyboard goes back to
 /// the app (tasks.rs `release`), the click being handled. "winx" opens its Win+X menu, "quick" its quick settings (Win+A),
 /// "taskmgr" Task Manager. The Windows buttons: "search" Search (Win+S), "taskview" Task view (Win+Tab), "widgets" Windows'
 /// widgets (Win+W), "input" Windows' input language switcher (Win+Space), "desktop" shows or hides the desktop (`IShellDispatch4::ToggleDesktop`),
 /// "keyboard" Windows' On-Screen Keyboard (osk.exe). Sync, on the main thread: nothing waits; Task Manager, the On-Screen
-/// Keyboard and Show desktop run on a thread of their own.
-#[tauri::command]
-pub fn taskbar_shell(action: String) -> Result<(), String> {
-    let vks: &[VIRTUAL_KEY] = match action.as_str() {
+/// Keyboard, Show desktop and Start on another monitor (`monitor`, 0 for the main one) run on a thread of their own.
+fn shell(action: &str, monitor: isize) -> Result<(), String> {
+    let vks: &[VIRTUAL_KEY] = match action {
         "taskmgr" | "keyboard" => {
             // ShellExecute wants COM, and where Task Manager's manifest asks for elevation (older builds) it may wait on the
             // UAC prompt: never on the main thread. The On-Screen Keyboard's manifest asks for UI access, which only ShellExecute
@@ -246,11 +301,25 @@ pub fn taskbar_shell(action: String) -> Result<(), String> {
             });
             return Ok(());
         }
-        "start" if start_click(open(), closed_ms_ago()) == Click::Close => {
+        "start" if start_click(open(), closed_ms_ago(), ON.load(Ordering::SeqCst) == monitor) == Click::Close => {
             tasks::release();
             return Ok(());
         }
-        "start" => &[VK_LWIN],
+        "start" if monitor != 0 => {
+            ASKED.store(monitor, Ordering::SeqCst);
+            let _ = unsafe { AllowSetForegroundWindow(explorer::shell_pid()) };
+            std::thread::spawn(move || {
+                if launcher::on_sta(move || press_start(monitor)) != Some(true) {
+                    ASKED.store(0, Ordering::SeqCst);
+                    let _ = send(&[VK_LWIN]);
+                }
+            });
+            return Ok(());
+        }
+        "start" => {
+            ASKED.store(0, Ordering::SeqCst);
+            &[VK_LWIN]
+        }
         "winx" => &[VK_LWIN, VK_X],
         "quick" => &[VK_LWIN, VK_A],
         "search" => &[VK_LWIN, VK_S],
@@ -260,9 +329,14 @@ pub fn taskbar_shell(action: String) -> Result<(), String> {
         "cast" => &[VK_LWIN, VK_K],
         _ => return Err("unknown".into()),
     };
-    let inputs = keys(vks);
     // Start, the menu, Search, Task view, the widgets and the language switcher are Explorer's: it may take the front from Crest.
     let _ = unsafe { AllowSetForegroundWindow(explorer::shell_pid()) };
+    send(vks)
+}
+
+/// Presses `vks` together and lets go.
+fn send(vks: &[VIRTUAL_KEY]) -> Result<(), String> {
+    let inputs = keys(vks);
     // Fewer sent: another program's input in between, or a window that blocks it (UIPI).
     if (unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) } as usize) < inputs.len() {
         return Err("failed".into());
@@ -303,10 +377,28 @@ mod tests {
 
     #[test]
     fn a_click_while_start_was_just_open_only_closes_it() {
-        assert_eq!(start_click(true, None), Click::Close);
-        assert_eq!(start_click(false, Some(120)), Click::Close);
-        assert_eq!(start_click(false, Some(JUST_CLOSED_MS + 1)), Click::Open);
-        assert_eq!(start_click(false, None), Click::Open);
+        assert_eq!(start_click(true, None, true), Click::Close);
+        assert_eq!(start_click(false, Some(120), true), Click::Close);
+        assert_eq!(start_click(false, Some(JUST_CLOSED_MS + 1), true), Click::Open);
+        assert_eq!(start_click(false, None, true), Click::Open);
+    }
+
+    #[test]
+    fn a_click_on_another_monitors_bar_opens_start_there_though_it_just_closed() {
+        assert_eq!(start_click(false, Some(120), false), Click::Open);
+        assert_eq!(start_click(true, None, false), Click::Open);
+    }
+
+    #[test]
+    fn start_on_another_monitor_is_pressed_off_the_main_thread_with_the_key_to_fall_back_on() {
+        let src = include_str!("start.rs");
+        let code = &src[..src.find("#[cfg(test)]").unwrap()];
+        let arm = &code[code.find("\"start\" if monitor != 0 =>").unwrap()..];
+        let arm = &arm[..arm.find("\"winx\"").unwrap()];
+        let at = |s: &str| arm.find(s).unwrap_or_else(|| panic!("{s} missing"));
+        assert!(at("AllowSetForegroundWindow") < at("std::thread::spawn"));
+        assert!(at("std::thread::spawn") < at("launcher::on_sta"));
+        assert!(at("press_start(monitor)") < at("send(&[VK_LWIN])"));
     }
 
     #[test]
@@ -345,7 +437,7 @@ mod tests {
 
     #[test]
     fn an_unknown_action_is_refused() {
-        assert!(taskbar_shell("nope".into()).is_err());
+        assert!(shell("nope", 0).is_err());
     }
 
     #[test]

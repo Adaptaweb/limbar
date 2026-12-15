@@ -184,7 +184,7 @@ const SETTINGS_DENIED: &[&str] = &[
     "taskbar_auto_hide", "taskbar_slid", "taskbar_shell", "taskbar_windows_pins", "taskbar_tray_on", "taskbar_tray_click",
     "taskbar_settings", "taskbar_wifi_scan", "taskbar_wifi_allow", "taskbar_wifi_focus", "taskbar_wifi_connect", "taskbar_wifi_disconnect", "taskbar_wifi_cancel",
     "taskbar_bt_devices", "taskbar_preview", "taskbar_buttons", "taskbar_pin_window", "taskbar_launch_window", "taskbar_reveal", "taskbar_own_pins_keep",
-    "display_rescale", "taskbar_input", "taskbar_app_volume", "taskbar_spread", "taskbar_jump_list", "taskbar_jump_open", "taskbar_recent",
+    "display_rescale", "taskbar_input", "taskbar_app_volume", "taskbar_spread", "taskbar_screens", "taskbar_jump_list", "taskbar_jump_open", "taskbar_recent",
     "taskbar_keys", "taskbar_focus", "taskbar_recycle", "taskbar_recycle_do", "taskbar_all_desktops", "taskbar_window_menu", "taskbar_arrange",
     "taskbar_window_order", "taskbar_end_task", "taskbar_decor", "taskbar_decor_images", "taskbar_badges", "taskbar_disks", "taskbar_disk_open",
     "taskbar_disk_scan", "taskbar_disk_scan_stop", "screentime_set", "wallpaper_live_apply", "taskbar_desktop_icons", "taskbar_desktop_icons_set", "taskbar_eject", "taskbar_hotspot",
@@ -213,7 +213,7 @@ const TASKBAR_ALLOWED: &[&str] = &[
     "taskbar_tray", "taskbar_tray_images", "taskbar_tray_click", "taskbar_decor", "taskbar_decor_images", "taskbar_badges",
     "notch_open", "settings_window_open", "autostart_get", "autostart_set", "app_quit", "build_info", "crash_log", "taskbar_front",
     "taskbar_slid", "memory_low", "glass_live_supported", "glass_live_exclude", "glass_live_start", "glass_live_stop", "status_seed",
-    "taskbar_panel", "taskbar_ask", "taskbar_hello", "taskbar_calendar", "translate_status", "taskbar_shell", "taskbar_settings",
+    "taskbar_panel", "taskbar_ask", "taskbar_hello", "taskbar_screens", "display_monitors", "taskbar_calendar", "translate_status", "taskbar_shell", "taskbar_settings",
     "calendar_open_link", "github_open_profile", "leetcode_open_profile", "discord_action", "usage_tokens",
     "stripe_open_dashboard", "cloudflare_open_dashboard", "map_tile",
     "notices_open_app", "notices_copy_code", "notices_icon",
@@ -921,6 +921,7 @@ pub fn run() {
             taskbar::tasks::taskbar_app_volume,
             #[cfg(windows)]
             taskbar::screens::taskbar_spread,
+            taskbar::screens::taskbar_screens,
             github::github_contributions,
             github::github_overview,
             map_tiles::map_tile,
@@ -1704,6 +1705,10 @@ mod tests {
         assert!(ok("taskbar", "taskbar_app_volume") && ok("taskbar-1", "taskbar_app_volume") && !ok("settings", "taskbar_app_volume"));
         // Which monitors get a bar and which windows each lists: a setting, so the notch's alone.
         assert!(ok("notch", "taskbar_spread") && !ok("taskbar", "taskbar_spread") && !ok("settings", "taskbar_spread"));
+        // Which bar stands on which monitor: the notch feeds each, and each draws its own items.
+        // Its right-click menus name the other monitors.
+        assert!(ok("taskbar", "display_monitors") && ok("taskbar-1", "display_monitors") && !ok("taskbar", "display_apply"));
+        assert!(ok("notch", "taskbar_screens") && ok("taskbar-1", "taskbar_screens") && !ok("settings", "taskbar_screens"));
         // Each bar says when its page slid it off the screen, for its own label; no other window has a bar to slide.
         assert!(ok("taskbar", "taskbar_slid") && ok("taskbar-1", "taskbar_slid") && !ok("settings", "taskbar_slid"));
         // The settings' note on a bar that cannot slide away; the bar has no use for it.

@@ -17,6 +17,7 @@
 //!
 //! Async on purpose: creating a window from a sync command deadlocks on Windows.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
@@ -58,6 +59,8 @@ static SHOWN: AtomicBool = AtomicBool::new(false);
 static USER_HIDDEN: AtomicBool = AtomicBool::new(false);
 /// The band the bar takes off the work area, CSS px, as f64 bits; 0 while it is off.
 static BAND: AtomicU64 = AtomicU64::new(0);
+/// The bands of the bars with a height of their own, by their monitor's name, CSS px (`band_on`).
+static BANDS: Mutex<Vec<(String, f64)>> = Mutex::new(Vec::new());
 /// The bars stand on the top edge of the work area instead of the bottom, as the notch last applied them.
 static TOP: AtomicBool = AtomicBool::new(false);
 /// The window once built and placed, 0 otherwise. For threads that must not ask the main thread for it.
@@ -115,6 +118,13 @@ fn band_for(height: f64, docked: bool) -> f64 {
     if docked { height } else { height + 2.0 * GAP }
 }
 
+/// The bands of the bars with a height of their own, in the order of their monitors' names.
+fn bands_for(heights: HashMap<String, f64>, docked: bool) -> Vec<(String, f64)> {
+    let mut bands: Vec<_> = heights.into_iter().map(|(name, height)| (name, band_for(height, docked))).collect();
+    bands.sort_by(|a, b| a.0.cmp(&b.0));
+    bands
+}
+
 /// Whether the bar reserves a strip of the work area, and how tall in CSS px: docked, its own height; the other shapes only with
 /// Keep room for the bar (#108), and then their whole band, the gaps included, so maximized windows end just above the bar.
 fn strip(height: f64, docked: bool, keep_clear: bool) -> (bool, f64) {
@@ -123,12 +133,21 @@ fn strip(height: f64, docked: bool, keep_clear: bool) -> (bool, f64) {
 
 /// Turns the bar on or off and sets its height, and whether it is docked to the screen's edge (`None`, from an older
 /// caller: not docked), which takes the gaps out of its band, its edge (`"top"`; anything else, or none, the bottom), and whether a
-/// bar that is not docked keeps its room in the work area all the same (`keep_clear`, `strip`). The notch only, from the Taskbar
+/// bar that is not docked keeps its room in the work area all the same (`keep_clear`, `strip`). `heights`: the bars on other
+/// monitors with a height of their own, by the monitor's name. The notch only, from the Taskbar
 /// settings; the Height slider
 /// calls it on every step. One call at a time (`APPLYING`), and the notch sends the next only once this one has returned
 /// (store.ts), so they run in their order.
 #[tauri::command]
-pub async fn taskbar_apply(enabled: bool, height: f64, docked: Option<bool>, edge: Option<String>, keep_clear: Option<bool>, app: AppHandle) -> Result<(), String> {
+pub async fn taskbar_apply(
+    enabled: bool,
+    height: f64,
+    docked: Option<bool>,
+    edge: Option<String>,
+    keep_clear: Option<bool>,
+    heights: Option<HashMap<String, f64>>,
+    app: AppHandle,
+) -> Result<(), String> {
     // To the end of the call, which never awaits.
     let _applying = APPLYING.lock().unwrap_or_else(|e| e.into_inner());
     if !enabled {
@@ -147,9 +166,10 @@ pub async fn taskbar_apply(enabled: bool, height: f64, docked: Option<bool>, edg
     ENABLED.store(true, Ordering::SeqCst);
     let top = edge.as_deref() == Some("top");
     let moved = TOP.swap(top, Ordering::SeqCst) != top;
+    set_bands(&app, bands_for(heights.unwrap_or_default(), docked.unwrap_or(false)));
     set_band(&app, band_for(height, docked.unwrap_or(false)));
-    let (reserves, band) = strip(height, docked.unwrap_or(false), keep_clear.unwrap_or(false));
-    super::reserve::wish(reserves, band, top);
+    let (reserves, _) = strip(height, docked.unwrap_or(false), keep_clear.unwrap_or(false));
+    super::reserve::wish(reserves, top);
     // The band went to the other edge, maybe at the same size: the notch reads the work area again.
     if moved {
         let _ = app.emit("notch://monitors", ());
@@ -266,7 +286,7 @@ pub fn taskbar_hit_rects(rects: Vec<HitRect>, window: WebviewWindow, state: Stat
 
 /// The calling bar's page slid it off the screen inside its window (`down`, useAutoHide.ts) or brought it back up. Down, the bar
 /// hears itself hidden, so its widgets rest as when it hides; only a change of what the bar hears is told, a hidden window reads
-/// hidden either way. The notch hears each slide of the primary's (`tell_notch`). Sync, so a bar's calls run in their order.
+/// hidden either way. The notch hears each slide (`tell_notch`). Sync, so a bar's calls run in their order.
 #[tauri::command]
 pub fn taskbar_slid(down: bool, window: WebviewWindow) {
     let label = window.label();
@@ -282,9 +302,9 @@ pub fn taskbar_slid(down: bool, window: WebviewWindow) {
     if after != before {
         tell(window.app_handle(), label, after);
     }
-    // The notch hears the primary's slide itself, a hidden window's too: it tells a slide from a hide.
-    if label == LABEL && was != down {
-        tell_notch(window.app_handle(), shown, &slid);
+    // The notch hears the slide itself, a hidden window's too: it tells a slide from a hide.
+    if was != down {
+        tell_notch(window.app_handle(), label, shown, &slid);
     }
 }
 
@@ -410,13 +430,32 @@ pub(crate) fn band_css() -> f64 {
     f64::from_bits(BAND.load(Ordering::SeqCst))
 }
 
-/// The band the bar takes off every monitor's work area (its height and gaps), CSS px; 0 while it is off, and 0 while any bar
+/// `band_css` for the bar on `monitor` (its name), which can have a height of its own. Never the primary's, which has the main height.
+fn band_at(monitor: &str) -> f64 {
+    let main = band_css();
+    // Off, no bar has a band.
+    if main == 0.0 { main } else { own_band(&BANDS.lock().unwrap_or_else(|e| e.into_inner()), monitor).unwrap_or(main) }
+}
+
+fn own_band(bands: &[(String, f64)], monitor: &str) -> Option<f64> {
+    bands.iter().find(|(name, _)| name == monitor).map(|&(_, band)| band)
+}
+
+/// `band_css` for a bar's window, by its label.
+pub(crate) fn band_on(label: &str) -> f64 {
+    match super::screens::monitor_of(label) {
+        Some(monitor) => band_at(&monitor),
+        None => band_css(),
+    }
+}
+
+/// The band the bar takes off a monitor's work area (its height and gaps), CSS px; 0 while it is off, and 0 while any bar
 /// reserves its strip: the notch then reads Windows' work area, which already lacks the strip.
-pub(crate) fn band() -> f64 {
+pub(crate) fn band(monitor: &str, primary: bool) -> f64 {
     if super::reserve::active() {
         return 0.0;
     }
-    band_css()
+    if primary { band_css() } else { band_at(monitor) }
 }
 
 /// Whether `label` is a bar's window: the primary's or another monitor's (screens.rs).
@@ -466,10 +505,8 @@ pub(super) fn showed(app: &AppHandle, label: &str, show: bool) {
     if on_screen(true, &slid, label) {
         tell(app, label, show);
     }
-    // The notch hears the primary's window either way: hidden while slid, the sources stop at once.
-    if label == LABEL {
-        tell_notch(app, show, &slid);
-    }
+    // The notch hears the window either way: hidden while slid, the sources stop at once.
+    tell_notch(app, label, show, &slid);
 }
 
 /// Tells `label`'s bar what it hears now, changed or not: for a bar just built, whose `sync` sent no change.
@@ -477,9 +514,7 @@ fn tell_now(app: &AppHandle, label: &str) {
     let slid = slid();
     let shown = window_shown(label);
     tell(app, label, on_screen(shown, &slid, label));
-    if label == LABEL {
-        tell_notch(app, shown, &slid);
-    }
+    tell_notch(app, label, shown, &slid);
 }
 
 /// A bar shows or hides for its page (`on_screen`), under `SLID`: to that bar alone, which pauses its widgets and closes its panel.
@@ -488,15 +523,15 @@ fn tell(app: &AppHandle, label: &str, show: bool) {
     let _ = app.emit_to(label, "taskbar://shown", show);
 }
 
-/// What the notch hears of the primary's bar (`bar://shown`): whether its window shows and whether its page slid it off the
+/// What the notch hears of `label`'s bar (`bar://shown`): whether its window shows and whether its page slid it off the
 /// screen, apart, so the notch keeps the widgets' sources through a short slide and stops them at once on a hide.
-fn notch_hears(shown: bool, slid: &[String]) -> serde_json::Value {
-    serde_json::json!({ "shown": shown, "slid": slid.iter().any(|l| l == LABEL) })
+fn notch_hears(label: &str, shown: bool, slid: &[String]) -> serde_json::Value {
+    serde_json::json!({ "label": label, "shown": shown, "slid": slid.iter().any(|l| l == label) })
 }
 
-/// Tells the notch the primary's state (`notch_hears`), under `SLID` as `tell` is.
-fn tell_notch(app: &AppHandle, shown: bool, slid: &[String]) {
-    let _ = app.emit_to("notch", "bar://shown", notch_hears(shown, slid));
+/// Tells the notch a bar's state (`notch_hears`), under `SLID` as `tell` is.
+fn tell_notch(app: &AppHandle, label: &str, shown: bool, slid: &[String]) {
+    let _ = app.emit_to("notch", "bar://shown", notch_hears(label, shown, slid));
 }
 
 /// A bar's window was built or destroyed: no page of it has slid it.
@@ -511,9 +546,31 @@ fn set_band(app: &AppHandle, band: f64) {
     }
 }
 
+/// The bars' own bands (`set_band`).
+fn set_bands(app: &AppHandle, bands: Vec<(String, f64)>) {
+    let changed = {
+        let mut now = BANDS.lock().unwrap_or_else(|e| e.into_inner());
+        let changed = *now != bands;
+        *now = bands;
+        changed
+    };
+    if changed {
+        let _ = app.emit("notch://monitors", ());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bar_with_a_height_of_its_own_takes_its_own_band() {
+        let heights = HashMap::from([(r"\.\DISPLAY3".to_owned(), 100.0), (r"\.\DISPLAY2".to_owned(), 36.0)]);
+        let bands = bands_for(heights, true);
+        assert_eq!(bands, vec![(r"\.\DISPLAY2".to_owned(), 36.0), (r"\.\DISPLAY3".to_owned(), 64.0)]); // held to the settings' range
+        assert_eq!(own_band(&bands, r"\.\DISPLAY2"), Some(36.0));
+        assert_eq!(own_band(&bands, r"\.\DISPLAY1"), None); // the main bar's
+    }
 
     #[test]
     fn a_floating_bar_reserves_its_band_only_when_asked() {
@@ -526,12 +583,13 @@ mod tests {
     }
 
     #[test]
-    fn the_notch_hears_the_primary_bars_slide_apart_from_its_window() {
+    fn the_notch_hears_each_bars_slide_apart_from_its_window() {
         let slid = |labels: &[&str]| labels.iter().map(|l| l.to_string()).collect::<Vec<_>>();
-        assert_eq!(notch_hears(true, &slid(&[LABEL])), serde_json::json!({ "shown": true, "slid": true })); // slid away: the sources stay a while
-        assert_eq!(notch_hears(false, &slid(&[LABEL])), serde_json::json!({ "shown": false, "slid": true })); // hidden while slid: a hide all the same
-        assert_eq!(notch_hears(true, &slid(&["taskbar-1"])), serde_json::json!({ "shown": true, "slid": false })); // another bar's slide is its own
-        assert_eq!(notch_hears(false, &[]), serde_json::json!({ "shown": false, "slid": false }));
+        assert_eq!(notch_hears(LABEL, true, &slid(&[LABEL])), serde_json::json!({ "label": LABEL, "shown": true, "slid": true })); // slid away: the sources stay a while
+        assert_eq!(notch_hears(LABEL, false, &slid(&[LABEL])), serde_json::json!({ "label": LABEL, "shown": false, "slid": true })); // hidden while slid: a hide all the same
+        assert_eq!(notch_hears(LABEL, true, &slid(&["taskbar-1"])), serde_json::json!({ "label": LABEL, "shown": true, "slid": false })); // another bar's slide is its own
+        assert_eq!(notch_hears("taskbar-1", true, &slid(&["taskbar-1"])), serde_json::json!({ "label": "taskbar-1", "shown": true, "slid": true }));
+        assert_eq!(notch_hears(LABEL, false, &[]), serde_json::json!({ "label": LABEL, "shown": false, "slid": false }));
     }
 
     #[test]

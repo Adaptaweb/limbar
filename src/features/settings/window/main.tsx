@@ -10,6 +10,7 @@ import { nav, settingsQuery } from "../../../notch/nav";
 import { settingsWindow } from "../../../platform/native";
 import { followStores } from "../../../lib/bridge";
 import { tauriTransport } from "../../../lib/tauriTransport";
+import { followAskedBar } from "../../taskbar/store";
 import { sharedStores } from "./shared";
 import { SettingsWindow } from "./SettingsWindow";
 
@@ -40,6 +41,7 @@ window.addEventListener("keydown", (e) => {
 // What only the notch knows (update, shortcuts, readings), over the bridge; then the section asked for when the window opened,
 // and the ones asked for while it stays open; text from the bar's search opens the window's own search on it.
 followStores(tauriTransport, sharedStores);
+followAskedBar();
 // "setup" is the first-run setup (src/features/setup), shown in place of the settings.
 const open = (section: string) => nav.set(section === "setup" ? { tabId: "setup", section: null } : { tabId: "settings", section });
 void settingsWindow.takeSection().then((section) => section && open(section));

@@ -9,7 +9,7 @@ import type { SearchEngine } from "../../overview/search";
 import { activeThemeId } from "../../themes/daynight";
 import { allThemes, pickTheme } from "../../themes/store";
 import { openPanel, panel } from "../panel";
-import { setTaskbar } from "../store";
+import { barSize, setBarSize, setBarZones, setTaskbar } from "../store";
 import { addWidget, removeWidget } from "../widgets";
 import type { SearchAction, SettingId, SettingValue } from "./model";
 import { SETTINGS, clampSetting, nudged, type SettingSpec } from "./settingsTable";
@@ -29,11 +29,11 @@ async function read(id: SettingId): Promise<SettingValue | null> {
   const s = settings.get();
   switch (id) {
     case "height":
-      return s.taskbar.height;
+      return barSize().height;
     case "iconSize":
-      return s.taskbar.iconSize;
+      return barSize().iconSize;
     case "widgetSize":
-      return s.taskbar.widgetSize;
+      return barSize().widgetSize;
     case "transparency":
       return s.taskbar.transparency;
     case "glass":
@@ -60,11 +60,11 @@ async function read(id: SettingId): Promise<SettingValue | null> {
 async function write(id: SettingId, to: SettingValue): Promise<void> {
   switch (id) {
     case "height":
-      return setTaskbar({ height: Number(to) });
+      return setBarSize({ height: Number(to) });
     case "iconSize":
-      return setTaskbar({ iconSize: Number(to) });
+      return setBarSize({ iconSize: Number(to) });
     case "widgetSize":
-      return setTaskbar({ widgetSize: Number(to) });
+      return setBarSize({ widgetSize: Number(to) });
     case "transparency":
       return setTaskbar({ transparency: Number(to) });
     case "glass":
@@ -134,7 +134,7 @@ export async function runAction(action: SearchAction, engine: SearchEngine): Pro
         await settingsWindow.open(action.query ? null : action.section, action.query);
         return { close: true };
       case "widget":
-        setTaskbar((cur) => ({ zones: action.add ? addWidget(cur.zones, action.id, "right") : removeWidget(cur.zones, action.id) }));
+        setBarZones((zones) => (action.add ? addWidget(zones, action.id, "right") : removeWidget(zones, action.id)));
         return { done: t(action.add ? "Zur Leiste hinzugefügt" : "Von der Leiste entfernt"), undo: { ...action, add: !action.add } };
       case "file":
       case "path":

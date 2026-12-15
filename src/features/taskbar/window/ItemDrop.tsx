@@ -1,11 +1,10 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { partInfo } from "../../../notch/row/partInfo";
-import { settings } from "../../../settings/store";
 import { CrestMark } from "../../../ui/CrestMark";
 import { NetGlyph } from "../../../ui/glyphs";
 import { dropPlace, moveBefore, type BarEdge, type BarItem, type DropSlot, type Zone, type ZoneBox } from "../model";
 import { itemDrag } from "../panel";
-import { setTaskbar } from "../store";
+import { barZones, setBarZones } from "../store";
 import { toolInfo } from "../toolInfo";
 import { isSys, isTool, isWidget, removeWidget, sysOf, toolOf, trashable } from "../widgets";
 import { beyond, inBox, trashBox, type Box } from "../position";
@@ -31,7 +30,7 @@ function placeAt(bar: HTMLElement | null, d: { id: BarItem; x: number; y: number
   if (!bar) return null;
   const r = bar.getBoundingClientRect();
   if (beyond(barEdgeNow(), d.y, r) || d.x < r.left || d.x > r.right) return null;
-  const saved = settings.get().taskbar.zones;
+  const saved = barZones();
   const items = [...bar.querySelectorAll<HTMLElement>("[data-item]")].flatMap((span): DropSlot[] => {
     const id = span.dataset.item as BarItem;
     const zone = ZONES.find((z) => saved[z].includes(id));
@@ -88,12 +87,12 @@ export function ItemDrop({ bar, size, gap, off }: { bar: RefObject<HTMLElement |
       if (!d || d.pointerId !== m.pointerId) return;
       // Still on it: a move off it may not have been drawn yet.
       const box = armedTrash.current, id = d.id;
-      if (box && inBox(box, d.x, d.y) && trashable(id)) return setTaskbar((cur) => ({ zones: removeWidget(cur.zones, id) }));
+      if (box && inBox(box, d.x, d.y) && trashable(id)) return setBarZones((zones) => removeWidget(zones, id));
       const at = placeAt(bar.current, d, size + 16, gap);
       if (!at) return;
       // The page and the release run in one task, so these are the saved zones of this moment; an unchanged move writes nothing.
-      const cur = settings.get().taskbar.zones, next = moveBefore(cur, d.id, at.zone, at.before);
-      if (next !== cur) setTaskbar({ zones: next });
+      const cur = barZones(), next = moveBefore(cur, d.id, at.zone, at.before);
+      if (next !== cur) setBarZones(() => next);
     };
     addEventListener("pointerup", onUp, true);
     return () => removeEventListener("pointerup", onUp, true);

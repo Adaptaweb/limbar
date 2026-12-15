@@ -23,7 +23,7 @@ import { awake, startAwake, stopAwake } from "../../overview/store";
 import { stepWallpaper } from "../../wallpapers/store";
 import { stopwatchActions, timerTab } from "../../timer/store";
 import { PREVIEW_CLOSE, PREVIEW_DELAY, bridge, zones as hitZones, type Rect } from "../autoHide";
-import { COMPACT_PAD, DRAG_REST, buttonBoxes, shiftMenu, WHEEL_STEP, appKey, appState, barArrow, barButtons, buttonAt, clickAction, cycleKey, numberKey, compactIcon, fitIcon, indicator, insertPinned, labelSpan, launchId, trayIcon, wheelSteps, windowBadge, windowButtons, type BarButton, type BarEdge, type BarItem, type BarKey, type BarShape, type Click, type ClickMods, type Zone } from "../model";
+import { COMPACT_PAD, DRAG_REST, buttonBoxes, shiftMenu, WHEEL_STEP, appKey, appState, barArrow, buttonAt, clickAction, cycleKey, numberKey, shownAppButtons, compactIcon, fitIcon, indicator, insertPinned, labelSpan, launchId, trayIcon, wheelSteps, windowBadge, windowButtons, type BarButton, type BarEdge, type BarItem, type BarKey, type BarShape, type Click, type ClickMods, type Zone } from "../model";
 import { barGap, cornerButtons, groupBoxes, hitBoxes, itemGap, labelRise, tilePlaces, type Box } from "../look";
 import { barMargin, slideBy, toEdge } from "../position";
 import { BarEdgeContext, barEdgeNow } from "./barEdge";
@@ -31,7 +31,8 @@ import { StartMark } from "./StartMark";
 import { closePanel, closesPanel, fileDrag, itemDrag, openPanel, panel, pinDrag, quickPage, togglePanel } from "../panel";
 import { dragThreshold, folderCols, opensInBar, sysPanel } from "../panelModel";
 import { folderKey, normalizeFolders, pinBefore } from "../folderModel";
-import { barShown, barWindows, groupIcons, setTaskbar } from "../store";
+import { appsFor, ownZones, zonesFor } from "../screens";
+import { barScreen, barShown, barWindows, groupIcons, setTaskbar, useBarSettings } from "../store";
 import { splitApps } from "../fit";
 import { barStatus } from "../status";
 import { batteryGlyph, netGlyph, soundGlyph } from "../statusModel";
@@ -39,13 +40,13 @@ import { barBadges, barDecor, decorPictures, trayFolded, trayState } from "../tr
 import { appBadge, badgeShown, buttonDecor, type Progress } from "../decorModel";
 import type { FaceKey } from "../faceKeys";
 import { splitTray } from "../trayModel";
-import { hasWidgetMenu, isSys, isTool, isWidget, shownZones, sysOf, sysPrimaryOnly, toolOf, trashable, weatherWanted, widgetPanel, widgetScale, widgetTool } from "../widgets";
+import { type Removable, isSys, isTool, isWidget, shownZones, sysOf, toolOf, trashable, weatherWanted, widgetPanel, widgetScale, widgetTool } from "../widgets";
 import { toolInfo } from "../toolInfo";
 import { useHue } from "../../themes/hues";
 import { BarGlass, useBarSurface } from "./BarGlass";
 import { Capsule } from "./Capsule";
 import { AppsPanel, FolderIcon } from "./AppsPanel";
-import { AppMenu, BarMenu, CrestMenu, FolderMenu, GroupMenu, MoveMenu, RecycleMenu, WindowList, WindowMenu, closeWindows, type HitRect } from "./BarMenu";
+import { AppMenu, BarMenu, BarSpotMenu, CrestMenu, Line, FolderMenu, GroupMenu, MoveMenu, RecycleMenu, WindowList, WindowMenu, closeWindows, type HitRect } from "./BarMenu";
 import { BarPanel } from "./BarPanel";
 import { dropStaleScan } from "./DisksPanel";
 import { EjectMenu } from "./EjectMenu";
@@ -67,7 +68,8 @@ import { openUnread } from "./UnreadFaces";
 import { useAppFit } from "./useAppFit";
 import { useAutoHide } from "./useAutoHide";
 import { WidgetItem } from "./Widget";
-import { WidgetMenu } from "./WidgetMenu";
+import { itemName } from "../itemName";
+import { ItemMenu, ItemRows, VersionMenu } from "./WidgetMenu";
 
 /** Room between the bar and a menu above it, CSS px, as between a button and its name. */
 const MENU_GAP = 8;
@@ -76,15 +78,15 @@ const ZONES: [Zone, string][] = [
   ["center", "justify-center"],
   ["right", "justify-end"],
 ];
-/** The primary bar, the window labelled `taskbar`: only it draws widgets and follows the notch (main.tsx); the bars on other monitors skip both. */
+/** The primary bar, the window labelled `taskbar`; the bars on other monitors show their own items or follow its (screens.ts). */
 export const primary = !isNative || getCurrentWebviewWindow().label === "taskbar";
 
 /**
  * What a menu lists: an app's right-click menu, an app's windows (as they were when it opened), its window's or its group's, Move to
- * folder's, a folder's own, the Crest menu, the Recycle Bin's, the files opened last, the drives Eject can eject, the hotspot's, or a
- * widget's own.
+ * folder's, a folder's own, the Crest menu, the Recycle Bin's, the files opened last, the drives Eject can eject, the hotspot's, the
+ * bar's own, an item's, or a widget's versions.
  */
-type Menu = { kind: "app" | "list" | "window" | "group" | "move" | "folder"; b: BarButton } | { kind: "crest" } | { kind: "recycle" } | { kind: "recent" } | { kind: "eject" } | { kind: "hotspot" } | { kind: "widget"; id: PartId };
+type Menu = { kind: "app" | "list" | "window" | "group" | "move" | "folder"; b: BarButton } | { kind: "crest" } | { kind: "recycle" } | { kind: "recent" } | { kind: "eject" } | { kind: "hotspot" } | { kind: "bar" } | { kind: "item"; id: Removable } | { kind: "versions"; id: PartId };
 /** An open menu, the button it opened from (null: a right click beside the buttons) and the span it opens over, CSS px. */
 type OpenMenu = Menu & { anchor: Element | null; x: number; w: number };
 /** The open preview card: the app's button, the span it opens over, CSS px, and whether a rest on the button or a click opened it. */
@@ -103,10 +105,16 @@ const menuKind = (b: BarButton, shift: boolean) => (shift || b.folder ? shiftMen
  * off it, a click.
  */
 export function TaskbarWindow() {
-  const s = settings.use();
-  const { zones: saved, height, iconSize, pinned, shape, trayShown, combine, flashing, middleClick, windowCount, wheelVolume, marks, startIcon } = s.taskbar;
+  // With this bar's own size, if it has one, so nothing below asks which bar it draws.
+  const all = settings.use(), own = useBarSettings();
+  const s = { ...all, taskbar: own };
+  const { height, iconSize, pinned, shape, trayShown, combine, flashing, middleClick, windowCount, wheelVolume, marks, startIcon } = s.taskbar;
   // The site's demo lays the bar over its own page and keeps the bottom.
   const edge = barEdgeNow();
+  const screen = barScreen.use();
+  const saved = zonesFor(s.taskbar, screen);
+  // Whether the notch sends this bar the widgets' data (feed.tsx): not to one that follows the main bar.
+  const fed = screen === null || ownZones(s.taskbar, screen) !== null;
   // Without the buttons whose tool cannot open: the notch opens its first tool in place of one switched off there (widgets.ts toolShown).
   const zones = shownZones(saved, s.tools);
   const { visible: trayVisible } = splitTray(trayState.use().icons, trayShown);
@@ -234,7 +242,8 @@ export function TaskbarWindow() {
   // shortcut: an app unpinned leaves its folder only as drawn; its id stays saved until the next start or folder change, so one pinned
   // again meanwhile is back in its folder. Fine unless that surprises someone; then drop it from the folders where it is unpinned.
   const folders = normalizeFolders(s.taskbar.folders, pinned).map((f) => ({ ...f, name: f.name || t("Ordner") }));
-  const buttons = barButtons(pinned, groups, folders);
+  const shownApps = appsFor(s.taskbar, barScreen.use());
+  const buttons = shownAppButtons(shownApps, pinned, groups, folders);
   const perWindow = combine === "always" ? buttons : windowButtons(buttons);
   const icons = useIcons(buttons.flatMap((b) => (b.folder ? b.folder.apps.flatMap((a) => launchId(a) ?? []) : (launchId(b) ?? []))));
   const ownIcons = groupIcons.use();
@@ -258,8 +267,6 @@ export function TaskbarWindow() {
     scale: widgetScale(height, iconSize, s.taskbar.widgetSize),
     count: buttons.length,
     trayCount: trayVisible.length,
-    primary,
-    clockAll: s.taskbar.clockAll,
     glyphs,
     split: combine === "always" ? null : { count: perWindow.length, titled: perWindow.filter((b) => b.title !== undefined).length, ...labelSpan(size), never: combine === "never" },
   });
@@ -325,7 +332,7 @@ export function TaskbarWindow() {
     dragging,
   });
   useCorners(bar, shape);
-  // Down, Rust tells this bar, and the notch for the primary's, that it is hidden (bar.rs taskbar_slid): the widgets and their sources
+  // Down, Rust tells this bar, and the notch, that it is hidden (bar.rs taskbar_slid): the widgets and their sources
   // rest as when it hides. Once per change, and once on load, which clears a slide the page left behind before a reload.
   useEffect(() => void taskbar.slid(down), [down]);
   // The card's box with its button's, so the gap between them keeps the pointer on the bar.
@@ -559,8 +566,8 @@ export function TaskbarWindow() {
    * the quick panel's Bluetooth page. Unread opens the app under the pointer (`slot`) or the one in front. A
    * click on a key of its face (`key`) does what the key does, and so does every click on the microphone; a wallpaper step that fails
    * opens Wallpapers. The stopwatch's click starts or pauses it, Keep awake's turns it on until turned off or off. The timer opens the
-   * Timer on its countdown, the exchange rate the Converter on its currencies. On the main bar the weather of the clock's Time and
-   * weather and of the date's week opens Weather; on the other bars, which get no weather from the notch, the whole clock opens its panel.
+   * Timer on its countdown, the exchange rate the Converter on its currencies. The weather of the clock's Time and
+   * weather and of the date's week opens Weather; on a bar that follows the main one, which gets no weather from the notch, the whole clock opens its panel.
    */
   const clickWidget = (id: PartId, button: HTMLElement, key: FaceKey | null, slot: number | null = null) => {
     setError(null);
@@ -568,7 +575,7 @@ export function TaskbarWindow() {
     if (id === "unread") return openUnread(slot);
     if (key === "wallPrevious" || key === "wallNext") return void stepWallpaper(key === "wallNext" ? 1 : -1).catch(() => openTool("wallpapers", button));
     if (key === "weather") {
-      if (primary) return openTool("weather", button);
+      if (fed) return openTool("weather", button);
     } else if (key || id === "mic") return runFaceKey(key ?? "mic", (text) => setError({ key: id, text }));
     if (id === "stopwatch") return stopwatchActions.toggle();
     if (id === "keepawake") return awakeOn(awake.get(), Date.now()) ? stopAwake() : startAwake(null);
@@ -660,8 +667,8 @@ export function TaskbarWindow() {
           const r = e.currentTarget.getBoundingClientRect();
           togglePanel({ kind: "widgets" }, { x: r.x, w: r.width });
         }}
-        // No menu of its own, as ^ and "…": the Crest menu over the pointer.
-        onContextMenu={(e) => setMenu({ kind: "crest", anchor: null, x: e.clientX, w: 0 })}
+        // No menu of its own, as "…": the bar's over the pointer.
+        onContextMenu={(e) => setMenu({ kind: "bar", anchor: null, x: e.clientX, w: 0 })}
       >
         <SquaresFour size={trayIcon(size)} weight="regular" />
       </Item>
@@ -743,8 +750,8 @@ export function TaskbarWindow() {
         const overlay = shown.overlay && d.overlay && decorPics[d.overlay.img];
         const badgeText = typeof badge === "number" ? t(badge === 1 ? "{n} Mitteilung" : "{n} Mitteilungen", { n: badge }) : badge === null ? null : t("Abzeichen der App");
         const said = [stateText(b, active), badgeText, !shown.pill && d.overlay?.tip, d.progress && progressText(d.progress)].filter(Boolean).join(", ");
-        // An open app of a folder is not at its place among the pinned apps: it does not drag.
-        const drags = b.pin !== null && !b.inFolder;
+        // An open app of a folder is not at its place among the pinned apps: it does not drag. Nor does any app on a bar without the others.
+        const drags = b.pin !== null && !b.inFolder && shownApps === "all";
         return (
           <Item
             key={b.key}
@@ -833,18 +840,16 @@ export function TaskbarWindow() {
             const r = e.currentTarget.getBoundingClientRect();
             togglePanel({ kind: "apps" }, { x: r.x, w: r.width });
           }}
-          // No menu of its own, as ^: the Crest menu over the pointer.
-          onContextMenu={(e) => setMenu({ kind: "crest", anchor: null, x: e.clientX, w: 0 })}
+          // No menu of its own: the bar's over the pointer.
+          onContextMenu={(e) => setMenu({ kind: "bar", anchor: null, x: e.clientX, w: 0 })}
         >
           <DotsThree size={appIcon} weight="regular" />
         </Item>,
       ];
     }
     if (isWidget(id)) {
-      // The clock alone may show on the other bars; it draws from the local time, not from the notch's feed.
-      if (!primary && !(id === "clock" && s.taskbar.clockAll)) return null;
-      // The clock's Time and weather and the date's week, whose weather opens Weather on the main bar (clickWidget).
-      const tool = widgetTool(id), own = widgetPanel(id), split = primary && weatherWanted([id], s.taskbar.variants);
+      // The clock's Time and weather and the date's week, whose weather opens Weather on a bar the notch feeds (clickWidget).
+      const tool = widgetTool(id), own = widgetPanel(id), split = fed && weatherWanted([id], s.taskbar.variants);
       return (
         <WidgetItem
           id={id}
@@ -863,14 +868,11 @@ export function TaskbarWindow() {
           paused={paused}
           onClick={(e, key, slot) => (!free && afterDrag(e)) || clickWidget(id, e.currentTarget, key, slot)}
           onPointerDown={free ? undefined : dragFrom(id)}
-          // A widget with rows of its own opens its menu over it; the others the Crest menu over the pointer, as beside the buttons.
-          onContextMenu={(e) => (hasWidgetMenu(id) || split ? toggle({ kind: "widget", id }, e.currentTarget) : setMenu({ kind: "crest", anchor: null, x: e.clientX, w: 0 }))}
+          onContextMenu={(e) => toggle({ kind: "item", id }, e.currentTarget)}
         />
       );
     }
     if (isTool(id)) {
-      // As a widget: on the primary bar only.
-      if (!primary) return null;
       const tool = toolOf(id);
       return (
         <Item
@@ -888,16 +890,13 @@ export function TaskbarWindow() {
             openTool(tool, e.currentTarget);
           }}
           onPointerDown={free ? undefined : dragFrom(id)}
-          // No menu of its own, as a widget: the Crest menu over the pointer.
-          onContextMenu={(e) => setMenu({ kind: "crest", anchor: null, x: e.clientX, w: 0 })}
+          onContextMenu={(e) => toggle({ kind: "item", id }, e.currentTarget)}
         >
           <ToolGlyph tool={tool} size={trayIcon(size)} plus={look.look === "plus"} />
         </Item>
       );
     }
     if (isSys(id)) {
-      // Windows widgets on the primary bar only, as Windows has it.
-      if (!primary && sysPrimaryOnly(id)) return null;
       const sys = sysOf(id);
       return (
         <SysButton
@@ -909,9 +908,8 @@ export function TaskbarWindow() {
             magnify: free ? undefined : mag,
             expanded: sysPanel(sys) === null ? undefined : open?.content.kind === sysPanel(sys),
             onPointerDown: free ? undefined : dragFrom(id),
-            // No menu of its own, as a widget: the Crest menu over the pointer; the Recycle Bin has Open and Empty, the hotspot its settings.
-            onContextMenu: (e) =>
-              sys === "recycle" || sys === "hotspot" ? toggle({ kind: sys }, e.currentTarget) : setMenu({ kind: "crest", anchor: null, x: e.clientX, w: 0 }),
+            // The Recycle Bin has Open and Empty over the rows of every item, the hotspot its settings.
+            onContextMenu: (e) => toggle(sys === "recycle" || sys === "hotspot" ? { kind: sys } : { kind: "item", id }, e.currentTarget),
           }}
           dragged={free ? () => false : afterDrag}
           onOpen={
@@ -938,8 +936,7 @@ export function TaskbarWindow() {
           tile={tilesFor(visible.length + 1)}
           tiles={tiles}
           more={trayMore}
-          // No menu of its own, as a widget: the Crest menu over the pointer.
-          onMenu={(e) => setMenu({ kind: "crest", anchor: null, x: e.clientX, w: 0 })}
+          onMenu={(e) => setMenu({ kind: "item", id, anchor: null, x: e.clientX, w: 0 })}
         />
       );
     }
@@ -962,8 +959,7 @@ export function TaskbarWindow() {
             togglePanel({ kind: "quick" }, anchor);
           }}
           onPointerDown={dragFrom(id)}
-          // No menu of its own, as a widget: the Crest menu over the pointer.
-          onMenu={(e) => setMenu({ kind: "crest", anchor: null, x: e.clientX, w: 0 })}
+          onMenu={(e) => setMenu({ kind: "item", id, anchor: null, x: e.clientX, w: 0 })}
         />
       );
     if (id === "crest")
@@ -1032,10 +1028,10 @@ export function TaskbarWindow() {
         e.preventDefault();
         e.stopPropagation();
       }}
-      // A right click beside the buttons, on the bar or in the gap under it: the Crest menu, over the pointer. Not in the panel.
+      // A right click beside the buttons, on the bar or in the gap under it: the bar's menu, over the pointer. Not in the panel.
       onContextMenu={(e) => {
         if ((e.target as Element).closest("button, [role=menu], [role=dialog]")) return;
-        setMenu({ kind: "crest", anchor: null, x: e.clientX, w: 0 });
+        setMenu({ kind: "bar", anchor: null, x: e.clientX, w: 0 });
       }}
       // A double click there, as Windows' taskbar takes one: Show desktop or Task Manager when the setting says so. Not in the panel.
       onDoubleClick={(e) => {
@@ -1127,14 +1123,16 @@ export function TaskbarWindow() {
               title={
                 menu.kind === "crest"
                   ? t("Crest-Menü")
+                  : menu.kind === "bar"
+                  ? t("Taskleiste")
                   : menu.kind === "recycle"
                     ? t("Papierkorb")
                     : menu.kind === "recent"
                       ? t("Zuletzt geöffnet")
                       : menu.kind === "eject" || menu.kind === "hotspot"
                         ? t(SYS_INFO[menu.kind].label)
-                        : menu.kind === "widget"
-                          ? t(partInfo[menu.id].label)
+                        : menu.kind === "item" || menu.kind === "versions"
+                          ? itemName(menu.id)
                           : menu.kind === "move"
                             ? t("In Ordner verschieben …")
                             : menu.b.name
@@ -1148,21 +1146,25 @@ export function TaskbarWindow() {
             >
               {menu.kind === "crest" ? (
                 <CrestMenu close={closeMenu} openTool={openOver} />
+              ) : menu.kind === "bar" ? (
+                <BarSpotMenu close={closeMenu} openTool={openOver} />
               ) : menu.kind === "recycle" ? (
-                <RecycleMenu close={closeMenu} anchor={menu.anchor instanceof HTMLElement ? spanOf(menu.anchor) : { x: menu.x, w: menu.w }} />
+                <>
+                  <RecycleMenu close={closeMenu} anchor={menu.anchor instanceof HTMLElement ? spanOf(menu.anchor) : { x: menu.x, w: menu.w }} />
+                  <Line />
+                  <ItemRows id="sys:recycle" close={closeMenu} versions={closeMenu} />
+                </>
               ) : menu.kind === "recent" ? (
                 <RecentMenu close={closeMenu} />
               ) : menu.kind === "eject" ? (
                 // Its answer goes above the button it opened over, as the button's own would.
                 <EjectMenu close={closeMenu} say={(text, failed) => (failed ? setError : setNote)({ key: "sys:eject", text })} />
               ) : menu.kind === "hotspot" ? (
-                <HotspotMenu close={closeMenu} openTool={openOver} />
-              ) : menu.kind === "widget" ? (
-                <WidgetMenu
-                  id={menu.id}
-                  close={closeMenu}
-                  openTool={openOver}
-                />
+                <HotspotMenu close={closeMenu} />
+              ) : menu.kind === "item" ? (
+                <ItemMenu id={menu.id} close={closeMenu} openTool={openOver} versions={() => isWidget(menu.id) && setMenu({ ...menu, kind: "versions", id: menu.id })} />
+              ) : menu.kind === "versions" ? (
+                <VersionMenu id={menu.id} />
               ) : menu.kind === "window" ? (
                 <WindowMenu win={menu.b.windows[0]} close={closeMenu} />
               ) : menu.kind === "group" ? (

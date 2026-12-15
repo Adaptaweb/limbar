@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { fitBar, type Fit, type FitEntry, type FitMeasure } from "../fit";
 import { barGap, itemGap } from "../look";
 import { COMPACT_PAD, compactIcon, trayIcon, type BarItem, type BarShape, type Zone } from "../model";
-import { isSys, isTool, isWidget, sysPrimaryOnly } from "../widgets";
+import { isSys, isTool, isWidget } from "../widgets";
 
 const ZONES: Zone[] = ["left", "center", "right"];
 /** The fit and the widths of the hidden items (`hideW`, in `hide`'s order), for the panel that shows them. */
@@ -19,7 +19,7 @@ const same = (a: BarFit, b: BarFit) =>
  */
 export function useAppFit(
   bar: RefObject<HTMLElement | null>,
-  i: { zones: Record<Zone, BarItem[]>; shape: BarShape; size: number; scale: number; count: number; trayCount: number; primary: boolean; clockAll: boolean; glyphs: number; split: FitMeasure["split"] },
+  i: { zones: Record<Zone, BarItem[]>; shape: BarShape; size: number; scale: number; count: number; trayCount: number; glyphs: number; split: FitMeasure["split"] },
 ): BarFit {
   const widths = useRef(new Map<string, number>());
   const scaled = useRef(i.scale);
@@ -30,7 +30,7 @@ export function useAppFit(
   const measure = useCallback(() => {
     const el = bar.current;
     if (!el) return;
-    const { zones, shape, size, scale, count, trayCount, primary, clockAll, split } = now.current;
+    const { zones, shape, size, scale, count, trayCount, split } = now.current;
     // A hidden widget's remembered width follows the widgets' scale, the 8 px a side its button keeps staying (widgets.ts widgetWidth).
     // shortcut: a widget on Stato's pill keeps the pill's sides instead, a few px off until it shows again; remember the body's width if that ever moves one in and out.
     if (scale !== scaled.current) for (const [id, w] of widths.current) if (isWidget(id)) widths.current.set(id, ((w - 16) * scale) / scaled.current + 16);
@@ -39,8 +39,6 @@ export function useAppFit(
     const entries = (id: BarItem): FitEntry[] => {
       if (id === "apps") return [];
       if (id === "tray") return [...Array.from({ length: trayCount }, () => ({ id: "tray", w: slot, gives: "tray" as const })), { id: "tray-more", w: slot }];
-      // A bar on another monitor draws neither widgets nor tool buttons, nor Windows widgets; the clock with clockAll.
-      if ((isWidget(id) || isTool(id) || (isSys(id) && sysPrimaryOnly(id))) && !primary && !(id === "clock" && clockAll)) return [];
       const found = el.querySelectorAll<HTMLElement>(`[data-kind="${id}"]`);
       if (found.length) widths.current.set(id, [...found].reduce((n, x) => n + x.offsetWidth, 0));
       return [{ id, w: widths.current.get(id) ?? 0, gives: isWidget(id) || isTool(id) || isSys(id) ? "widget" : undefined }];
@@ -65,7 +63,7 @@ export function useAppFit(
     const both = { ...next, hideW: next.hide.map((id) => widths.current.get(id) ?? 0) };
     setFit((f) => (same(f, both) ? f : both));
   }, [bar]);
-  const key = `${JSON.stringify(i.zones)}|${i.shape}|${i.size}|${i.scale}|${i.count}|${i.trayCount}|${i.primary}|${i.clockAll}|${i.glyphs}|${JSON.stringify(i.split)}`;
+  const key = `${JSON.stringify(i.zones)}|${i.shape}|${i.size}|${i.scale}|${i.count}|${i.trayCount}|${i.glyphs}|${JSON.stringify(i.split)}`;
   useLayoutEffect(() => {
     now.current = i;
     measure();

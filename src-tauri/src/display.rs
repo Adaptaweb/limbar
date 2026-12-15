@@ -239,6 +239,16 @@ pub struct MonitorInfo {
     /// The work area's left edge from the monitor's left, and its width (a taskbar on the left or right), in CSS px.
     work_left: f64,
     work_width: f64,
+    /// Where it stands on the desktop and its size, physical px: the settings draw the monitors as they stand.
+    area: Area,
+}
+
+#[derive(Serialize)]
+pub struct Area {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
 }
 
 /// The name each monitor goes by, in the order given. A Mac names a display by its model, so two of one model share a name:
@@ -268,7 +278,7 @@ pub fn display_monitors(window: WebviewWindow, state: State<'_, DisplayState>) -
     let primary = window.primary_monitor().ok().flatten().map(|m| *m.position());
     // Crest's bar stands on every monitor's work area and takes its band off each, on the bar's edge, in the notch's CSS px.
     #[cfg(windows)]
-    let (band, top) = (crate::taskbar::bar::band() / zoom, crate::taskbar::bar::top());
+    let top = crate::taskbar::bar::top();
     named_monitors(&window)
         .into_iter()
         .map(|(name, m)| {
@@ -286,7 +296,7 @@ pub fn display_monitors(window: WebviewWindow, state: State<'_, DisplayState>) -
             let primary = primary == Some(*m.position());
             let (work_top, work_height) = ((wy - m.position().y) as f64 / scale, wh as f64 / scale);
             #[cfg(windows)]
-            let (work_top, work_height) = crate::taskbar::bar::band_off(top, (work_top, work_height), band);
+            let (work_top, work_height) = crate::taskbar::bar::band_off(top, (work_top, work_height), crate::taskbar::bar::band(&name, primary) / zoom);
             MonitorInfo {
                 primary,
                 width: m.size().width as f64 / scale,
@@ -295,6 +305,7 @@ pub fn display_monitors(window: WebviewWindow, state: State<'_, DisplayState>) -
                 work_height,
                 work_left: (wx - m.position().x) as f64 / scale,
                 work_width: ww as f64 / scale,
+                area: Area { x: m.position().x, y: m.position().y, w: m.size().width, h: m.size().height },
                 name,
             }
         })

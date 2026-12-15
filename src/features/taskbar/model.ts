@@ -118,8 +118,12 @@ export interface TaskbarSettings {
   allScreens: boolean;
   /** Where an app's button shows with several bars: the bar of its window's monitor, that one and the main bar, or every bar. */
   appsOn: AppsOn;
-  /** The clock shows on the other monitors' bars too; the other widgets stay on the main bar. */
+  /** Which apps the main bar shows; another monitor's bar has its own (ScreenBar.apps). */
+  shownApps: ShownApps;
+  /** The clock shows on the other monitors' bars too, on those without items of their own (`screens`). */
   clockAll: boolean;
+  /** The bars on the monitors other than the main one, by the monitor's name (`\\.\DISPLAY2`); one left out follows the main bar (screens.ts). */
+  screens: Record<string, ScreenBar>;
   /** Win+1..9, Win+0, Win+T and Win+B go to the bar (keys.rs); off by default, since turning it on or off restarts Explorer. */
   winKeys: boolean;
   /** The screen edge every bar stands on (position.ts). */
@@ -142,11 +146,27 @@ export interface TaskbarSettings {
   folders: Folder[];
 }
 
+/** How big a bar is: its height and its icons, CSS px, and its widgets, percent of the icons' size. */
+export type BarSize = Pick<TaskbarSettings, "height" | "iconSize" | "widgetSize">;
+
+/** The apps a bar shows: the pinned and the open ones, the open ones alone, or none. */
+export type ShownApps = "all" | "open" | "none";
+export const SHOWN_APPS: readonly ShownApps[] = ["all", "open", "none"];
+const normalizeShownApps = (v: unknown): ShownApps => (SHOWN_APPS.includes(v as ShownApps) ? (v as ShownApps) : "all");
+
+/** A bar on a monitor other than the main one: whether it has one at all, its own items and size, each null while it follows the main bar's, and the apps it shows. */
+export interface ScreenBar {
+  on: boolean;
+  zones: Record<Zone, BarItem[]> | null;
+  size: BarSize | null;
+  apps: ShownApps;
+}
+
 export type MarkStyle = "dot" | "large" | "line";
 export const MARK_STYLES: readonly MarkStyle[] = ["dot", "large", "line"];
 /** The Start button's icons, the default first. */
-export type StartIcon = "windows" | "crest" | "dots" | "rocket" | "sparkle" | "star";
-export const START_ICONS: readonly StartIcon[] = ["windows", "crest", "dots", "rocket", "sparkle", "star"];
+export type StartIcon = "windows" | "windows-round" | "crest" | "dots" | "rocket" | "sparkle" | "star";
+export const START_ICONS: readonly StartIcon[] = ["windows", "windows-round", "crest", "dots", "rocket", "sparkle", "star"];
 /** A Yahoo Finance symbol as the crypto widget keeps it: trimmed, upper case, 1 to 15 of the letters, digits and marks its symbols use
  *  ("AAPL", "VWCE.DE", "BRK-B", "^GSPC"), with a letter or digit among them (prices.rs `stock_url` asks the same); null otherwise. */
 export function stockSymbol(v: unknown): string | null {
@@ -205,7 +225,9 @@ export const TASKBAR_DEFAULTS: TaskbarSettings = {
   searchGlow: true,
   allScreens: true,
   appsOn: "own",
+  shownApps: "all",
   clockAll: false,
+  screens: {},
   winKeys: false,
   position: "bottom",
   marks: "dot",
@@ -339,9 +361,7 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     windowAnimation: s.windowAnimation === "genie" || s.windowAnimation === "scale" ? "genie" : "off",
     magnify: s.magnify !== false,
     zones,
-    height: within(s.height, HEIGHT, d.height),
-    iconSize: within(s.iconSize, ICON, d.iconSize),
-    widgetSize: within(s.widgetSize, WIDGET_SIZE, d.widgetSize),
+    ...normalizeSize(s, d),
     surface: s.surface === "theme" ? "theme" : "notch",
     pinned,
     windowsPins: Array.isArray(s.windowsPins) ? [...new Set(s.windowsPins.filter((id): id is string => typeof id === "string"))] : null,
@@ -373,7 +393,9 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     searchGlow: s.searchGlow !== false,
     allScreens: s.allScreens !== false,
     appsOn: APPS_ONS.includes(s.appsOn as AppsOn) ? (s.appsOn as AppsOn) : d.appsOn,
+    shownApps: normalizeShownApps(s.shownApps),
     clockAll: s.clockAll === true,
+    screens: normalizeScreens(s.screens),
     winKeys: s.winKeys === true,
     position: s.position === "top" ? "top" : "bottom",
     marks: MARK_STYLES.includes(s.marks as MarkStyle) ? (s.marks as MarkStyle) : "dot",
@@ -386,6 +408,36 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     folders: normalizeFolders(s.folders, pinned),
   };
 }
+
+const normalizeSize = (s: Record<string, unknown>, d: BarSize): BarSize => ({
+  height: within(s.height, HEIGHT, d.height),
+  iconSize: within(s.iconSize, ICON, d.iconSize),
+  widgetSize: within(s.widgetSize, WIDGET_SIZE, d.widgetSize),
+});
+
+/** The other monitors' bars as saved: one that is on, follows the main bar and shows every app is the default and is left out. */
+function normalizeScreens(v: unknown): Record<string, ScreenBar> {
+  return Object.fromEntries(
+    Object.entries(isObj(v) ? v : {})
+      .filter((e): e is [string, Record<string, unknown>] => e[0] !== "" && isObj(e[1]))
+      .map(([name, bar]): [string, ScreenBar] => [
+        name,
+        { on: bar.on !== false, zones: isObj(bar.zones) ? normalizeZones(bar.zones) : null, size: isObj(bar.size) ? normalizeSize(bar.size, TASKBAR_DEFAULTS) : null, apps: normalizeShownApps(bar.apps) },
+      ])
+      .filter(([, bar]) => !bar.on || bar.zones !== null || bar.size !== null || bar.apps !== "all"),
+  );
+}
+
+/**
+ * The items of every bar there may be: the main one's and those a bar on another monitor has of its own.
+ * shortcut: a monitor that is not connected counts too; ask for the bars there are (feed.tsx otherBars) if what that keeps running matters.
+ */
+export const everyZones = (t: Pick<TaskbarSettings, "zones" | "allScreens" | "screens">): Record<Zone, BarItem[]>[] => [
+  t.zones,
+  // Another window gets the raw JSON, which an older Crest saved without `screens`.
+  ...(t.allScreens ? Object.values(t.screens ?? {}) : []).flatMap((bar) => (bar.on && bar.zones ? [bar.zones] : [])),
+];
+const onAnyBar = (t: TaskbarSettings, id: BarItem): boolean => everyZones(t).some((zones) => ZONES.some((z) => zones[z].includes(id)));
 
 /** The zones with the tray or Stato put in once, before the clock in its zone, else before the Crest button (at the end of the right zone with neither); one already on the bar leaves them as they are. */
 function withItem(zones: Record<Zone, BarItem[]>, id: "tray" | "status"): Record<Zone, BarItem[]> {
@@ -412,17 +464,17 @@ export const batteryOnBar = (zones: Record<Zone, BarItem[]>): boolean => ZONES.s
 export const barShowsBattery = (t: Pick<TaskbarSettings, "enabled" | "zones">): boolean =>
   t.enabled && (batteryOnBar(t.zones) || ZONES.some((z) => t.zones[z].includes("status")));
 
-/** Whether the spy that records the tray's icons runs: while the bar is on and a zone holds the tray; otherwise Explorer keeps the tray alone. */
-export const trayWanted = (t: TaskbarSettings): boolean => t.enabled && trayOnBar(t.zones);
+/** Whether the spy that records the tray's icons runs: while the bar is on and a zone of any bar holds the tray; otherwise Explorer keeps the tray alone. */
+export const trayWanted = (t: TaskbarSettings): boolean => t.enabled && everyZones(t).some(trayOnBar);
 
 /** Whether the bar takes Windows' keys (`taskbar.keys`): while the bar is on and its switch is on. */
 export const keysWanted = (t: TaskbarSettings): boolean => t.enabled && t.winKeys;
 
 /** Whether Rust follows the network and the volume for the bar (`status.barOn`): while the bar is on and a zone holds Stato. */
-export const statusWanted = (t: TaskbarSettings): boolean => t.enabled && ZONES.some((z) => t.zones[z].includes("status"));
+export const statusWanted = (t: TaskbarSettings): boolean => t.enabled && onAnyBar(t, "status");
 
 /** Whether Rust follows the microphone and the volume for the bar's Microphone widget (`status.barOn`'s `mic`): while the bar is on and a zone holds it. */
-export const micWanted = (t: TaskbarSettings): boolean => t.enabled && ZONES.some((z) => t.zones[z].includes("mic"));
+export const micWanted = (t: TaskbarSettings): boolean => t.enabled && onAnyBar(t, "mic");
 
 /**
  * Each fixed item in exactly one zone and each widget, tool or Windows button in one at most: unknown ids dropped (a tool button for a tool the bar does not offer too), a duplicate kept at its first place
@@ -483,8 +535,17 @@ export function stepItem(zones: Record<Zone, BarItem[]>, shown: BarItem[], id: B
   return moveBefore(zones, id, zone, by < 0 ? shown[i - 1] : (shown[i + 2] ?? null));
 }
 
-/** The arrow that takes the keyboard after a step `by` left the row at `at` of `count`: the one pressed, or the other once it is disabled at that end. */
-export const stepFocus = (by: -1 | 1, at: number, count: number): -1 | 1 => (by < 0 ? (at === 0 ? 1 : -1) : at === count - 1 ? -1 : 1);
+/**
+ * One step along the bar: `id` moved past its neighbour among `shown` (the zones as the page draws them), and from the end of a zone into
+ * the next one's near end; the same object at the bar's own ends.
+ */
+export function stepAcross(zones: Record<Zone, BarItem[]>, shown: Record<Zone, BarItem[]>, id: BarItem, by: -1 | 1): Record<Zone, BarItem[]> {
+  const at = ZONES.findIndex((z) => shown[z].includes(id));
+  if (at < 0) return zones;
+  const within = stepItem(zones, shown[ZONES[at]], id, by);
+  const next = ZONES[at + by];
+  return within !== zones || !next ? within : moveItem(zones, id, next, by > 0 ? 0 : undefined);
+}
 
 /** An item drawn on the bar, in DOM order: its zone and its box's left edge and width, CSS px. */
 export type DropSlot = { id: BarItem; zone: Zone; x: number; w: number };
@@ -667,6 +728,12 @@ export function buttonBoxes(buttons: BarButton[], rect: (key: string) => { x: nu
     const r = b.folder ? null : rect(b.key);
     return r ? [{ key: b.key, ids: b.windows.map((w) => w.id), x: r.x, y: r.y, w: r.width, h: r.height }] : [];
   });
+}
+
+/** The buttons of a bar that shows `shown`. With the open apps alone each has its own button, also one in a folder, and a pinned app keeps its pin. */
+export function shownAppButtons(shown: ShownApps, pinned: Favorite[] | null, groups: Group[], folders: Folder[]): BarButton[] {
+  if (shown === "none") return [];
+  return shown === "all" ? barButtons(pinned, groups, folders) : barButtons(pinned, groups).filter((b) => b.windows.length > 0);
 }
 
 export function barButtons(pinned: Favorite[] | null, groups: Group[], folders: Folder[] = []): BarButton[] {

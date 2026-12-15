@@ -2,7 +2,7 @@
 // opens, their size, and adding or removing one. Pure, so the rules are tested without the app around them.
 
 import { PART_IDS, partTool, type PartId } from "../../notch/row/parts.ts";
-import { ICON, SYS_IDS, TASKBAR_DEFAULTS, TOOL_BUTTONS, WIDGET_VARIANTS, fitIcon, isObj, variantOf, type BarItem, type SysId, type SysItem, type TaskbarSettings, type ToolItem, type WidgetVariants, type Zone } from "./model.ts";
+import { ICON, SYS_IDS, everyZones, TASKBAR_DEFAULTS, TOOL_BUTTONS, WIDGET_VARIANTS, fitIcon, isObj, variantOf, type BarItem, type SysId, type SysItem, type TaskbarSettings, type ToolItem, type WidgetVariants, type Zone } from "./model.ts";
 import { opensInBar } from "./panelModel.ts";
 import type { BarLook } from "./look.ts";
 import type { PrivacyState } from "../../platform/services.ts";
@@ -25,17 +25,17 @@ export const sysOf = (id: SysItem): SysId => id.slice("sys:".length) as SysId;
  * out of reach, nor Start or the apps.
  */
 export const trashable = (id: string): id is Removable => isWidget(id) || isTool(id) || isSys(id) || id === "status" || id === "crest";
-/** The Windows buttons that show on the main bar only, as Windows keeps them; every other one is on every bar. */
+/** The Windows buttons a bar on another monitor leaves out while it follows the main bar, as Windows keeps them there; every other one is on every bar. */
 const PRIMARY_SYS: readonly SysId[] = ["widgets", "input", "privacy", "recycle", "eject", "hotspot"];
 /**
- * Whether a Windows button shows on the primary bar only: Windows widgets, the input language, the privacy indicators, the Recycle Bin,
+ * Whether a Windows button shows on the primary bar only, unless another bar has it among its own items: Windows widgets, the input language, the privacy indicators, the Recycle Bin,
  * ejecting a USB drive and the mobile hotspot, which Windows keeps on the main taskbar.
  */
 export const sysPrimaryOnly = (id: SysItem): boolean => PRIMARY_SYS.includes(sysOf(id));
 /** Whether the notch polls the privacy state for the bar: on, with its privacy button on it. */
-export const privacyOnBar = (t: TaskbarSettings): boolean => t.enabled && Object.values(t.zones).some((items) => items.includes("sys:privacy"));
+export const privacyOnBar = (t: TaskbarSettings): boolean => t.enabled && everyZones(t).some((zones) => Object.values(zones).some((items) => items.includes("sys:privacy")));
 /** Whether the Next to-do shortcut applies: on, with the Next to-do widget on the bar. */
-export const todoOnBar = (t: TaskbarSettings): boolean => t.enabled && Object.values(t.zones).some((items) => items.includes("todo"));
+export const todoOnBar = (t: TaskbarSettings): boolean => t.enabled && everyZones(t).some((zones) => Object.values(zones).some((items) => items.includes("todo")));
 /** What says "input method" at the end of Windows' names for one, and Microsoft's prefix on all of its own: neither tells two apart. */
 const METHOD_GENERIC = /(\s+(IME|Input Method|Input)|输入法|輸入法|入力|입력기)\s*$/i;
 const METHOD_VENDOR = /^(微软|微軟|Microsoft)\s*/i;
@@ -91,9 +91,6 @@ export const widgetTool = (id: PartId): string | null => (id === "clock" || id =
  */
 export const widgetPanel = (id: PartId): "disks" | "clock" | "crypto" | "quick" | null =>
   id === "disk" ? "disks" : id === "progress" || id === "date" || id === "clock" ? "clock" : id === "crypto" ? "crypto" : id === "bluetooth" ? "quick" : null;
-
-/** Widgets with a right-click menu of their own over the Crest menu's rows (window/WidgetMenu.tsx). */
-export const hasWidgetMenu = (id: PartId): boolean => ["title", "stopwatch", "todo", "keepawake", "unread", "wallpaper"].includes(id);
 
 /**
  * A widget's size against the notch's: 1 with the default icons, growing and shrinking with the icons the bar draws, times the widgets'

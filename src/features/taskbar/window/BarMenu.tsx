@@ -10,7 +10,9 @@ import { settings, updateSettings } from "../../../settings/store";
 import { MENU_PANEL_CLASS, MENU_ROW_CLASS } from "../../../ui/menu";
 import { toggleFavorite, type Favorite } from "../../launcher/apps";
 import { folderKey, intoFolder, newFolder, nextName, normalizeFolders, takeOut, ungroup, type Folder, type Pins } from "../folderModel";
-import { recycleBin, setTaskbar } from "../store";
+import { wallScreen } from "../../wallpapers/store";
+import { appsFor, withApps, withScreen } from "../screens";
+import { barScreen, openBarSettings, recycleBin, setTaskbar } from "../store";
 import { openPanel, type PanelAnchor } from "../panel";
 import { folderLabel } from "./FolderPanel";
 import { holdBriefly } from "./hold";
@@ -328,6 +330,56 @@ export function WindowList({ b, close, onRefused }: { b: BarButton; close: () =>
   );
 }
 
+/** The line between two groups of a menu's rows. */
+export const Line = () => <div className="h-px bg-separator my-1" />;
+
+/**
+ * The menu of the bar itself, over a free spot of it or a button without one: what goes on this bar, how big it is and its monitor's wallpaper, then
+ * what every bar does, then Crest. On a monitor other than the main one, also whether it has a bar.
+ */
+export function BarSpotMenu({ close, openTool }: { close: () => void; openTool: (tool: string) => void }) {
+  const { taskbar: saved } = settings.use();
+  const { autoHide } = saved;
+  const screen = barScreen.use();
+  const openOnly = appsFor(saved, screen) === "open";
+  const run = (action: () => Promise<void>) => () => {
+    close();
+    void action().catch(() => {});
+  };
+  return (
+    <>
+      <Row label={t("Zu dieser Leiste hinzufügen …")} onClick={run(() => openBarSettings("taskbar-widgets"))} />
+      <Row label={t("Diese Leiste bearbeiten …")} onClick={run(() => openBarSettings("taskbar-items"))} />
+      <Row label={t("Größe dieser Leiste …")} onClick={run(() => openBarSettings("taskbar-size"))} />
+      <Row
+        label={t("Hintergrund dieses Bildschirms …")}
+        onClick={() => {
+          close();
+          wallScreen.set(screen);
+          openTool("wallpapers");
+        }}
+      />
+      <Row label={t("Nur geöffnete Apps")} checked={openOnly} onClick={() => setTaskbar((cur) => withApps(cur, screen, openOnly ? "all" : "open"))} />
+      {screen !== null && (
+        <Row
+          label={t("Leiste auf diesem Bildschirm")}
+          checked
+          onClick={() => {
+            close();
+            setTaskbar((cur) => withScreen(cur, screen, { on: false }));
+          }}
+        />
+      )}
+      <Line />
+      <Row label={t("Automatisch ausblenden")} checked={autoHide} onClick={() => setTaskbar((cur) => ({ autoHide: !cur.autoHide }))} />
+      <Row label={t("Task-Manager")} onClick={run(() => taskbar.shell("taskmgr"))} />
+      <Line />
+      <Row label={t("Einstellungen …")} onClick={run(() => openBarSettings("taskbar"))} />
+      <Row label={t("Crest beenden")} onClick={run(taskbar.quit)} />
+    </>
+  );
+}
+
 /** The tray menu's entries: the notch, Wallpapers in the bar's panel, the Taskbar settings, Start with Windows (read each time the menu opens), Quit. */
 export function CrestMenu({ close, openTool }: { close: () => void; openTool: (tool: string) => void }) {
   const [auto, setAuto] = useState<boolean | null>(null);
@@ -347,11 +399,12 @@ export function CrestMenu({ close, openTool }: { close: () => void; openTool: (t
         label={t("Hintergründe")}
         onClick={() => {
           close();
+          wallScreen.set(undefined);
           openTool("wallpapers");
         }}
       />
-      <Row label={t("Einstellungen …")} onClick={run(() => settingsWindow.open("taskbar"))} />
-      <Row label={t("Widget hinzufügen …")} onClick={run(() => settingsWindow.open("taskbar-widgets"))} />
+      <Row label={t("Einstellungen …")} onClick={run(() => openBarSettings("taskbar-items"))} />
+      <Row label={t("Widget hinzufügen …")} onClick={run(() => openBarSettings("taskbar-widgets"))} />
       <Row
         label={t("Mit Windows starten")}
         checked={auto === true}

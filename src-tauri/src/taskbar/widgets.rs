@@ -5,14 +5,16 @@ use tauri::{AppHandle, Emitter, WebviewWindow};
 
 use super::bar;
 
-/// A bar's page listens now. The primary's has the notch send it the widgets' data (`bar://hello`), through here since the bar
-/// may not emit; another's hello would only have it send everything to the primary again, as the notch sends the other bars only
-/// their panel's data, while that panel shows a tool (feed.tsx).
+/// A bar's page listens now, through here since the bar may not emit. The primary's has the notch send it the widgets' data
+/// (`bar://hello`); another's is told by its label (`bar://here`), and the notch sends it the data while it has items of its own
+/// (feed.tsx).
 /// Whether the calling bar shows and is not slid off the screen, so the page starts with its widgets and its glass paused or not.
 #[tauri::command]
 pub fn taskbar_hello(app: AppHandle, window: WebviewWindow) -> bool {
     if window.label() == bar::LABEL {
         let _ = app.emit_to("notch", "bar://hello", ());
+    } else {
+        let _ = app.emit_to("notch", "bar://here", window.label());
     }
     bar::shown(window.label())
 }

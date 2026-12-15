@@ -20,7 +20,7 @@ import { GLASS_PLUS, plusPanelRim, plusSliders, plusTarget } from "../glassPlus"
 import { barLook, barNeed, barRadius, barVeil, glassArea, glassShapes, plusShapes, themeVeils, type BarLook, type Box } from "../look";
 import { useBarEdge } from "./barEdge";
 import type { BarEdge, BarShape } from "../model";
-import { barShown } from "../store";
+import { barShown, useBarSettings } from "../store";
 import type { PanelSurface } from "./BarPanel";
 import { BAR_PLUS_FS } from "./glassPlusShader";
 import { BAR_FS, MAX_RECTS } from "./glassShader";
@@ -64,7 +64,8 @@ export function useBarSurface(
   boxes: Box[],
   slid: boolean,
 ): { look: BarLook; background: string; plain: string; ink: Record<string, string> | undefined; radius: number; panel: PanelSurface | undefined; glass: Props | null } {
-  const { taskbar, themes, behavior } = settings.use();
+  const { themes, behavior } = settings.use();
+  const taskbar = useBarSettings();
   const { shape, surface, transparency, glass, height } = taskbar;
   const theme = activeTheme.use();
   const closed = useClosedInk(undefined);

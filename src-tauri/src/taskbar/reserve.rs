@@ -60,8 +60,8 @@ const PAUSE_TIMER: usize = 1;
 const CALLBACK: u32 = WM_APP + 1;
 /// The helpers' window class, registered once.
 static CLASS: Once = Once::new();
-/// What the notch last applied: the bar is docked, its height in CSS px, and it stands on the top edge.
-static WISH: Mutex<(bool, f64, bool)> = Mutex::new((false, 0.0, false));
+/// What the notch last applied: the bar keeps a strip, and it stands on the top edge.
+static WISH: Mutex<(bool, bool)> = Mutex::new((false, false));
 
 /// The reserving bars' appbars, on the taskbar thread.
 static BARS: Appbars = Appbars::new(false, bars_moved);
@@ -135,10 +135,10 @@ impl Appbars {
     }
 }
 
-/// The notch applied the bar (bar.rs `taskbar_apply`): whether it keeps a strip (`docked`: docked, or Keep room for the bar on), the
-/// strip's height in CSS px, and its edge. The appbars follow.
-pub(crate) fn wish(docked: bool, band_css: f64, top: bool) {
-    *WISH.lock().unwrap_or_else(|e| e.into_inner()) = (docked, band_css, top);
+/// The notch applied the bar (bar.rs `taskbar_apply`): whether it keeps a strip (`docked`: docked, or Keep room for the bar on) and its
+/// edge; each bar's strip is as tall as its band (bar.rs `band_on`). The appbars follow.
+pub(crate) fn wish(docked: bool, top: bool) {
+    *WISH.lock().unwrap_or_else(|e| e.into_inner()) = (docked, top);
     refresh();
 }
 
@@ -229,7 +229,7 @@ pub(super) fn reconcile(app: &AppHandle, flags: usize) -> bool {
 
 fn reconcile_locked(app: &AppHandle, flags: usize, hiding: bool) {
     let reachable = explorer::appbar_reachable();
-    let (docked, band_css, top) = *WISH.lock().unwrap_or_else(|e| e.into_inner());
+    let (docked, top) = *WISH.lock().unwrap_or_else(|e| e.into_inner());
     let wanted = reserves(docked, front::auto_hide(), reachable) && hiding;
     let mut bars: Vec<(String, RECT, i32)> = screens::all()
         .into_iter()
@@ -237,7 +237,8 @@ fn reconcile_locked(app: &AppHandle, flags: usize, hiding: bool) {
             let hwnd = HWND(hwnd as _);
             let (monitor, _) = display::monitor_rect(HMONITOR(tasks::monitor_of(hwnd) as _))?;
             // The band as drawn: Windows' Text size makes the page's px bigger too (text_scale.rs).
-            Some((label, monitor, band_px(band_css * crate::text_scale::get(), unsafe { GetDpiForWindow(hwnd) })))
+            let band = band_px(bar::band_on(&label) * crate::text_scale::get(), unsafe { GetDpiForWindow(hwnd) });
+            Some((label, monitor, band))
         })
         .collect();
     one_per_monitor(&mut bars);

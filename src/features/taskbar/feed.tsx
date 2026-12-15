@@ -41,7 +41,8 @@ import { BAR_TOOLS } from "./panelModel";
 import { useSlice } from "./slice";
 import { topApp, type TopApp } from "./systemWidgets";
 import { UnreadSource } from "./unreadSource";
-import { SLIDE_KEEP_MS, barPartsFor, barSources, barWidgets, sourcesAfter, weatherWanted, type BarSeen } from "./widgets";
+import { ownZones, partsForBars, type BarScreen } from "./screens";
+import { SLIDE_KEEP_MS, barSources, sourcesAfter, weatherWanted, type BarSeen } from "./widgets";
 
 /*
  * The notch's end of the bar's widgets: it runs the closed row's hooks for each widget on the bar and sends the result to the
@@ -49,10 +50,14 @@ import { SLIDE_KEEP_MS, barPartsFor, barSources, barWidgets, sourcesAfter, weath
  */
 
 /**
- * In the notch: whether the bar's widget sources run: while the primary bar shows, and for SLIDE_KEEP_MS after it starts sliding away
- * (widgets.ts sourcesAfter). Starts on, so a notch that reloads does not leave the widgets without data.
+ * In the notch: whether each bar's widget sources run, by its window's label: while it shows, and for SLIDE_KEEP_MS after it starts
+ * sliding away (widgets.ts sourcesAfter). One not in it runs them, so a notch that reloads does not leave the widgets without data.
  */
-export const sourcesOn = createStore(true);
+const barsUp = createStore<Record<string, boolean>>({});
+/** In the notch: the bars on the other monitors there are now. */
+const otherBars = createStore<BarScreen[]>([]);
+/** In the notch: the labels of those whose page listens (its hello). */
+const barsHere = createStore<readonly string[]>([]);
 /** In the notch: a bar's panel shows Now Playing (barPanels.ts), whose equalizer only listens to the levels the notch captures. */
 const barMedia = createStore(false);
 
@@ -73,24 +78,49 @@ export function startBarShare() {
   settings.subscribe(count);
   shareStores(tauriTransport, feedStores, { to: "taskbar", hello: "bar://hello" });
   shareStores(tauriTransport, panelStores, { to: "taskbar", hello: "bar://hello", when: panelOpen });
-  // The other monitors' bars get the panel's stores too, each only while its own panel shows a tool: their clock opens Crest's Notices
-  // over its Calendar there (#113). Nothing else of the notch's reaches them.
-  const otherBars = {
+  let heard = false;
+  taskbar.onScreens((bars) => {
+    heard = true;
+    otherBars.set(bars);
+  });
+  void taskbar.screens().then((bars) => {
+    if (!heard) otherBars.set(bars);
+  }, () => {});
+  // A page that says hello again has reloaded: taken out and put back, so it gets everything once more.
+  taskbar.onBarHere((label) => {
+    barsHere.set(barsHere.get().filter((l) => l !== label));
+    barsHere.set([...barsHere.get(), label]);
+  });
+  // Another monitor's bar gets the widgets' data while it has items of its own: one that follows the main bar draws no widget but the clock.
+  shareToEach(tauriTransport, feedStores, {
+    get: () =>
+      barsHere.get().filter((label) => {
+        const bar = otherBars.get().find((b) => b.label === label);
+        return bar !== undefined && ownZones(settings.get().taskbar, bar.monitor) !== null;
+      }),
+    subscribe: (listener) => {
+      const offs = [barsHere.subscribe(listener), otherBars.subscribe(listener), settings.subscribe(listener)];
+      return () => offs.forEach((off) => off());
+    },
+  });
+  // The panel's stores go to each only while its own panel shows a tool: its clock opens Crest's Notices over its Calendar there (#113).
+  const panels = {
     get: () => Object.entries(barPanels.get()).filter(([label, open]) => label !== "taskbar" && BAR_TOOLS.includes(open)).map(([label]) => label),
     subscribe: (listener: () => void) => barPanels.subscribe(listener),
   };
-  shareToEach(tauriTransport, panelStores, otherBars);
-  // Rust tells the primary bar's window and its slide apart (bar.rs `tell_notch`): a slide keeps the sources SLIDE_KEEP_MS, a hide stops
-  // them at once. One wait at a time, cleared by the next change.
-  let seen: BarSeen = { shown: true, slid: false };
-  let wait = 0;
-  taskbar.onBarSeen((now) => {
-    const next = sourcesAfter(seen, now);
-    seen = now;
+  shareToEach(tauriTransport, panelStores, panels);
+  // Rust tells a bar's window and its slide apart (bar.rs `tell_notch`): a slide keeps its sources SLIDE_KEEP_MS, a hide stops them at
+  // once. One wait at a time for each bar, cleared by its next change.
+  const seen = new Map<string, BarSeen>();
+  const waits = new Map<string, number>();
+  const setUp = (label: string, on: boolean) => barsUp.set((up) => ({ ...up, [label]: on }));
+  taskbar.onBarSeen(({ label, ...now }) => {
+    const next = sourcesAfter(seen.get(label) ?? { shown: true, slid: false }, now);
+    seen.set(label, now);
     if (next === null) return;
-    window.clearTimeout(wait);
-    if (next === "keep") wait = window.setTimeout(() => sourcesOn.set(false), SLIDE_KEEP_MS);
-    sourcesOn.set(next !== "rest");
+    window.clearTimeout(waits.get(label));
+    if (next === "keep") waits.set(label, window.setTimeout(() => setUp(label, false), SLIDE_KEEP_MS));
+    setUp(label, next !== "rest");
   });
 }
 
@@ -269,14 +299,15 @@ const SOURCES: Partial<Record<PartId, () => ReactNode>> = {
 };
 
 /**
- * Hidden, beside the notch: while the bar is on and its sources run (sourcesOn), one child per widget on it runs that part's source and writes its
+ * Hidden, beside the notch: while the bar is on and a bar's sources run (barsUp), one child per widget on such a bar runs that part's source and writes its
  * slice of `barFeed`. Mounting a child starts the source, unmounting stops it; the slices keep their last value meanwhile.
  */
 export function WidgetSources(): ReactNode {
   language.use();
-  const { enabled, zones, variants } = settings.use().taskbar;
-  const live = sourcesOn.use();
-  const parts = barPartsFor(barWidgets(zones), enabled, live);
+  const bar = settings.use().taskbar;
+  const up = barsUp.use(), others = otherBars.use();
+  const live = ["taskbar", ...others.map((o) => o.label)].some((label) => up[label] !== false);
+  const parts = partsForBars(bar, others, up);
   const key = parts.join();
   useEffect(() => barParts.set(parts), [key]);
   useEffect(() => () => barParts.set([]), []);
@@ -285,7 +316,7 @@ export function WidgetSources(): ReactNode {
   const told = barParts.use();
   const media = barMedia.use();
   const shown = live ? told : [];
-  return barSources(shown, media, weatherWanted(shown, variants)).map((id) => {
+  return barSources(shown, media, weatherWanted(shown, bar.variants)).map((id) => {
     const Source = SOURCES[id];
     return Source && <Source key={id} />;
   });

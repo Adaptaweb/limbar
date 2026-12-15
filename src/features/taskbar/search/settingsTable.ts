@@ -23,9 +23,9 @@ export interface NamesContext {
 const BAR = "Taskleiste";
 /** `section`: SettingsView's page that shows it, null for what lives in Windows (no page to open). */
 export const SETTINGS: readonly SettingSpec[] = [
-  { id: "height", names: ["Höhe", BAR], section: "taskbar-look", kind: "number", min: HEIGHT[0], max: HEIGHT[1], step: 2, unit: "px" },
-  { id: "iconSize", names: ["Symbolgröße", BAR], section: "taskbar-look", kind: "number", min: ICON[0], max: ICON[1], step: 2, unit: "px" },
-  { id: "widgetSize", names: ["Widgetgröße", BAR], section: "taskbar-look", kind: "number", min: WIDGET_SIZE[0], max: WIDGET_SIZE[1], step: 5, unit: "%" },
+  { id: "height", names: ["Höhe", BAR], section: "taskbar-size", kind: "number", min: HEIGHT[0], max: HEIGHT[1], step: 2, unit: "px" },
+  { id: "iconSize", names: ["Symbolgröße", BAR], section: "taskbar-size", kind: "number", min: ICON[0], max: ICON[1], step: 2, unit: "px" },
+  { id: "widgetSize", names: ["Widgetgröße", BAR], section: "taskbar-size", kind: "number", min: WIDGET_SIZE[0], max: WIDGET_SIZE[1], step: 5, unit: "%" },
   { id: "transparency", names: ["Transparenz", BAR], section: "taskbar-look", kind: "number", min: TRANSPARENCY[0], max: TRANSPARENCY[1], step: 5, unit: "%" },
   {
     id: "glass",
@@ -39,8 +39,8 @@ export const SETTINGS: readonly SettingSpec[] = [
     ],
   },
   { id: "autoHide", names: ["Automatisch ausblenden", BAR], section: "taskbar", kind: "toggle" },
-  { id: "batteryPercent", names: ["Akkustand in Prozent", BAR], section: "taskbar", kind: "toggle" },
-  { id: "clockSeconds", names: ["Sekunden", BAR], section: "taskbar-widgets", kind: "toggle" },
+  { id: "batteryPercent", names: ["Akkustand in Prozent", BAR], section: "taskbar-items", kind: "toggle" },
+  { id: "clockSeconds", names: ["Sekunden", BAR], section: "taskbar-items", kind: "toggle" },
   { id: "volume", names: ["Lautstärke"], section: null, kind: "number", min: 0, max: 100, step: 5, unit: "%" },
   { id: "brightness", names: ["Helligkeit"], section: null, kind: "number", min: 0, max: 100, step: 5, unit: "%" },
   { id: "dnd", names: ["Nicht stören"], section: null, kind: "toggle" },

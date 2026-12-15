@@ -14,7 +14,7 @@ import { Row } from "./BarMenu";
 import type { Body, WidgetContext } from "./Widget";
 
 /** What the Widgets page's previews show: a bundled picture, never the desktop's. */
-const SAMPLE: WallScreen = { id: "", primary: true, path: "pawel-czerwinski-PvgqqicSLvA.jpg", crest: "pawel-czerwinski-PvgqqicSLvA" };
+const SAMPLE: WallScreen = { id: "", monitor: "", primary: true, path: "pawel-czerwinski-PvgqqicSLvA.jpg", crest: "pawel-czerwinski-PvgqqicSLvA" };
 const THUMB_HEIGHT = 24;
 
 /** The wallpaper the Wallpaper widget follows in the bar's own window; null for every other widget, which never re-renders for it. */

@@ -94,7 +94,9 @@ fn refresh(app: &AppHandle) {
     let now = query();
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if take(&mut last, seq, now) {
-        let _ = app.emit_to(bar::LABEL, "taskbar://recycle", now);
+        for (label, _) in super::screens::all() {
+            let _ = app.emit_to(label, "taskbar://recycle", now);
+        }
         // Overview's Recycle Bin row (#123) follows the bar's watch while it shows.
         let _ = app.emit_to("notch", "taskbar://recycle", now);
     }
@@ -320,7 +322,7 @@ mod tests {
         assert!(gate.contains("if window.label() != \"notch\" {") && gate.contains("bar::from_bar(&window)?;"));
         let refresh = &code[code.find("fn refresh(app").unwrap()..];
         let refresh = &refresh[..refresh.find("\n}").unwrap()];
-        assert!(refresh.contains("emit_to(bar::LABEL, \"taskbar://recycle\"") && refresh.contains("emit_to(\"notch\", \"taskbar://recycle\""));
+        assert!(refresh.contains("emit_to(label, \"taskbar://recycle\"") && refresh.contains("emit_to(\"notch\", \"taskbar://recycle\""));
         // Without a bar the last count stays unset, so the next bar's first ask reads the bin again.
         assert!(refresh.find("BAR_ON").unwrap() < refresh.find("LAST.lock").unwrap());
     }

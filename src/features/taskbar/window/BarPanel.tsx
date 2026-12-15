@@ -10,6 +10,7 @@ import { held } from "../../../notch/useNotchState";
 import { isNative, onNativeBlur } from "../../../platform/native";
 import { taskbar } from "../../../platform/services";
 import { settings } from "../../../settings/store";
+import { useBarSettings } from "../store";
 import { useResizing, useToolSize } from "../../window/panel";
 import { limits } from "../../window/panelSize";
 import { fitIcon, placeMenu } from "../model";
@@ -87,7 +88,7 @@ function usePanelSize(shows: PanelContent, apps: number, widgets: number[], fold
   const toolSize = useToolSize(tab?.id ?? "", tab?.size ?? TOOL_FALLBACK);
   const override = sizeOverride.use();
   const extra = sizeExtra.use();
-  const { height, iconSize, trayShown, shape } = settings.use().taskbar;
+  const { height, iconSize, trayShown, shape } = useBarSettings();
   const { icons } = trayState.use();
   const folded = trayFolded.use();
   const quick = quickLayout.use();

@@ -66,6 +66,8 @@ static DOWNLOADS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 #[derive(Serialize, Clone, Debug)]
 pub struct Screen {
     pub id: String,
+    /// The name its monitor goes by everywhere else (`\\.\DISPLAY2`); "" on a Mac.
+    pub monitor: String,
     pub primary: bool,
     pub path: String,
     pub crest: Option<String>,
@@ -418,12 +420,21 @@ mod platform {
                     // A monitor Windows remembers but is not attached has no rectangle.
                     let Ok(r) = w.GetMonitorRECT(&key) else { continue };
                     let path = w.GetWallpaper(&key).map(take).unwrap_or_default();
-                    out.push((r.left, Screen { id, primary: r.left == 0 && r.top == 0, path, crest: None }));
+                    out.push((r.left, Screen { id, monitor: monitor_name(r), primary: r.left == 0 && r.top == 0, path, crest: None }));
                 }
             }
             out.sort_by_key(|(left, _)| *left);
             Ok(out.into_iter().map(|(_, s)| s).collect())
         })
+    }
+
+    /// The name of the monitor that fills `rect`.
+    fn monitor_name(rect: windows::Win32::Foundation::RECT) -> String {
+        use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST};
+        let mut info = MONITORINFOEXW { monitorInfo: MONITORINFO { cbSize: std::mem::size_of::<MONITORINFOEXW>() as u32, ..Default::default() }, ..Default::default() };
+        // SAFETY: `info` is a MONITORINFOEXW and says so in cbSize; the name stays empty when the call fails.
+        let _ = unsafe { GetMonitorInfoW(MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST), &mut info.monitorInfo) };
+        String::from_utf16_lossy(&info.szDevice[..info.szDevice.iter().position(|&c| c == 0).unwrap_or(info.szDevice.len())])
     }
 
     pub(super) fn rects() -> Result<Vec<(String, windows::Win32::Foundation::RECT)>, String> {

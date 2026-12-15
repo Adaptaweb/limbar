@@ -8,9 +8,10 @@ import { filePreview, fileSearch, wallpapers } from "../../platform/services";
 import { settings, updateSettings } from "../../settings/store";
 import { Button, Segmented, Select } from "../../ui/controls";
 import { CheckCircle } from "../../ui/iconset";
+import { monitorName, useMonitors } from "../taskbar/ScreenMap";
 import { COLLECTION, bytesOf } from "./collection";
 import { EVERY, baseName, liveOn, type WallEvery, type WallFit, type WallpaperSettings } from "./model";
-import { creditOf, screenOf, setLive, setWallpaper, useWallNow, wallShow } from "./store";
+import { creditOf, screenOf, setLive, setWallpaper, useWallNow, wallScreen, wallShow } from "./store";
 import { THUMBS } from "./thumbs";
 
 /*
@@ -20,23 +21,30 @@ import { THUMBS } from "./thumbs";
  */
 
 const setWall = (patch: Partial<WallpaperSettings>) => updateSettings((s) => ({ wallpapers: { ...s.wallpapers, ...patch } }));
+/** A line of controls, which wraps in the card. */
+const LINE = "flex h-8 shrink-0 items-center gap-2 in-data-wall-card:h-auto in-data-wall-card:min-h-8 in-data-wall-card:flex-wrap";
 const mb = (bytes: number) => (bytes / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 1 });
 /** A video's picture as Explorer shows it. */
 const videoPreview = (path: string) => fileSearch.thumb(path, 256);
 /** The collection this build shows: the pictures it carries a thumbnail of (thumbs.ts). */
 const GALLERY = COLLECTION.filter((p) => THUMBS[p.id]);
 
-export function WallpapersView() {
+/** `monitor` (a monitor's name, null the main one): the bar's settings have picked it, and the page is its alone. `card`: in their narrow column, at its own height. */
+export function WallpapersView({ monitor, card }: { monitor?: string | null; card?: boolean }) {
   const cfg = settings.use().wallpapers;
   const now = useWallNow();
   const screens = now?.screens ?? [];
+  const monitors = useMonitors();
   // The tab, not saved as the source: the automatic change goes on with the pictures of the source under a video.
   const [moving, setMoving] = useState(() => !noWinApis && [cfg.live.all, ...Object.values(cfg.live.screens)].some(Boolean));
   const [broken, setBroken] = useState<string[]>([]);
   useEffect(() => wallpapers.onLiveFailed(setBroken), []);
   // Not saved: a screen chosen once is not where the next picture should go.
-  const [picked, setPicked] = useState<string | null>(null);
-  const screen = screens.some((s) => s.id === picked) ? picked : null;
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  // Until one is picked: the monitor the page or the bar's menu asks for, else every screen.
+  const asked = wallScreen.use(), from = monitor !== undefined ? monitor : asked;
+  const start = from === undefined ? undefined : screens.find((s) => (from === null ? s.primary : s.monitor === from));
+  const screen = picked === undefined ? (start?.id ?? null) : screens.some((s) => s.id === picked) ? picked : null;
   // The picture being set, and whether the last change failed (said until the next one).
   const [pending, setPending] = useState<{ crest?: string; path?: string } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -63,7 +71,11 @@ export function WallpapersView() {
   };
   const choose = (pick: { crest?: string; path?: string }) => change(pick, () => setWallpaper(pick, screen));
   const current = screenOf(now, screen);
-  const label = (i: number) => (screens[i].primary ? t("Hauptbildschirm") : t("Bildschirm {n}", { n: i + 1 }));
+  // By the number the bar's settings give the monitor (ScreenMap), or from left to right where its name is not known.
+  const label = (i: number) => {
+    const known = monitors.find((m) => m.name === screens[i].monitor);
+    return known ? monitorName(monitors, known) : screens[i].primary ? t("Hauptbildschirm") : t("Bildschirm {n}", { n: i + 1 });
+  };
   const live = liveOn(cfg.live, current?.id ?? "");
   const unplayable = moving && broken.includes(live);
   const fits: { value: WallFit; label: string }[] = [
@@ -78,8 +90,8 @@ export function WallpapersView() {
   const note = moving ? live && baseName(live) : credit;
 
   return (
-    <div className="flex h-full flex-col gap-2 px-3 pt-1 pb-3">
-      <div className="flex h-8 shrink-0 items-center gap-2">
+    <div data-wall-card={card || undefined} className={card ? "flex flex-col gap-2 p-3" : "flex h-full flex-col gap-2 px-3 pt-1 pb-3"}>
+      <div className={LINE}>
         <Segmented
           id="wallpapers-source"
           label={t("Hintergründe")}
@@ -94,7 +106,7 @@ export function WallpapersView() {
             if (tab !== "live") setWall({ source: tab });
           }}
         />
-        {screens.length > 1 && (
+        {screens.length > 1 && monitor === undefined && (
           <span className="ms-auto flex items-center gap-2">
             <span className="text-footnote text-label-2">{t("Monitor")}</span>
             <Select
@@ -141,7 +153,7 @@ export function WallpapersView() {
         />
       )}
 
-      <div className="flex h-8 shrink-0 items-center gap-2">
+      <div className={LINE}>
         <span className="text-footnote text-label-2">{t("Bildanpassung")}</span>
         <Select
           value={moving && cfg.fit === "span" ? "fill" : cfg.fit}
@@ -203,8 +215,8 @@ function PackRow({ present, fetching, busy, onDone }: { present: string[] | null
             ? t("Die Bilder in voller Größe kommen einmal von GitHub ({mb} MB) und bleiben dann auf dem PC", { mb: mb(bytesOf(missing)) })
             : t("{mb} MB im App-Datenordner", { mb: mb(bytesOf(here)) });
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2">
-      <span role="status" className={`min-w-0 flex-1 truncate text-caption ${error && !working ? "text-orange" : "text-label-3"}`}>
+    <div className={LINE}>
+      <span role="status" className={`min-w-0 flex-1 truncate in-data-wall-card:basis-full in-data-wall-card:whitespace-normal text-caption ${error && !working ? "text-orange" : "text-label-3"}`}>
         {text}
       </span>
       {missing.length > 0 && (
@@ -260,7 +272,7 @@ function FolderPart({ kind, folder, current, busy, onFolder, onChoose, children 
   const name = folder ? baseName(folder) : kind === "live" && t("Videos aus einem Ordner: MP4, M4V und MOV, ohne Ton");
   return (
     <>
-      <div className="flex h-8 shrink-0 items-center gap-2">
+      <div className={LINE}>
         <span dir="auto" title={folder || undefined} className="min-w-0 flex-1 truncate text-caption text-label-3">
           {files === "folder" ? t("Ordner nicht verfügbar") : files?.length === 0 ? empty : name}
         </span>
@@ -277,9 +289,9 @@ function FolderPart({ kind, folder, current, busy, onFolder, onChoose, children 
   );
 }
 
-/** Four pictures a row, scrolling. */
+/** Four pictures a row, three in the card, scrolling. */
 function Grid({ children }: { children: ReactNode }) {
-  return <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-4 gap-2 overflow-y-auto [scrollbar-width:thin]">{children}</div>;
+  return <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-4 gap-2 overflow-y-auto in-data-wall-card:max-h-52 in-data-wall-card:grid-cols-3 [scrollbar-width:thin]">{children}</div>;
 }
 
 /** A folder's picture or video, its preview read once it scrolls into view. */

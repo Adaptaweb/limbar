@@ -88,7 +88,7 @@ export function unreadPart(ctx: WidgetContext): Body | null {
  */
 export function openUnread(slot: number | null): void {
   const apps = barFeed.get().unread;
-  if (!apps?.length) return void settingsWindow.open(apps ? "taskbar-widgets" : "notices").catch(() => {});
+  if (!apps?.length) return void settingsWindow.open(apps ? "taskbar-item-unread" : "notices").catch(() => {});
   const app = (slot !== null ? apps[slot] : undefined) ?? (unreadLead(apps) as UnreadApp);
   // The bar stays up while it comes to the front; Windows may refuse, and nothing changes then.
   holdBriefly();

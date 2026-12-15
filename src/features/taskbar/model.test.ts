@@ -54,7 +54,7 @@ import {
   previewSet,
   micWanted,
   statusWanted,
-  stepFocus,
+  stepAcross,
   stepItem,
   taskbarShown,
   trayIcon,
@@ -632,11 +632,15 @@ test("a drop where the item already is changes nothing, so nothing is written", 
   assert.equal(moveBefore(z, "clock", "left", "tray"), z); // its neighbour is not in that zone
 });
 
-test("after a step the keyboard stays on the arrow pressed, or goes to the other one once the row reaches that end", () => {
-  assert.equal(stepFocus(1, 1, 3), 1);
-  assert.equal(stepFocus(1, 2, 3), -1);
-  assert.equal(stepFocus(-1, 1, 3), -1);
-  assert.equal(stepFocus(-1, 0, 3), 1);
+test("a step across goes past the neighbour shown, then into the next zone's near end, and stops at the bar's ends", () => {
+  const z = Z([], ["start", "apps"], ["weather", "tool:notes", "clock"]);
+  const shown = Z([], ["start", "apps"], ["weather", "clock"]);
+  assert.deepEqual(stepAcross(z, shown, "clock", -1), Z([], ["start", "apps"], ["clock", "weather", "tool:notes"]));
+  assert.deepEqual(stepAcross(z, shown, "weather", -1), Z([], ["start", "apps", "weather"], ["tool:notes", "clock"]));
+  assert.deepEqual(stepAcross(z, shown, "apps", 1), Z([], ["start"], ["apps", "weather", "tool:notes", "clock"]));
+  assert.deepEqual(stepAcross(z, shown, "start", -1), Z(["start"], ["apps"], ["weather", "tool:notes", "clock"]));
+  assert.equal(stepAcross(z, shown, "clock", 1), z);
+  assert.equal(stepAcross(z, shown, "github", 1), z); // not on the bar
 });
 
 test("Up and Down move an item one row among the ones the page lists, and stop at the ends", () => {
@@ -844,7 +848,7 @@ test("the bar stands on the bottom unless the top is saved", () => {
   assert.equal(normalizeTaskbar({}).allDesktops, false);
   assert.equal(normalizeTaskbar({ allDesktops: "yes" }).allDesktops, false);
   assert.equal(normalizeTaskbar({ allDesktops: true }).allDesktops, true);
-  assert.deepEqual([...START_ICONS], ["windows", "crest", "dots", "rocket", "sparkle", "star"]);
+  assert.deepEqual([...START_ICONS], ["windows", "windows-round", "crest", "dots", "rocket", "sparkle", "star"]);
   assert.equal(TASKBAR_DEFAULTS.startIcon, "windows");
   assert.equal(normalizeTaskbar({}).startIcon, "windows");
   for (const v of START_ICONS) assert.equal(normalizeTaskbar({ startIcon: v }).startIcon, v);

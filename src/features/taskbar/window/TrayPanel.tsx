@@ -2,7 +2,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useEffect } from "react";
 import { t } from "../../../i18n";
 import { isNative } from "../../../platform/native";
-import { settings } from "../../../settings/store";
+import { useBarSettings } from "../store";
 import { fitIcon, trayIcon } from "../model";
 import { trayFolded, trayState } from "../tray";
 import { closePanel, panelHeld } from "../panel";
@@ -20,7 +20,7 @@ import { TrayPicture, trayButton, trayEnter, trayLeave } from "./Tray";
  */
 export function TrayPanel() {
   const { icons } = trayState.use();
-  const { trayShown, trayHidden, height, iconSize } = settings.use().taskbar;
+  const { trayShown, trayHidden, height, iconSize } = useBarSettings();
   const hidden = trayFolded.use() ? icons : splitTray(icons, trayShown, trayHidden).hidden;
   const size = fitIcon(height, iconSize);
   useEffect(() => trayLeave, []);

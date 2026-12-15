@@ -1,34 +1,24 @@
-import { useEffect, useRef, useState } from "react";
-import { Reorder } from "motion/react";
-import { AppWindow, CaretUp, DotsSixVertical, WarningCircle, WifiHigh } from "../../ui/iconset";
-import { CaretDown } from "../../ui/iconset";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { WarningCircle } from "../../ui/iconset";
 import { design } from "../../design/design";
-import { springs } from "../../design/motion";
 import { t } from "../../i18n";
 import { update } from "../../lib/update";
 import { liveSupport } from "../../notch/glass/live";
 import { nav } from "../../notch/nav";
-import type { PartId } from "../../notch/row/parts";
-import { partInfo } from "../../notch/row/partInfo";
 import { isNative, noWinApis } from "../../platform/native";
 import { build, taskbar, type KeysStatus } from "../../platform/services";
 import { settings } from "../../settings/store";
-import { CrestMark } from "../../ui/CrestMark";
 import { Button, Group, Row, Segmented, Select, Slider, StyleCards, Switch } from "../../ui/controls";
 import type { RowSymbol } from "../../ui/materialNames";
 import { FavoriteList } from "../launcher/FavoriteList";
-import { MoveButton } from "../launcher/FavoriteList";
 import { normalizeFavorites } from "../launcher/apps";
 import { activeTheme, darkInk } from "../themes/store";
 import { GlassFps, GlassSlider, WindowsBlockNote, useWindowsBlock } from "../themes/ThemeSettings";
 import { barLook, barVeil, themeVeils } from "./look";
-import { fitIcon, HEIGHT, ICON, moveItem, START_ICONS, stepFocus, stepItem, taskbarShown, TOOL_BUTTONS, TRANSPARENCY, WIDGET_SIZE, STATUS_STYLES, type BarItem, type AppsOn, type BarEdge, type BarShape, type Combine, type EmptyDouble, type MarkStyle, type StartIcon, type StatusIcons, type StatusStyle, type SysItem, type ToolItem, type Zone } from "./model";
-import { demoBarOffered, setTaskbar } from "./store";
-import { AddSys, AddTool, AddWidget, WidgetOptions } from "./WidgetRows";
-import { toolInfo } from "./toolInfo";
-import { addWidget, isSys, isTool, isWidget, removeWidget, shownZones, sysOf, toolOf } from "./widgets";
+import { fitIcon, HEIGHT, ICON, START_ICONS, taskbarShown, TRANSPARENCY, WIDGET_SIZE, STATUS_STYLES, type BarSize, type AppsOn, type BarEdge, type BarShape, type Combine, type EmptyDouble, type MarkStyle, type StartIcon, type StatusIcons, type StatusStyle } from "./model";
+import { ownSize, sizeFor, withScreen, withSize } from "./screens";
+import { barScreen, demoBarOffered, setTaskbar } from "./store";
 import { StartMark } from "./window/StartMark";
-import { SYS_INFO } from "./window/SysItems";
 
 /*
  * Settings → Taskbar: the pages of Crest's bar, behind the settings window's Notch | Taskbar switch (SettingsView lists them). They
@@ -44,11 +34,6 @@ export function useTaskbarShown(): boolean {
   return taskbarShown({ native: isNative, mac: noWinApis, dev: import.meta.env.DEV, offered, enabled, demo });
 }
 
-/** The bar's zones, physical: left stays left in a right-to-left language. */
-const ZONES: Zone[] = ["left", "center", "right"];
-const ZONE_LABEL: Record<Zone, string> = { left: "Linke Seite", center: "Mitte", right: "Rechte Seite" };
-/** What the bar draws for each fixed item: Windows' Start button, the apps' buttons, the button of the Crest menu, the notification area and Stato. A widget has its part's name, a tool button its tool's, a Windows button its own (SysItems.tsx SYS_INFO). */
-const ITEM_LABEL: Record<Exclude<BarItem, PartId | ToolItem | SysItem>, string> = { start: "Startmenü", apps: "Apps und Fenster", crest: "Crest-Menü", tray: "Infobereich", status: "Status" };
 const SHAPE_LABEL: Record<BarShape, string> = { docked: "Angedockt", floating: "Schwebend", capsule: "Kapsel", tiles: "Kacheln" };
 const COMBINE_LABEL: Record<Combine, string> = { always: "Immer", full: "Wenn die Taskleiste voll ist", never: "Nie" };
 const EMPTY_DOUBLE_LABEL: Record<EmptyDouble, string> = { none: "Nichts", desktop: "Desktop anzeigen", taskmgr: "Task-Manager" };
@@ -82,9 +67,27 @@ export function TaskbarSwitch() {
   );
 }
 
-/** Taskbar → General: the bar on or off, whether it slides away when a window touches it, what a double click beside its buttons does, and where the system icons it leaves out are. */
-export function TaskbarGeneral() {
-  const { enabled, autoHide, activeScreenOnly, hideAlways, hideMotion, windowAnimation, shape, emptyDouble, flashing, wheelVolume, batteryPercent, statusIcons, allScreens, appsOn, clockAll, winKeys } = settings.use().taskbar;
+/** Taskbar → All bars: what every bar shares, the bar's own switch first. */
+export function AllBars() {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,520px),1fr))] items-start gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
+        <Group id="settings-taskbar">
+          <TaskbarSwitch />
+        </Group>
+        <TaskbarLook />
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        <TaskbarGeneral />
+        <TaskbarApps />
+      </div>
+    </div>
+  );
+}
+
+/** All bars, Behavior: whether the bar slides away when a window touches it, what a double click beside its buttons does, and where the system icons it leaves out are. */
+function TaskbarGeneral() {
+  const { enabled, autoHide, activeScreenOnly, hideAlways, hideMotion, windowAnimation, shape, emptyDouble, flashing, wheelVolume, allScreens, appsOn, clockAll, winKeys } = settings.use().taskbar;
   // The Store package cannot hand the Windows keys to the bar (Rust keys.rs): no switch there.
   const store = update.use().store;
   // Bars that stay up with auto-hide on (Rust front.rs `stays_up`), read as the page opens and when the switch changes.
@@ -112,8 +115,7 @@ export function TaskbarGeneral() {
               ? t("Crest konnte diese Tasten nicht übernehmen, sie bleiben bei Windows")
               : null;
   return (
-    <Group id="settings-taskbar">
-      <TaskbarSwitch />
+    <Group id="settings-taskbar-behavior" title={t("Verhalten")}>
       <Row
         icon="visibility_off"
         label={t("Automatisch ausblenden")}
@@ -194,9 +196,6 @@ export function TaskbarGeneral() {
           <Switch label={t("Windows-Tasten auf der Leiste")} checked={winKeys} onChange={(on) => setTaskbar({ winKeys: on })} />
         </Row>
       )}
-      <Row icon="desktop_windows" label={t("Auf allen Bildschirmen anzeigen")}>
-        <Switch label={t("Auf allen Bildschirmen anzeigen")} checked={allScreens} onChange={(on) => setTaskbar({ allScreens: on })} />
-      </Row>
       {allScreens && (
         <>
           <Row icon="apps" label={t("Apps anzeigen auf")}>
@@ -207,7 +206,7 @@ export function TaskbarGeneral() {
               onChange={(appsOn) => setTaskbar({ appsOn })}
             />
           </Row>
-          <Row icon="schedule" label={t("Uhr auf allen Taskleisten")}>
+          <Row icon="schedule" label={t("Uhr auf allen Taskleisten")} hint={t("Auf Leisten ohne eigene Elemente")}>
             <Switch label={t("Uhr auf allen Taskleisten")} checked={clockAll} onChange={(on) => setTaskbar({ clockAll: on })} />
           </Row>
         </>
@@ -218,19 +217,6 @@ export function TaskbarGeneral() {
       <Row icon="volume_up" label={<span className="whitespace-normal">{t("Mausrad ändert die Lautstärke")}</span>} hint={t("Über einer App ihre eigene, sonst die von Windows. Über Status immer")}>
         <Switch label={t("Mausrad ändert die Lautstärke")} checked={wheelVolume} onChange={(on) => setTaskbar({ wheelVolume: on })} />
       </Row>
-      <Row icon="battery_full" label={t("Akkustand in Prozent")} hint={t("Neben dem Akku in Status und in der Version Klassisch des Akku-Widgets")}>
-        <Switch label={t("Akkustand in Prozent")} checked={batteryPercent} onChange={(on) => setTaskbar({ batteryPercent: on })} />
-      </Row>
-      {STATUS_ICON_ROWS.map(([key, icon, label]) => (
-        <Row key={key} icon={icon} label={t(label)} hint={t("Symbole in Status")}>
-          <Select
-            width="w-44"
-            value={statusIcons[key]}
-            options={STATUS_STYLES.map((v) => ({ value: v, label: t(STATUS_STYLE_LABEL[v]) }))}
-            onChange={(style) => setTaskbar({ statusIcons: { ...statusIcons, [key]: style } })}
-          />
-        </Row>
-      ))}
       <Row icon="mouse" label={<span className="whitespace-normal">{t("Doppelklick auf eine freie Stelle")}</span>}>
         <Select
           width="w-44"
@@ -245,126 +231,13 @@ export function TaskbarGeneral() {
   );
 }
 
-/** Taskbar → Items: what each zone of the bar holds, in order. A row's menu moves the item to the end of another zone, a widget before the Crest button. */
-export function TaskbarItems() {
-  const { zones: saved, shape } = settings.use().taskbar;
-  // No row for a tool button the bar does not offer: another window gets the raw JSON from a storage event, without normalizeZones (storeCore.ts:51-57).
-  const zones = shownZones(saved, TOOL_BUTTONS.map((id) => ({ id, enabled: true })));
-  const [dragging, setDragging] = useState<BarItem | null>(null);
-  const options = ZONES.map((z) => ({ value: z, label: t(ZONE_LABEL[z]) }));
-  // React moves a row stepped down in the DOM, which drops its arrow's focus: given back to that row's arrow once the step is saved.
-  const stepped = useRef<{ id: BarItem; by: -1 | 1 } | null>(null);
-  const step = (id: BarItem, shown: BarItem[], by: -1 | 1) => {
-    const cur = settings.get().taskbar.zones, next = stepItem(cur, shown, id, by);
-    if (next === cur) return;
-    stepped.current = { id, by };
-    setTaskbar({ zones: next });
-  };
-  useEffect(() => {
-    const s = stepped.current, zone = s && ZONES.find((z) => zones[z].includes(s.id));
-    if (!s || !zone) return;
-    stepped.current = null;
-    const to = stepFocus(s.by, zones[zone].indexOf(s.id), zones[zone].length);
-    document.querySelectorAll<HTMLElement>(`[data-steps="${s.id}"] button`)[to < 0 ? 0 : 1]?.focus();
-  }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <Group id="settings-taskbar-items">
-      {ZONES.map((zone) => (
-        <div key={zone}>
-          <Row icon="widgets" label={t(ZONE_LABEL[zone])} hint={zones[zone].length > 1 ? t("Zum Sortieren ziehen") : undefined}>
-            <div className="flex flex-wrap justify-end gap-2">
-              <AddWidget zone={zone} />
-              <AddTool zone={zone} />
-              <AddSys zone={zone} />
-            </div>
-          </Row>
-          <Reorder.Group
-            as="div"
-            axis="y"
-            values={zones[zone]}
-            onReorder={(order: BarItem[]) => setTaskbar((cur) => ({ zones: { ...cur.zones, [zone]: order } }))}
-            className="divide-y divide-separator"
-          >
-            {zones[zone].map((id, i) => (
-              <Reorder.Item
-                key={id}
-                value={id}
-                as="div"
-                transition={springs.snappy}
-                onDragStart={() => setDragging(id)}
-                onDragEnd={() => setDragging(null)}
-                whileDrag={{ scale: 1.02 }}
-                className={`group relative flex min-h-9 cursor-grab items-center gap-2.5 px-3 py-1 active:cursor-grabbing ${
-                  dragging === id ? "z-10 rounded-[10px] bg-elevated shadow-[0_6px_18px_rgb(0_0_0/0.45)] material:shadow-level4 m3-dragged" : ""
-                }`}
-              >
-                <DotsSixVertical size={13} weight="bold" className="-ms-1 shrink-0 text-label-4 transition-colors group-hover:text-label-3" />
-                <ItemIcon id={id} />
-                {/* From its own width, so a narrow page shrinks it along with a widget's options instead of first. */}
-                <div className="min-w-0 flex-auto select-none">
-                  <div className="truncate text-body text-label">{t(isWidget(id) ? partInfo[id].label : isTool(id) ? toolInfo[toolOf(id)].label : isSys(id) ? SYS_INFO[sysOf(id)].label : ITEM_LABEL[id])}</div>
-                  {id === "start" && <div className="text-caption text-label-3">{t("Start öffnet sich dort, wo Windows es hinsetzt, je nach Ausrichtung seiner Taskleiste")}</div>}
-                </div>
-                {(isWidget(id) || isTool(id) || isSys(id) || id === "tray" || id === "status" || id === "crest") && <WidgetOptions id={id} />}
-                <div data-steps={id} onPointerDown={(e) => e.stopPropagation()} className="flex items-center">
-                  <MoveButton label={t("Nach oben")} disabled={i === 0} onClick={() => step(id, zones[zone], -1)}>
-                    <CaretUp size={12} weight="bold" />
-                  </MoveButton>
-                  <MoveButton label={t("Nach unten")} disabled={i === zones[zone].length - 1} onClick={() => step(id, zones[zone], 1)}>
-                    <CaretDown size={12} weight="bold" />
-                  </MoveButton>
-                </div>
-                <div onPointerDown={(e) => e.stopPropagation()}>
-                  {/* The menu also reports its current zone when picked again, which would send the item to that zone's end. A widget goes in as "+" puts it, before the Crest button. */}
-                  <Select
-                    width="w-36"
-                    value={zone}
-                    options={options}
-                    onChange={(to) => to !== zone && setTaskbar((cur) => ({ zones: isWidget(id) || isTool(id) || isSys(id) || id === "tray" || id === "status" ? addWidget(removeWidget(cur.zones, id), id, to) : moveItem(cur.zones, id, to) }))}
-                  />
-                </div>
-              </Reorder.Item>
-            ))}
-          </Reorder.Group>
-        </div>
-      ))}
-      {shape === "capsule" && (
-        <Row icon="info" label={<span className="whitespace-normal roomy:block roomy:w-0 roomy:min-w-full">{t("Als Kapsel reiht die Taskleiste die drei Bereiche in der Mitte aneinander: links, Mitte, rechts. Die Bereiche hier bleiben, wie sie sind")}</span>} />
-      )}
-    </Group>
-  );
-}
-
-/** An item's icon: Crest's mark, the Start icon chosen under Appearance, the apps' window, the tray's ^, Stato's Wi-Fi, a widget's part as the settings show it, a tool's or a Windows button's icon. A new fixed item does not compile without one. */
-function ItemIcon({ id }: { id: BarItem }) {
-  const { startIcon } = settings.use().taskbar;
-  if (isWidget(id)) {
-    const I = partInfo[id].icon;
-    return <I size={15} weight="bold" className="shrink-0 text-label-2" />;
-  }
-  if (isTool(id)) {
-    const I = toolInfo[toolOf(id)].icon;
-    return <I size={15} weight="bold" className="shrink-0 text-label-2" />;
-  }
-  if (isSys(id)) {
-    const I = SYS_INFO[sysOf(id)].icon;
-    return <I size={15} weight="bold" className="shrink-0 text-label-2" />;
-  }
-  if (id === "start") return <StartMark icon={startIcon} size={15} className="shrink-0 text-label-2" />;
-  if (id === "apps") return <AppWindow size={15} weight="bold" className="shrink-0 text-label-2" />;
-  if (id === "crest") return <CrestMark size={15} className="shrink-0 text-label-2" />;
-  if (id === "tray") return <CaretUp size={15} weight="bold" className="shrink-0 text-label-2" />;
-  if (id === "status") return <WifiHigh size={15} weight="bold" className="shrink-0 text-label-2" />;
-  return id satisfies never;
-}
-
 /**
  * Taskbar → Apps and windows: whether the apps' buttons combine (Windows' "Combine taskbar buttons and hide labels"), the pinned apps
  * in the bar's order, and whether the app menu has End task. An app is pinned on the bar,
  * from its right-click menu; Windows' pinned apps replace the list from here (one that is not empty only on a second click within
  * 3 s), and an empty answer leaves it.
  */
-export function TaskbarApps() {
+function TaskbarApps() {
   const { pinned: saved, endTask, combine, middleClick, windowCount, allDesktops } = settings.use().taskbar;
   const pinned = saved ?? [];
   const [confirm, setConfirm] = useState(false);
@@ -394,7 +267,7 @@ export function TaskbarApps() {
   };
 
   return (
-    <Group id="settings-taskbar-apps">
+    <Group id="settings-taskbar-apps" title={t("Apps und Fenster")}>
       <Row
         icon="label"
         label={<span className="whitespace-normal">{t("Schaltflächen zusammenfassen und Beschriftungen ausblenden")}</span>}
@@ -462,16 +335,82 @@ export function TaskbarApps() {
   );
 }
 
+/** Windows' Start button: its icon, the same on every bar. */
+export function StartIconPick() {
+  const { startIcon } = settings.use().taskbar;
+  // Brand names stay as they are, as the Style row's button writes them.
+  const startLabel: Record<StartIcon, string> = { windows: "Windows", "windows-round": t("Windows, abgerundet"), crest: "Crest", dots: t("Punkte"), rocket: t("Rakete"), sparkle: t("Funkeln"), star: t("Stern") };
+  return (
+    <div className="p-3">
+      <StyleCards<StartIcon>
+        label={t("Startsymbol")}
+        value={startIcon}
+        onChange={(startIcon) => setTaskbar({ startIcon })}
+        options={START_ICONS.map((v) => ({ value: v, label: startLabel[v], preview: <StartMark icon={v} size={18} className="self-center" /> }))}
+      />
+    </div>
+  );
+}
+
+/** Stato's options, the same on every bar: the charge in percent and the style of each glyph. */
+export function StatusOptions() {
+  const { batteryPercent, statusIcons } = settings.use().taskbar;
+  return (
+    <>
+        <Row icon="battery_full" label={t("Akkustand in Prozent")} hint={t("Neben dem Akku in Status und in der Version Klassisch des Akku-Widgets")}>
+          <Switch label={t("Akkustand in Prozent")} checked={batteryPercent} onChange={(on) => setTaskbar({ batteryPercent: on })} />
+        </Row>
+        {STATUS_ICON_ROWS.map(([key, icon, label]) => (
+          <Row key={key} icon={icon} label={t(label)} hint={t("Symbole in Status")}>
+            <Select
+              width="w-44"
+              value={statusIcons[key]}
+              options={STATUS_STYLES.map((v) => ({ value: v, label: t(STATUS_STYLE_LABEL[v]) }))}
+              onChange={(style) => setTaskbar({ statusIcons: { ...statusIcons, [key]: style } })}
+            />
+          </Row>
+        ))}
+    </>
+  );
+}
+
 /**
- * Taskbar → Appearance: the bar's shape, height, its icons' and its widgets' size, its background, its transparency and its glass.
+ * Taskbar → Size: how tall the picked monitor's bar is and how big its icons and widgets are. A bar on a monitor other than the main one has
+ * the main bar's size until one of them is changed on it.
+ */
+export function TaskbarSize() {
+  const { taskbar } = settings.use();
+  const screen = barScreen.use();
+  const { height, iconSize, widgetSize } = sizeFor(taskbar, screen);
+  const own = screen !== null && ownSize(taskbar, screen) !== null;
+  const set = (patch: Partial<BarSize>) => setTaskbar((cur) => withSize(cur, screen, patch));
+  // The bar keeps a strip of the work area: docked, or another shape with Keep room for the bar (#108).
+  const reserving = taskbar.shape === "docked" || taskbar.keepClear;
+  return (
+    <Group id="settings-taskbar-size" title={t("Größe")}>
+      {own && (
+        <div className="flex p-3">
+          <Button onClick={() => setTaskbar((cur) => withScreen(cur, screen, { size: null }))}>{t("Wie Hauptbildschirm")}</Button>
+        </div>
+      )}
+      {/* A reserving bar's height moves its strip and resizes maximized windows: written once, on release. */}
+      <PxRow label={t("Höhe")} value={height} min={HEIGHT[0]} max={HEIGHT[1]} live={!(reserving && !taskbar.autoHide)} onChange={(height) => set({ height })} />
+      {/* The size the bar draws: a lower bar keeps the saved one and a taller bar gives it back (fitIcon). */}
+      <PxRow label={t("Symbolgröße")} value={fitIcon(height, iconSize)} min={ICON[0]} max={fitIcon(height, ICON[1])} onChange={(iconSize) => set({ iconSize })} />
+      {/* Against the icons' size: at 100 % the widgets follow the icons as before (widgets.ts widgetScale). */}
+      <SizeRow label={t("Widgetgröße")} value={`${widgetSize} %`}>
+        <Slider label={t("Widgetgröße")} value={widgetSize} min={WIDGET_SIZE[0]} max={WIDGET_SIZE[1]} step={5} valueText={`${widgetSize} %`} onChange={(widgetSize) => set({ widgetSize })} />
+      </SizeRow>
+    </Group>
+  );
+}
+
+/**
+ * Taskbar → Appearance, the same on every monitor: the bar's shape, its background, its transparency and its glass.
  * Colours, theme and the glass's sliders are the ones of Notch → Themes.
  */
-export function TaskbarLook() {
-  const { shape, height, iconSize, widgetSize, surface, transparency, glass, glassLook, plusDock, autoHide, position, marks, startIcon, keepClear, magnify } = settings.use().taskbar;
-  // The bar keeps a strip of the work area: docked, or another shape with Keep room for the bar (#108).
-  const reserving = shape === "docked" || keepClear;
-  // Brand names stay as they are, as the Style row's button writes them.
-  const startLabel: Record<StartIcon, string> = { windows: "Windows", crest: "Crest", dots: t("Punkte"), rocket: t("Rakete"), sparkle: t("Funkeln"), star: t("Stern") };
+function TaskbarLook() {
+  const { shape, surface, transparency, glass, glassLook, plusDock, position, marks, keepClear, magnify } = settings.use().taskbar;
   const fps = settings.use().themes.glassFps;
   const theme = activeTheme.use();
   const appDesign = design.use();
@@ -492,7 +431,7 @@ export function TaskbarLook() {
   const seen = Math.round((1 - barVeil({ transparency, glass: glass && live, reduced: false, ...veils })) * 100);
   const blocked = useWindowsBlock() !== null;
   return (
-    <Group id="settings-taskbar-look">
+    <Group id="settings-taskbar-look" title={t("Aussehen")}>
       <Row icon="style" label={t("Stil")} hint={t("Gilt für die ganze App; ändern unter Themen")}>
         <Button onClick={() => nav.set({ tabId: "settings", section: "design" })}>{appDesign === "material" ? "Material" : "Crest"}</Button>
       </Row>
@@ -537,29 +476,6 @@ export function TaskbarLook() {
       </Row>
       <Row icon="zoom_in" label={t("Symbole unter dem Zeiger vergrößern")} hint={t("Ausgeschaltet heben sich die Symbole nur ein wenig an, wie wenn das System Animationen ausschaltet")}>
         <Switch label={t("Symbole unter dem Zeiger vergrößern")} checked={magnify} onChange={(on) => setTaskbar({ magnify: on })} />
-      </Row>
-      {/* One child: Group draws a divider between its children. */}
-      <div className="pb-3">
-        <Row icon="apps" label={t("Startsymbol")} />
-        <div className="px-3">
-          <StyleCards<StartIcon>
-            label={t("Startsymbol")}
-            value={startIcon}
-            onChange={(startIcon) => setTaskbar({ startIcon })}
-            options={START_ICONS.map((v) => ({ value: v, label: startLabel[v], preview: <StartMark icon={v} size={18} className="self-center" /> }))}
-          />
-        </div>
-      </div>
-      {/* A reserving bar's height moves its strip and resizes maximized windows: written once, on release. */}
-      <PxRow icon="height" label={t("Höhe")} value={height} min={HEIGHT[0]} max={HEIGHT[1]} live={!(reserving && !autoHide)} onChange={(height) => setTaskbar({ height })} />
-      {/* The size the bar draws: a lower bar keeps the saved one and a taller bar gives it back (fitIcon). */}
-      <PxRow icon="aspect_ratio" label={t("Symbolgröße")} value={fitIcon(height, iconSize)} min={ICON[0]} max={fitIcon(height, ICON[1])} onChange={(iconSize) => setTaskbar({ iconSize })} />
-      {/* Against the icons' size: at 100 % the widgets follow the icons as before (widgets.ts widgetScale). */}
-      <Row icon="widgets" label={t("Widgetgröße")}>
-        <div className="flex w-52 items-center gap-2">
-          <Slider label={t("Widgetgröße")} value={widgetSize} min={WIDGET_SIZE[0]} max={WIDGET_SIZE[1]} step={5} valueText={`${widgetSize} %`} onChange={(widgetSize) => setTaskbar({ widgetSize })} />
-          <span className="tabular w-14 shrink-0 text-end text-caption text-label-2">{widgetSize} %</span>
-        </div>
       </Row>
       <Row icon="format_color_fill" label={t("Hintergrund")} hint={t("Notch: wie die geschlossene Notch. Theme: die Hintergrundfarbe des Themes")}>
         <Segmented
@@ -636,7 +552,7 @@ export function TaskbarLook() {
  * A slider with its value in CSS px, in even steps: the icon then sits in the bar's middle on whole pixels. Not `live`, it shows the
  * dragged value and calls `onChange` once, on release.
  */
-function PxRow({ label, icon, value, min, max, onChange, live = true }: { label: string; icon: RowSymbol; value: number; min: number; max: number; onChange: (v: number) => void; live?: boolean }) {
+function PxRow({ label, value, min, max, onChange, live = true }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; live?: boolean }) {
   const dragged = useRef<number | undefined>(undefined);
   const [shown, setShown] = useState<number>();
   const hold = (v: number) => {
@@ -650,11 +566,21 @@ function PxRow({ label, icon, value, min, max, onChange, live = true }: { label:
   };
   const v = shown ?? value;
   return (
-    <Row icon={icon} label={label}>
-      <div className="flex w-52 items-center gap-2">
-        <Slider label={label} value={v} min={min} max={max} step={2} onChange={live ? onChange : hold} onRelease={live ? undefined : release} />
-        <span className="tabular w-14 shrink-0 text-end text-caption text-label-2">{v} px</span>
+    <SizeRow label={label} value={`${v} px`}>
+      <Slider label={label} value={v} min={min} max={max} step={2} onChange={live ? onChange : hold} onRelease={live ? undefined : release} />
+    </SizeRow>
+  );
+}
+
+/** A name and its value over the slider's full width, for the page's narrow column. */
+function SizeRow({ label, value, children }: { label: string; value: string; children: ReactNode }) {
+  return (
+    <div data-row className="flex flex-col gap-1 px-3 py-2 roomy:px-[14px]">
+      <div className="flex items-baseline justify-between gap-2">
+        <span data-row-label className="text-body text-label">{label}</span>
+        <span className="tabular shrink-0 text-caption text-label-2">{value}</span>
       </div>
-    </Row>
+      <div className="flex">{children}</div>
+    </div>
   );
 }

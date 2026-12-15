@@ -1,115 +1,34 @@
 import { useEffect, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { AnimatePresence } from "motion/react";
-import { Check, Plus, X } from "../../ui/iconset";
+import { Check } from "../../ui/iconset";
 import { t } from "../../i18n";
 import { fontEpoch } from "../../notch/row/measure";
 import { nav } from "../../notch/nav";
 import { secrets } from "../../platform/services";
-import { PART_IDS, type PartId } from "../../notch/row/parts";
-import { partInfo } from "../../notch/row/partInfo";
+import type { PartId } from "../../notch/row/parts";
 import { settings, type Settings } from "../../settings/store";
 import type { RowSymbol } from "../../ui/materialNames";
-import { Button, Group, Row, Segmented, Select, Switch } from "../../ui/controls";
-import { clocks } from "../clocks/store";
-import { normalizeZones } from "../clocks/zones";
+import { Button, Segmented, Select } from "../../ui/controls";
 import { liveSupport } from "../../notch/glass/live";
 import { darkInk, useClosedInk } from "../themes/store";
 import { barLook } from "./look";
 import { RANGE_LABEL } from "./markets";
-import { CRYPTO_COINS, MARKET_RANGES, SYS_IDS, variantOf, type SysId, type Zone } from "./model";
-import { SearchBoxFace, SYS_INFO } from "./window/SysItems";
+import { CRYPTO_COINS, MARKET_RANGES, variantOf, type SysId } from "./model";
 import { SAMPLE_AT, SAMPLE_TIMER, sampleFeed } from "./sampleFeed";
 import { statusPill } from "./statusModel";
 import { setTaskbar } from "./store";
-import { UnreadPicks } from "./UnreadPicks";
-import { StockField, widgetNeeds } from "./WidgetRows";
-import { addWidget, applyChoice, barWidgets, chosenChoice, pillWidget, previewInk, removeWidget, variantKey, widgetChoices, type Removable, type WidgetChoice } from "./widgets";
+import { choiceLabel } from "./versionLabel";
+import { StockField } from "./WidgetRows";
+import { applyChoice, chosenChoice, pillWidget, previewInk, variantKey, widgetChoices, type WidgetChoice } from "./widgets";
 import { widgetBody } from "./window/Widget";
 
 /*
- * Settings → Taskbar → Widgets: every widget with how it looks on the bar, the versions to choose from, and Add or Remove. It only
+ * A widget as Settings → Taskbar → Screens shows it: how it looks on the bar, from sample data, and the versions to choose from. It only
  * saves, as the other Taskbar pages: the bar redraws on the settings.
  */
 
-/** The bar's zones, physical, as Items names them. */
-const ZONES: { zone: Zone; label: string }[] = [
-  { zone: "left", label: "Linke Seite" },
-  { zone: "center", label: "Mitte" },
-  { zone: "right", label: "Rechte Seite" },
-];
-
-/** A version's name; the digital clock's two by its date. */
-const VARIANT_LABEL: Record<string, string> = {
-  temp: "Temperatur",
-  icon: "Nur Symbol",
-  condition: "Symbol und Wetterlage",
-  hours: "Nächste Stunden",
-  analog: "Analog",
-  zones: "Zwei Zeitzonen",
-  dials: "Rundanzeigen",
-  bars: "Balken",
-  line: "CPU-Verlauf",
-  countdown: "Countdown",
-  ring: "Ring",
-  system: "Systemlaufwerk",
-  all: "Alle Laufwerke",
-  fullest: "Vollstes Laufwerk",
-  net: "Netzwerkverlauf",
-  cpu: "Nach CPU",
-  ram: "Nach Speicher",
-  cells: "Zellen",
-  gauge: "Zeiger",
-  dots: "Punkte",
-  classic: "Klassisch",
-  coin: "Münze",
-  stock: "Aktie",
-  portfolio: "Depot",
-  text: "Titelzeile",
-  play: "Mit Wiedergabetaste",
-  cover: "Cover und Tasten",
-  disc: "Rund",
-  track: "Mit Fortschritt",
-  mic: "Nur Mikrofon",
-  both: "Mikrofon und Ton",
-  flip: "Klappzahlen",
-  segment: "Segmentanzeige",
-  weather: "Uhrzeit und Wetter",
-  fulldate: "Wochentag und Datum",
-  sheet: "Kalenderblatt",
-  week: "Woche",
-  world: "Andere Stadt",
-  cities: "Weltuhren",
-  // Today, not "Tag": that key is the daytime of the weather in several languages.
-  day: "Heute",
-  today: "Heute",
-  overview: "Übersicht",
-  month: "Monat",
-  year: "Jahr",
-  details: "Details",
-  forecast: "Nächste Tage",
-  sun: "Sonnenaufgang und Sonnenuntergang",
-  history: "Letzte 10 Minuten",
-  fans: "Lüfter",
-  lowest: "Schwächster Akku",
-  devices: "Alle Geräte",
-  left: "Mit Restzeit",
-  badge: "Symbol mit Zähler",
-  // Unread's second version; `apps` is Screen Time's Top apps.
-  each: "Jede App einzeln",
-  total: "Gesamtzeit",
-  apps: "Top-Apps",
-  hourly: "Nach Stunden",
-  fullday: "Ganzer Tag",
-  ahead: "Nächste Stunden",
-  thumb: "Vorschau",
-  keys: "Vorschau und Tasten",
-  mrr: "MRR",
-  visits: "Besuche",
-  traffic: "Datenverkehr",
-  workers: "Workers",
-};
 /** Each widget's row symbol under Material: the Material name of its partInfo icon, as the Content and Items lists draw it; the brand logos have none and keep a symbol of their own. */
-const SYMBOL: Record<PartId, RowSymbol> = {
+export const SYMBOL: Record<PartId, RowSymbol> = {
   timer: "timer",
   discord: "record_voice_over",
   rings: "donut_large",
@@ -146,7 +65,7 @@ const SYMBOL: Record<PartId, RowSymbol> = {
   cloudflare: "cloud",
 };
 /** Each Windows button's row symbol under Material: the Material glyph of its own icon (SysItems.tsx SYS_INFO). */
-const SYS_SYMBOL: Record<SysId, RowSymbol> = {
+export const SYS_SYMBOL: Record<SysId, RowSymbol> = {
   search: "search",
   taskview: "content_copy",
   widgets: "grid_view",
@@ -164,126 +83,18 @@ const SYS_SYMBOL: Record<SysId, RowSymbol> = {
   eject: "eject",
   hotspot: "wifi_tethering",
 };
-const choiceLabel = (c: WidgetChoice) => t(c.variant === "digital" ? (c.date ? "Uhrzeit und Datum" : "Nur Uhrzeit") : VARIANT_LABEL[c.variant ?? ""]);
-
-export function WidgetsPage() {
-  fontEpoch.use();
-  const s = settings.use();
-  const zones = normalizeZones(clocks.use());
-  return (
-    <>
-      <Group id="settings-taskbar-widgets">
-        <SearchBoxRow s={s} />
-        {PART_IDS.map((id) => (
-          <div key={id}>
-            <WidgetRow id={id} s={s} zoned={zones.length > 0} />
-            <Versions id={id} s={s} zones={zones} />
-            {id === "unread" && <UnreadPicks />}
-          </div>
-        ))}
-      </Group>
-      <WindowsButtons s={s} />
-    </>
-  );
-}
-
-/** After the widgets: Windows' own buttons, each added or removed as a widget is (Items adds them too, with Add Windows button). */
-function WindowsButtons({ s }: { s: Settings }) {
-  return (
-    <Group id="settings-taskbar-windows-buttons" title={t("Windows-Schaltflächen")}>
-      {SYS_IDS.filter((id) => id !== "searchbox").map((id) => (
-        <SysRow key={id} id={id} s={s} />
-      ))}
-    </Group>
-  );
-}
-
-/** A widget's name, what it shows nothing without, and its Remove button on the bar or its Add menu off it. */
-function WidgetRow({ id, s, zoned }: { id: PartId; s: Settings; zoned: boolean }) {
-  const on = barWidgets(s.taskbar.zones).includes(id);
-  return (
-    <Row icon={SYMBOL[id]} label={t(partInfo[id].label)} hint={widgetNeeds(s, zoned)[id] || undefined}>
-      <AddRemove id={id} on={on} />
-    </Row>
-  );
-}
-
-/** The search box, first among the widgets: a widget on the bar, though stored as Windows' `sys:searchbox`; its face as the bar draws it. */
-function SearchBoxRow({ s }: { s: Settings }) {
-  const on = Object.values(s.taskbar.zones).some((items) => items.includes("sys:searchbox"));
-  const surface = usePreviewSurface(s);
-  return (
-    <div>
-      <Row icon={SYS_SYMBOL.searchbox} label={t(SYS_INFO.searchbox.label)} hint={t("Apps, Dateien, Rechnungen und Einstellungen, mit KI auf Wunsch")}>
-        <AddRemove id="sys:searchbox" on={on} />
-      </Row>
-      <div className="flex flex-wrap gap-3 px-3 pb-3">
-        <span aria-hidden dir="ltr" className="flex h-11 items-center rounded-[10px] px-2 material:rounded-[12px]" style={surface}>
-          <SearchBoxFace k={1} />
-        </span>
-      </div>
-      <Row icon="auto_awesome" label={t("Farbige Pixel im Suchfeld")}>
-        <Switch label={t("Farbige Pixel im Suchfeld")} checked={s.taskbar.searchGlow} onChange={(on) => setTaskbar({ searchGlow: on })} />
-      </Row>
-    </div>
-  );
-}
-
-/** One of Windows' buttons (model.ts SYS_IDS), as Items adds them: its name and its Remove button on the bar or its Add menu off it. */
-function SysRow({ id, s }: { id: SysId; s: Settings }) {
-  const item = `sys:${id}` as const;
-  return (
-    <Row icon={SYS_SYMBOL[id]} label={t(SYS_INFO[id].label)}>
-      <AddRemove id={item} on={Object.values(s.taskbar.zones).some((items) => items.includes(item))} />
-    </Row>
-  );
-}
-
-/** A row's Remove button while `id` is on the bar, its Add menu of the three zones otherwise. */
-function AddRemove({ id, on }: { id: Removable; on: boolean }) {
-  return on ? (
-    <button
-      aria-label={t("Entfernen")}
-      title={t("Entfernen")}
-      onClick={() => setTaskbar((cur) => ({ zones: removeWidget(cur.zones, id) }))}
-      className="pressable flex size-6 shrink-0 items-center justify-center rounded-full text-label-3 hover:bg-fill-2 hover:text-label-2"
-    >
-      <X size={12} weight="bold" />
-    </button>
-  ) : (
-    <Select<string>
-      width="shrink-0"
-      value=""
-      options={ZONES.map((z) => ({ value: z.zone, label: t(z.label) }))}
-      onChange={(to) => {
-        const z = ZONES.find((x) => x.zone === to);
-        if (z) setTaskbar((cur) => ({ zones: addWidget(cur.zones, id, z.zone) }));
-      }}
-      trigger={{
-        label: t("Hinzufügen"),
-        menuWidth: 160,
-        className: "pressable pressable-fill flex h-7 items-center gap-1.5 rounded-full bg-fill-2 px-2.5 text-footnote font-medium text-label",
-        content: (
-          <>
-            <Plus size={13} weight="bold" />
-            <span>{t("Hinzufügen")}</span>
-          </>
-        ),
-      }}
-    />
-  );
-}
 
 /**
  * A widget's previews: one alone, or its versions as a radio group, the saved one checked; the arrows move and pick. Downloads shows
  * itself during a download and with none, captioned (issue 72): between downloads the bar draws only its dimmed icon.
  */
-function Versions({ id, s, zones }: { id: PartId; s: Settings; zones: readonly string[] }) {
+export function Versions({ id, s, zones }: { id: PartId; s: Settings; zones: readonly string[] }) {
+  fontEpoch.use();
   const choices = widgetChoices(id, zones.length > 0);
   const chosen = chosenChoice(id, s.taskbar.variants, s.taskbar.clock.date, zones.length > 0);
   if (choices.length === 1)
     return (
-      <div className="flex flex-wrap gap-3 px-3 pb-3">
+      <div className="flex flex-wrap gap-3 p-3">
         {id === "downloads" ? (
           [false, true].map((idle) => (
             <div key={String(idle)} className="flex flex-col items-center gap-1">
@@ -309,7 +120,7 @@ function Versions({ id, s, zones }: { id: PartId; s: Settings; zones: readonly s
     pick(j);
   };
   const radios = (
-    <div role="radiogroup" aria-label={t("Version")} className="flex flex-wrap gap-3 px-3 pb-3">
+    <div role="radiogroup" aria-label={t("Version")} className="flex flex-wrap gap-3 p-3">
       {choices.map((c, i) => (
         <button
           key={i}
@@ -433,16 +244,27 @@ function MarketOptions({ s }: { s: Settings }) {
  * `idle` takes the downloads out of the sample, so Downloads draws its dimmed icon as the bar does with none.
  */
 /** A preview's ground: the bar's colour read through the ink's own tokens, Dark's surface under Liquid Glass +, so white text stays on dark. */
-function usePreviewSurface({ taskbar }: Settings): CSSProperties {
+export function usePreviewSurface({ taskbar }: Settings): CSSProperties {
   const closed = useClosedInk(undefined);
   const supported = liveSupport.use()?.supported === true;
   const ink = previewInk(barLook(taskbar, supported), taskbar.surface, closed, darkInk());
   return { ...ink, background: taskbar.surface === "notch" ? "var(--notch-closed)" : "var(--color-notch)" };
 }
 
-function Preview({ id, choice, s, zones, idle }: { id: PartId; choice: WidgetChoice; s: Settings; zones: readonly string[]; idle?: boolean }) {
+type Sample = { id: PartId; choice: WidgetChoice; s: Settings; zones: readonly string[]; idle?: boolean };
+
+function Preview(props: Sample) {
+  return (
+    // Hidden from screen readers: a radio is named by its version, not by the sample's figures. Left to right, as the bar's ink is.
+    <span aria-hidden dir="ltr" className="flex h-11 items-center rounded-[10px] px-2 material:rounded-[12px]" style={usePreviewSurface(props.s)}>
+      <SampleFace {...props} />
+    </span>
+  );
+}
+
+/** The version alone, without the surface under it: the sample bar (BarStage) has its own. */
+export function SampleFace({ id, choice, s, zones, idle }: Sample) {
   const { taskbar, units, music } = s;
-  const surface = usePreviewSurface(s);
   // The network's line draws download and upload, so its sample has them with NET off for the notch too.
   const feed = sampleFeed(choice.variant === "net" ? { ...s.closed.readings, net: true } : s.closed.readings);
   const { node, width } = widgetBody(id, {
@@ -461,12 +283,9 @@ function Preview({ id, choice, s, zones, idle }: { id: PartId; choice: WidgetCho
   });
   const pill = pillWidget(id, taskbar.shape === "tiles") ? statusPill(44) : null;
   return (
-    // Hidden from screen readers: a radio is named by its version, not by the sample's figures. Left to right, as the bar's ink is.
-    <span aria-hidden dir="ltr" className="flex h-11 items-center rounded-[10px] px-2 material:rounded-[12px]" style={surface}>
-      <span className={pill ? "flex items-center rounded-full bg-fill-2" : "flex"} style={pill ? { height: pill.height, paddingInline: pill.pad } : undefined}>
-        <span className="grid h-[30px] overflow-clip" style={{ width }}>
-          <AnimatePresence initial={false}>{node}</AnimatePresence>
-        </span>
+    <span className={pill ? "flex items-center rounded-full bg-fill-2" : "flex"} style={pill ? { height: pill.height, paddingInline: pill.pad } : undefined}>
+      <span className="grid h-[30px] overflow-clip" style={{ width }}>
+        <AnimatePresence initial={false}>{node}</AnimatePresence>
       </span>
     </span>
   );

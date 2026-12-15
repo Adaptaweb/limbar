@@ -7,7 +7,8 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
-use tauri::{AppHandle, Manager, WebviewWindow};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use super::bar;
 use crate::display;
@@ -18,6 +19,10 @@ use crate::hit_test::{self, HitState};
 static SYNC: Mutex<()> = Mutex::new(());
 /// Whether the other monitors get a bar (Settings → Taskbar → Show on all displays); off, only the primary has one.
 static ALL: AtomicBool = AtomicBool::new(true);
+/// The monitors whose bar is off (Settings → Taskbar → Items), by name.
+static OFF: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// The bars as last told (`tell`).
+static TOLD: Mutex<Vec<Screen>> = Mutex::new(Vec::new());
 /// The bars on the other monitors. Held only to read or write the list, never across a window call.
 static OTHERS: Mutex<Vec<Other>> = Mutex::new(Vec::new());
 
@@ -31,6 +36,34 @@ struct Other {
     shown: bool,
     /// An app covers its monitor in full screen (`set_fullscreen`).
     fullscreen: bool,
+}
+
+/// A bar on another monitor for the pages (`taskbar_screens`): its window's label goes by the monitors' order, so each page asks
+/// which monitor it stands on, whose items it shows.
+#[derive(Clone, PartialEq, Serialize)]
+pub(crate) struct Screen {
+    label: String,
+    monitor: String,
+}
+
+fn screens() -> Vec<Screen> {
+    bars().iter().map(|o| Screen { label: o.label.clone(), monitor: o.monitor.clone() }).collect()
+}
+
+/// Tells the notch and the bars which bars stand where (`taskbar://screens`), on a change.
+fn tell(app: &AppHandle) {
+    let now = screens();
+    let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
+    if *told != now {
+        *told = now.clone();
+        let _ = app.emit("taskbar://screens", now);
+    }
+}
+
+/// The bars on the other monitors, for a page that has just loaded; `taskbar://screens` brings each change.
+#[tauri::command]
+pub fn taskbar_screens() -> Vec<Screen> {
+    screens()
 }
 
 fn bars() -> MutexGuard<'static, Vec<Other>> {
@@ -50,7 +83,8 @@ pub(crate) fn sync(app: &AppHandle) {
     };
     let names: Vec<String> = monitors.iter().filter_map(|m| m.name().cloned()).collect();
     // With the primary's bar there, no monitor or no primary is Windows not answering, not a change: the bars stay as they are.
-    let Some(names) = wanted(on, ALL.load(Ordering::SeqCst), &names, primary.as_deref()) else { return };
+    let off = OFF.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let Some(names) = wanted(on, ALL.load(Ordering::SeqCst), &off, &names, primary.as_deref()) else { return };
     let wanted: Vec<(String, String)> =
         names.into_iter().enumerate().map(|(i, name)| (format!("{}-{}", bar::LABEL, i + 1), name)).collect();
     let extra: Vec<String> = bars().iter().map(|o| o.label.clone()).filter(|label| wanted.iter().all(|(l, _)| l != label)).collect();
@@ -76,6 +110,8 @@ pub(crate) fn sync(app: &AppHandle) {
         }
         bar::put(&window, monitor);
     }
+    // Before they show, so the notch knows a bar by the time it hears of it.
+    tell(app);
     sync_shown(app);
     // Behind the moves, which `bar::put` only posted to the main thread: the lists read each bar's monitor from its window.
     let _ = app.run_on_main_thread(super::relist);
@@ -139,6 +175,11 @@ pub(crate) fn sync_shown(app: &AppHandle) {
     }
 }
 
+/// The monitor a bar other than the primary's stands on, by name.
+pub(super) fn monitor_of(label: &str) -> Option<String> {
+    bars().iter().find(|o| o.label == label).map(|o| o.monitor.clone())
+}
+
 /// Whether the last `sync_shown` showed `label`'s bar; false for a label with no bar here.
 pub(super) fn shown(label: &str) -> bool {
     bars().iter().any(|o| o.label == label && o.shown)
@@ -176,11 +217,13 @@ pub(crate) fn is_bar(hwnd: isize) -> bool {
     hwnd != 0 && (bar::hwnd() == hwnd || bars().iter().any(|o| o.hwnd == hwnd))
 }
 
-/// Whether the other monitors get a bar, and which windows each bar lists (tasks.rs `set_apps_on`: "own", "main" or "all").
+/// Whether the other monitors get a bar, all but those named in `off`, and which windows each bar lists (tasks.rs `set_apps_on`:
+/// "own", "main" or "all").
 /// The notch only; the bars and their lists follow at once, off the main thread (`sync` waits for it).
 #[tauri::command]
-pub async fn taskbar_spread(all: bool, apps: String, app: AppHandle) {
+pub async fn taskbar_spread(all: bool, apps: String, off: Vec<String>, app: AppHandle) {
     ALL.store(all, Ordering::SeqCst);
+    *OFF.lock().unwrap_or_else(|e| e.into_inner()) = off;
     super::tasks::set_apps_on(&apps);
     sync(&app);
 }
@@ -192,13 +235,13 @@ fn others(names: &[String], primary: Option<&str>) -> Vec<String> {
     names.iter().filter(|name| name.as_str() != primary).cloned().collect()
 }
 
-/// The monitors that get a bar of their own (`others`) while the primary's bar is there and `all` is on, none otherwise. None
+/// The monitors that get a bar of their own (`others`, but those in `off`) while the primary's bar is there and `all` is on, none otherwise. None
 /// for a read that failed with the primary's bar there (no monitor or no primary listed): the bars stay as they are.
-fn wanted(on: bool, all: bool, names: &[String], primary: Option<&str>) -> Option<Vec<String>> {
+fn wanted(on: bool, all: bool, off: &[String], names: &[String], primary: Option<&str>) -> Option<Vec<String>> {
     if !on || !all {
         return Some(Vec::new());
     }
-    (!names.is_empty() && primary.is_some()).then(|| others(names, primary))
+    (!names.is_empty() && primary.is_some()).then(|| others(names, primary).into_iter().filter(|name| !off.contains(name)).collect())
 }
 
 #[cfg(test)]
@@ -218,11 +261,21 @@ mod tests {
     fn a_monitor_read_that_fails_leaves_the_bars_as_they_are() {
         let n = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let two = n(&[r"\\.\DISPLAY1", r"\\.\DISPLAY2"]);
-        assert_eq!(wanted(true, true, &two, Some(r"\\.\DISPLAY1")), Some(n(&[r"\\.\DISPLAY2"]))); // a good read
-        assert_eq!(wanted(true, true, &[], Some(r"\\.\DISPLAY1")), None); // no monitor listed: Windows not answering
-        assert_eq!(wanted(true, true, &two, None), None); // no primary named: the same
-        assert_eq!(wanted(false, true, &[], None), Some(Vec::new())); // the bar off, nothing read: every other bar goes
-        assert_eq!(wanted(true, false, &two, Some(r"\\.\DISPLAY1")), Some(Vec::new())); // Show on all displays off: the same
+        assert_eq!(wanted(true, true, &[], &two, Some(r"\\.\DISPLAY1")), Some(n(&[r"\\.\DISPLAY2"]))); // a good read
+        assert_eq!(wanted(true, true, &[], &[], Some(r"\\.\DISPLAY1")), None); // no monitor listed: Windows not answering
+        assert_eq!(wanted(true, true, &[], &two, None), None); // no primary named: the same
+        assert_eq!(wanted(false, true, &[], &[], None), Some(Vec::new())); // the bar off, nothing read: every other bar goes
+        assert_eq!(wanted(true, false, &[], &two, Some(r"\\.\DISPLAY1")), Some(Vec::new())); // Show on all displays off: the same
+    }
+
+    #[test]
+    fn a_monitor_whose_bar_is_off_gets_none() {
+        let n = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let three = n(&[r"\\.\DISPLAY1", r"\\.\DISPLAY2", r"\\.\DISPLAY3"]);
+        let off = n(&[r"\\.\DISPLAY2", r"\\.\DISPLAY9"]); // one not connected: nothing to take off
+        assert_eq!(wanted(true, true, &off, &three, Some(r"\\.\DISPLAY1")), Some(n(&[r"\\.\DISPLAY3"])));
+        // The primary's bar is the main switch's: its monitor named here, once it was another's, changes nothing.
+        assert_eq!(wanted(true, true, &off, &three, Some(r"\\.\DISPLAY2")), Some(n(&[r"\\.\DISPLAY1", r"\\.\DISPLAY3"])));
     }
 
     #[test]

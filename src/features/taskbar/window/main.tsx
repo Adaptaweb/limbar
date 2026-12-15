@@ -11,13 +11,13 @@ import { startThemes } from "../../themes/store";
 import { startCrashLog } from "../../window/store";
 import { taskbar } from "../../../platform/services";
 import { startPanelReport } from "../panel";
-import { followBar, startBarWindows } from "../store";
+import { followBar, followScreen, startBarWindows } from "../store";
 import { startDecor } from "../tray";
 import { TaskbarWindow, primary } from "./TaskbarWindow";
 
 /*
  * Entry of the bar's window (taskbar.html, src-tauri/src/taskbar/bar.rs). Loads the settings and the open windows, follows whether
- * the bar shows, and in the primary bar follows what the notch sends it (barStores.ts: the widgets' data, the panel's stores); in dev in the browser, where
+ * the bar shows, and what the notch sends it (barStores.ts: the widgets' data, the panel's stores); in dev in the browser, where
  * no notch runs, sample data stands in. Nothing the notch runs: the settings follow the notch window through localStorage
  * (src/lib/storeCore.ts), and only the notch applies them (src/lib/windowKind.ts). The windows and the data come as events, so the
  * page does nothing while they do not change.
@@ -50,8 +50,10 @@ void taskbar.panel(null);
 // Nor does it keep the window previews the page before it showed (Preview.tsx).
 void taskbar.preview([]).catch(() => {});
 startPanelReport();
-// Whether this bar shows, in every bar (its glass stops while Rust hides it); the notch's data, in the primary only.
-followBar(primary);
+// Whether this bar shows (its glass stops while Rust hides it) and the notch's data.
+followBar();
+// Another monitor's bar draws once it knows its monitor, so it never shows the items of a bar it is not.
+const placed = primary ? Promise.resolve() : followScreen(getCurrentWindow().label);
 // In the browser no notch feeds the widgets: sample data, in dev only, so they can be checked as they draw.
 if (import.meta.env.DEV && !isNative) void import("../../../dev/barSample").then((m) => m.fillSample());
 
@@ -77,7 +79,7 @@ function App() {
   );
 }
 
-void startLanguage(settings).then(() =>
+void Promise.all([startLanguage(settings), placed]).then(() =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />

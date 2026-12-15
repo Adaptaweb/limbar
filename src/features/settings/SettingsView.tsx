@@ -6,8 +6,9 @@ import {
   ArrowsInLineHorizontal,
   BellSimple,
   CheckCircle,
+  CaretLeft,
   CircleNotch,
-  Columns,
+  DeviceMobile,
   DotsSixVertical,
   Files,
   Folder,
@@ -123,8 +124,10 @@ import { TranslateSettings } from "../translate/TranslateSettings";
 import { WallpapersView } from "../wallpapers/WallpapersView";
 import { NotesSettings } from "../notes/NotesSettings";
 import { ResourcesSettings } from "./ResourcesSettings";
-import { TaskbarApps, TaskbarGeneral, TaskbarItems, TaskbarLook, useTaskbarShown } from "../taskbar/TaskbarSettings";
-import { WidgetsPage } from "../taskbar/WidgetsPage";
+import { AllBars, useTaskbarShown } from "../taskbar/TaskbarSettings";
+import type { BarItem } from "../taskbar/model";
+import { ScreensIndex, ScreensPage } from "../taskbar/ScreensPage";
+import { barPick } from "../taskbar/store";
 import { PomeloMain, PomeloSchemaPage } from "../pomelo/PomeloSettings";
 import { loadSchema, pomeloOffered, schema } from "../pomelo/store";
 import { engine, loadEngine } from "../files/store";
@@ -144,10 +147,7 @@ type PageId =
   | "wallpapers"
   | "taskbar"
   | "taskbar-items"
-  | "taskbar-widgets"
-  | "taskbar-apps"
-  | "taskbar-look"
-  | "taskbar-wallpapers"
+  | "taskbar-crest"
   | "pomelo"
   // The pages of Pomelo's settings schema, by their id.
   | `pomelo-${string}`;
@@ -169,20 +169,25 @@ const allPages: NavPage[] = [
   { id: "notices", label: "Mitteilungen", icon: BellSimple, hue: "red" },
   { id: "plugins", label: "Plugins", icon: PuzzlePiece, hue: "green" },
   { id: "resources", label: "Ressourcen", icon: Gauge, hue: "teal" },
-  { id: "taskbar", label: "Allgemein", icon: SlidersHorizontal, hue: "slate" },
-  { id: "taskbar-items", label: "Elemente", icon: Columns, hue: "blue" },
-  { id: "taskbar-widgets", label: "Widgets", icon: SquaresFour, hue: "teal" },
-  { id: "taskbar-apps", label: "Apps und Fenster", icon: AppWindow, hue: "indigo" },
-  { id: "taskbar-look", label: "Aussehen", icon: PaintBrush, hue: "pink" },
-  // The same page in the Taskbar's scope, for those who use Crest for its bar alone.
-  { id: "taskbar-wallpapers", label: "Hintergründe", icon: ImageSquare, hue: "sky" },
+  { id: "taskbar-items", label: "Bildschirme", icon: Monitor, hue: "blue" },
+  { id: "taskbar", label: "Alle Leisten", icon: SlidersHorizontal, hue: "pink" },
+  { id: "taskbar-crest", label: "Crest", icon: GearSix, hue: "slate" },
 ];
-/** The pages that are the Wallpapers tool itself. */
-const isWallpapers = (page: PageId) => page === "wallpapers" || page === "taskbar-wallpapers";
-
-/** The settings window's switch shows one scope's pages: the notch's, with those of the whole app, the taskbar's, or Pomelo's. */
+/** The navigation shows one scope's pages: the notch's, with those of the whole app, the taskbar's, or Pomelo's. */
 type Scope = "notch" | "taskbar" | "pomelo";
 const scopeOf = (page: PageId): Scope => (page.startsWith("taskbar") ? "taskbar" : page.startsWith("pomelo") ? "pomelo" : "notch");
+
+/** The Taskbar's navigation: each monitor's own bar, what every bar shares, and Crest's. */
+const BAR_NAV: PageId[] = ["taskbar-items", "taskbar", "taskbar-crest"];
+/** The pages of the whole app that the bar's Crest page leads to; opened from there they stay in the bar's scope, under it. */
+const CREST_PAGES: PageId[] = ["themes", "accounts", "general"];
+/** An entry of the navigation that leads to another scope, at its last page. */
+type NavJump = { to: Scope; label: string; icon: Icon; hue: Hue };
+const JUMPS: Record<Scope, NavJump> = {
+  notch: { to: "notch", label: "Notch", icon: DeviceMobile, hue: "blue" },
+  taskbar: { to: "taskbar", label: "Taskleiste", icon: CaretLeft, hue: "blue" },
+  pomelo: { to: "pomelo", label: "Pomelo", icon: Leaf, hue: "lime" },
+};
 
 const POMELO_MAIN: NavPage = { id: "pomelo", label: "Pomelo", icon: Leaf, hue: "lime" };
 /** The schema's page icons, generic names, as Crest's icon and a hue of its own, as Crest's pages have; any other is a gear. */
@@ -211,7 +216,7 @@ function usePomeloPages(): NavPage[] {
   return [POMELO_MAIN, ...own];
 }
 
-/** The switch between the scopes, in the window's title row (or the demo's panel). */
+/** The switch between the scopes, in the window's title row where the bar cannot run; where it can, the navigation leads from one to the other (JUMPS). */
 export function ScopeSwitch({ scopes }: { scopes: Scope[] }) {
   const { scope } = savedPage.use();
   const label: Record<Scope, string> = { notch: t("Notch"), taskbar: t("Taskleiste"), pomelo: t("Pomelo") };
@@ -268,42 +273,60 @@ const sectionPage: Record<string, PageId> = {
   resources: "resources",
   taskbar: "taskbar",
   "taskbar-items": "taskbar-items",
-  "taskbar-widgets": "taskbar-widgets",
-  "taskbar-apps": "taskbar-apps",
-  "taskbar-look": "taskbar-look",
+  "taskbar-widgets": "taskbar-items",
+  "taskbar-size": "taskbar-items",
+  "taskbar-apps": "taskbar",
+  "taskbar-look": "taskbar",
+  "taskbar-crest": "taskbar-crest",
   wallpapers: "wallpapers",
-  "taskbar-wallpapers": "taskbar-wallpapers",
+  "taskbar-wallpapers": "taskbar-items",
   pomelo: "pomelo",
   // A crest://license link (src-tauri/src/pomelo_engine/link.rs), before the schema's `pomelo-<id>` pages below.
   "pomelo-license": "pomelo",
 };
 
-/** The page of a section: one of the list, or a page of Pomelo's schema (`pomelo-<id>`, which Pomelo asks for itself). */
-const pageOfSection = (section: string): PageId | undefined => sectionPage[section] ?? (/^pomelo-[a-z0-9-]+$/.test(section) ? (section as PageId) : undefined);
+/** The item a section asks for on the bar's page (`taskbar-item-<id>`, from the right-click menus). */
+const itemOfSection = (section: string) => /^taskbar-item-([a-z0-9-]+)$/.exec(section)?.[1] as BarItem | undefined;
+/** The page of a section: one of the list, an item of the bar, or a page of Pomelo's schema (`pomelo-<id>`, which Pomelo asks for itself). */
+const pageOfSection = (section: string): PageId | undefined => sectionPage[section] ?? (itemOfSection(section) && "taskbar-items") ?? (/^pomelo-[a-z0-9-]+$/.test(section) ? (section as PageId) : undefined);
 
 /**
  * The open scope and the last page of each, which the settings window's switch reads and sets. They survive closing/opening the
  * notch (the component is rebuilt).
  */
-export const savedPage = createStore<{ scope: Scope } & Record<Scope, PageId>>({ scope: "notch", notch: "general", taskbar: "taskbar", pomelo: "pomelo" });
+export const savedPage = createStore<{ scope: Scope } & Record<Scope, PageId>>({
+  // With the bar on, its monitors come first.
+  scope: settings.get().taskbar.enabled ? "taskbar" : "notch",
+  notch: "general",
+  taskbar: "taskbar-items",
+  pomelo: "pomelo",
+});
 
-/** Opens a page, which becomes the last one of its scope. */
+/** Opens a page, which becomes the last one of its scope; one the bar's Crest page leads to stays in it. */
 function openPage(page: PageId) {
-  const scope = scopeOf(page);
-  savedPage.set((s) => ({ ...s, scope, [scope]: page }));
+  savedPage.set((s) => {
+    const scope = s.scope === "taskbar" && CREST_PAGES.includes(page) ? "taskbar" : scopeOf(page);
+    return { ...s, scope, [scope]: page };
+  });
 }
 
 // A section asked for opens its page as it comes, so a view built after it shows that page from its first frame (the settings
 // window gets its first section while it loads). The view scrolls to the section.
 nav.subscribe(() => {
-  const page = pageOfSection(nav.get().section ?? "");
+  const section = nav.get().section ?? "";
+  const page = pageOfSection(section);
   if (!page) return;
+  const item = section === "taskbar-widgets" ? "add" : itemOfSection(section);
+  if (item) barPick.set(item);
   linkedPage = page;
   openPage(page);
 });
 
 /** The page a deep link opened last, until a click opens one: a page opened at its section does not cascade (6.11). */
 let linkedPage: PageId | null = null;
+
+/** What the id of an item's group on the bar's page starts with (ScreensPage). */
+const BAR_ITEM = "settings-bar-item-";
 
 type Hit = SearchEntry & { page: PageId; groupId: string };
 
@@ -353,7 +376,8 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
   // version (the tool is in WINDOWS_ONLY, src/notch/tabs.ts). The Taskbar's pages show only where the bar can run.
   const pages = [...allPages.filter((p) => (scopeOf(p.id) === "taskbar" ? taskbarShown : !(noWinApis && (p.id === "plugins" || p.id === "resources")) && !(isMac && p.id === "notices") && !(isLinux && p.id === "wallpapers"))), ...pomeloPages];
   // A page the list does not show (the Taskbar's, once they hide; a schema page not loaded yet) falls back to its scope's first, then General.
-  const page = pages.some((p) => p.id === saved[saved.scope]) ? saved[saved.scope] : (pages.find((p) => scopeOf(p.id) === saved.scope)?.id ?? "general");
+  const scope: Scope = saved.scope === "taskbar" && !taskbarShown ? "notch" : saved.scope;
+  const page = pages.some((p) => p.id === saved[scope]) ? saved[scope] : (pages.find((p) => scopeOf(p.id) === scope)?.id ?? "general");
   const info = pages.find((p) => p.id === page) ?? allPages[0];
   const iconColors = useIconColors();
   const root = useRef<HTMLDivElement>(null);
@@ -371,9 +395,9 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
   const lang = language.use();
   const wheelPackage = engine.use()?.wheel;
   // The search never starts the engine: it finds Pomelo's rows only once the scope was opened in this window (the schema is in memory).
-  const wantsSchema = pomeloOffered && scopeOf(page) === "pomelo";
+  const wantsSchema = pomeloOffered && scope === "pomelo";
   const schemaRead = !!schema.use()?.pages.length;
-  const indexed = pages.filter((p) => (scopeOf(p.id) !== "pomelo" || schemaRead) && p.id !== "taskbar-wallpapers");
+  const indexed = pages.filter((p) => (scopeOf(p.id) !== "pomelo" || schemaRead));
   useEffect(() => {
     if (!wantsSchema) return;
     if (wheelPackage === undefined) void loadEngine();
@@ -459,6 +483,8 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
   };
 
   const openHit = (h: Hit) => {
+    // A row of one item of the bar: the page shows it only while the item is picked.
+    if (h.groupId.startsWith(BAR_ITEM)) barPick.set(h.groupId.slice(BAR_ITEM.length) as BarItem);
     show(h.page);
     setTarget(h);
   };
@@ -518,9 +544,92 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
     </label>
   );
 
-  const scopePages = pages.filter((p) => scopeOf(p.id) === scopeOf(page));
+  const searchField = (place: string) => (
+    <label className={`flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] bg-fill-1 px-2 text-label-3 focus-within:bg-fill-2 ${place}`}>
+      <MagnifyingGlass size={12} weight="bold" className="shrink-0" />
+      {input}
+    </label>
+  );
+
+  const jump = (to: Scope) => {
+    setQuery("");
+    setSearchOpen(false);
+    linkedPage = null;
+    savedPage.set((s) => ({ ...s, scope: to }));
+  };
+  // The bar's three pages, whose last leads to the other scopes; the others' under the way back to them.
+  const barPages = BAR_NAV.flatMap((id) => pages.find((p) => p.id === id) ?? []);
+  const before = scope !== "taskbar" && taskbarShown ? JUMPS.taskbar : null;
+  const shownPages = scope === "taskbar" ? barPages : pages.filter((p) => scopeOf(p.id) === scope);
+  const navPage = scope === "taskbar" && CREST_PAGES.includes(page) ? "taskbar-crest" : page;
   // Material's items: pills with their name in the list, round icons in the rail and the row on top.
   const item = compact ? "size-10 shrink-0 justify-center" : "h-12 shrink gap-3 px-3 text-start text-body font-medium";
+  const materialPage = (p: NavPage) => {
+    const active = p.id === navPage && !searching;
+    const name = pageName(p);
+    return (
+      <button
+        key={p.id}
+        onClick={() => show(p.id)}
+        aria-current={active ? "page" : undefined}
+        aria-label={compact ? name : undefined}
+        title={compact ? name : undefined}
+        className={`pressable relative flex items-center rounded-full ${item} ${active ? "text-on-secondary-container" : "text-label-2"}`}
+      >
+        {active && (
+          <motion.span
+            layoutId="settings-page"
+            // Under the items it crosses on its way; the nav's isolate keeps it above the nav's own background.
+            className="-z-10 absolute inset-0 rounded-full bg-secondary-container"
+            style={iconColors ? { background: hueVar(p.hue), opacity: HUE_PILL } : undefined}
+            transition={springs.snappy}
+          />
+        )}
+        <p.icon size={20} weight={active ? "fill" : "bold"} className="relative shrink-0" style={iconColors ? { color: hueVar(p.hue) } : undefined} />
+        {!compact && <span className="relative">{name}</span>}
+      </button>
+    );
+  };
+  const crestPage = (p: NavPage) => {
+    const active = p.id === navPage && !searching;
+    return (
+      <button
+        key={p.id}
+        onClick={() => show(p.id)}
+        aria-current={active ? "page" : undefined}
+        className={`pressable relative flex min-h-8 shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-start text-body transition-colors duration-150 ${
+          active ? "text-label" : "text-label-3 hover:text-label-2"
+        }`}
+      >
+        {active && <motion.span layoutId="settings-page" className="absolute inset-0 rounded-[8px] bg-fill-2" transition={springs.snappy} />}
+        <p.icon size={15} weight={active ? "fill" : "bold"} className="relative shrink-0" style={iconColors ? { color: hueVar(p.hue) } : undefined} />
+        {/* Wraps like the bug report below: "Apps und Fenster" is longer than the column in most languages. */}
+        <span className="relative leading-tight">{pageName(p)}</span>
+      </button>
+    );
+  };
+  const materialJump = (j: NavJump) => (
+    <button
+      key={`to-${j.to}`}
+      onClick={() => jump(j.to)}
+      aria-label={compact ? t(j.label) : undefined}
+      title={compact ? t(j.label) : undefined}
+      className={`pressable relative flex items-center rounded-full text-label-2 ${item}`}
+    >
+      <j.icon size={20} weight="bold" className="relative shrink-0" style={iconColors ? { color: hueVar(j.hue) } : undefined} />
+      {!compact && <span className="relative">{t(j.label)}</span>}
+    </button>
+  );
+  const crestJump = (j: NavJump) => (
+    <button
+      key={`to-${j.to}`}
+      onClick={() => jump(j.to)}
+      className="pressable relative flex min-h-8 shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-start text-body text-label-3 transition-colors duration-150 hover:text-label-2"
+    >
+      <j.icon size={15} weight="bold" className="relative shrink-0" style={iconColors ? { color: hueVar(j.hue) } : undefined} />
+      <span className="relative leading-tight">{t(j.label)}</span>
+    </button>
+  );
   const materialNav = (
     <>
       {/* Out of the row on top, where it would sit beside the active item and take width from a row that scrolls. */}
@@ -532,32 +641,8 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
       ) : (
         searchPill("mb-2 w-full")
       )}
-      {scopePages.map((p) => {
-        const active = p.id === page && !searching;
-        const name = pageName(p);
-        return (
-          <button
-            key={p.id}
-            onClick={() => show(p.id)}
-            aria-current={active ? "page" : undefined}
-            aria-label={compact ? name : undefined}
-            title={compact ? name : undefined}
-            className={`pressable relative flex items-center rounded-full ${item} ${active ? "text-on-secondary-container" : "text-label-2"}`}
-          >
-            {active && (
-              <motion.span
-                layoutId="settings-page"
-                // Under the items it crosses on its way; the nav's isolate keeps it above the nav's own background.
-                className="-z-10 absolute inset-0 rounded-full bg-secondary-container"
-                style={iconColors ? { background: hueVar(p.hue), opacity: HUE_PILL } : undefined}
-                transition={springs.snappy}
-              />
-            )}
-            <p.icon size={20} weight={active ? "fill" : "bold"} className="relative shrink-0" style={iconColors ? { color: hueVar(p.hue) } : undefined} />
-            {!compact && <span className="relative">{name}</span>}
-          </button>
-        );
-      })}
+      {before && materialJump(before)}
+      {shownPages.map(materialPage)}
       {/* Still the last item, the way people reach Andrea; its name wraps in the long languages. */}
       <button
         onClick={openBugReport}
@@ -592,7 +677,7 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
   const pageArea = (
     // Ref on the stable container: popLayout doesn't pass refs to the child. A container only under Material: it also contains
     // layout and style, a new stacking context and a containing block for fixed elements, which Crest must not get.
-    <div ref={scroller} className="relative min-w-0 flex-1 roomy:ms-2 roomy:me-4 roomy:@container">
+    <div ref={scroller} className="relative min-h-0 min-w-0 flex-1 roomy:ms-2 roomy:me-4 roomy:@container">
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.div
           key={viewKey}
@@ -605,7 +690,16 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
             : { initial: { opacity: 0 }, animate: { opacity: 1, transition: content.enter } })}
           exit={{ opacity: 0, transition: content.exit }}
         >
-          {searching ? <SearchResults hits={results} pages={pages} onOpen={openHit} /> : <PageContent page={page} />}
+          {searching ? (
+            <SearchResults hits={results} pages={pages} onOpen={openHit} />
+          ) : scope === "taskbar" ? (
+            <>
+              {navPage !== page && <BackToCrest page={info} named={!material || !chrome} onBack={() => show("taskbar-crest")} />}
+              {page === "taskbar-crest" ? <CrestHub pages={pages} bug={!material} onOpen={show} onJump={jump} /> : <PageContent page={page} />}
+            </>
+          ) : (
+            <PageContent page={page} />
+          )}
         </motion.div>
       </AnimatePresence>
     </div>
@@ -618,7 +712,7 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
         {indexed.map((p) => (
           <div key={p.id} data-page={p.id}>
             {/* Wallpapers has no rows, and would read the folder's pictures: its name stands for it. */}
-            {isWallpapers(p.id) ? <Row icon="wallpaper" label={pageName(p)} /> : <PageContent page={p.id} />}
+            {p.id === "wallpapers" ? <Row icon="wallpaper" label={pageName(p)} /> : p.id === "taskbar-items" ? <ScreensIndex /> : <PageContent page={p.id} />}
           </div>
         ))}
       </LayoutGroup>
@@ -685,46 +779,81 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
   return (
     // Roomy in both styles: the roomy: variant and the context only change anything under Material.
     <RoomyContext value={true}>
-      <div ref={root} data-roomy className="flex h-full gap-3 px-4 pt-1 pb-3">
-        {/* Scrolls when the pages are taller than the room (the notch's settings tab, the window at its smallest), keeping 4 px around a focused item for its ring; shrink-0 keeps a wrapped name on its two lines. */}
-        <nav className="-mx-1 flex w-[144px] shrink-0 flex-col gap-0.5 overflow-y-auto px-1 pb-1 scroll-py-1 [scrollbar-width:none]">
-          <label className="mb-1 flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] bg-fill-1 px-2 text-label-3 focus-within:bg-fill-2">
-            <MagnifyingGlass size={12} weight="bold" className="shrink-0" />
-            {input}
-          </label>
-          {scopePages.map((p) => {
-            const active = p.id === page && !searching;
-            return (
+      <div ref={root} data-roomy className={`flex h-full gap-3 px-4 pt-1 pb-3 ${scope === "taskbar" ? "flex-col" : ""}`}>
+        {scope === "taskbar" ? (
+          // Three pages over the bar's width, which its picture needs more than a column of names.
+          <nav className="flex shrink-0 flex-wrap items-center gap-1">
+            {barPages.map(crestPage)}
+            {searchField("ms-auto w-48")}
+          </nav>
+        ) : (
+          <>
+            {/* Scrolls when the pages are taller than the room (the notch's settings tab, the window at its smallest), keeping 4 px around a focused item for its ring; shrink-0 keeps a wrapped name on its two lines. */}
+            <nav className="-mx-1 flex w-[144px] shrink-0 flex-col gap-0.5 overflow-y-auto px-1 pb-1 scroll-py-1 [scrollbar-width:none]">
+              {searchField("mb-1")}
+              {before && crestJump(before)}
+              {shownPages.map(crestPage)}
+              {/* Not a page: opens GitHub's form, with this version filled in. */}
               <button
-                key={p.id}
-                onClick={() => show(p.id)}
-                aria-current={active ? "page" : undefined}
-                className={`pressable relative flex min-h-8 shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-start text-body transition-colors duration-150 ${
-                  active ? "text-label" : "text-label-3 hover:text-label-2"
-                }`}
+                onClick={openBugReport}
+                title={t("Öffnet das Formular auf GitHub, mit deiner Crest-Version schon eingetragen")}
+                className="pressable relative flex min-h-8 shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-start text-body text-label-3 transition-colors duration-150 hover:text-label-2"
               >
-                {active && <motion.span layoutId="settings-page" className="absolute inset-0 rounded-[8px] bg-fill-2" transition={springs.snappy} />}
-                <p.icon size={15} weight={active ? "fill" : "bold"} className="relative shrink-0" style={iconColors ? { color: hueVar(p.hue) } : undefined} />
-                {/* Wraps like the bug report below: "Apps und Fenster" is longer than the column in most languages. */}
-                <span className="relative leading-tight">{pageName(p)}</span>
+                <Bug size={15} weight="bold" className="relative shrink-0" style={iconColors ? { color: hueVar("rose") } : undefined} />
+                {/* Longer in some languages than the pages' names: it wraps rather than being cut. */}
+                <span className="relative leading-tight">{t("Fehler melden")}</span>
               </button>
-            );
-          })}
-          {/* Not a page: opens GitHub's form, with this version filled in. */}
-          <button
-            onClick={openBugReport}
-            title={t("Öffnet das Formular auf GitHub, mit deiner Crest-Version schon eingetragen")}
-            className="pressable relative flex min-h-8 shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-start text-body text-label-3 transition-colors duration-150 hover:text-label-2"
-          >
-            <Bug size={15} weight="bold" className="relative shrink-0" style={iconColors ? { color: hueVar("rose") } : undefined} />
-            {/* Longer in some languages than the pages' names: it wraps rather than being cut. */}
-            <span className="relative leading-tight">{t("Fehler melden")}</span>
-          </button>
-        </nav>
+            </nav>
+          </>
+        )}
         {pageArea}
         {hiddenIndex}
       </div>
     </RoomyContext>
+  );
+}
+
+/** Over a page opened from the bar's Crest page: the way back, and the page's name (`named`: not where the window's header has it). */
+function BackToCrest({ page, named, onBack }: { page: NavPage; named: boolean; onBack: () => void }) {
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <button onClick={onBack} aria-label={t("Zurück zu {name}", { name: "Crest" })} className="pressable pressable-fill flex h-8 items-center gap-1 rounded-full bg-fill-2 px-3 text-footnote font-medium text-label">
+        <CaretLeft size={12} weight="bold" />
+        Crest
+      </button>
+      {named && <h2 className="text-title font-semibold text-label">{pageName(page)}</h2>}
+    </div>
+  );
+}
+
+/** The bar's Crest page: the whole app's pages, the other scopes and, where the navigation has no place for it, the bug report. */
+function CrestHub({ pages, bug, onOpen, onJump }: { pages: NavPage[]; bug: boolean; onOpen: (p: PageId) => void; onJump: (to: Scope) => void }) {
+  const iconColors = useIconColors();
+  const about: Partial<Record<PageId, string>> = {
+    themes: "Farben und Stil von Crest",
+    accounts: "Konten und Schlüssel für die Widgets",
+    general: "Sprache, Start, Updates und Sicherung",
+  };
+  const card = (key: string, I: Icon, hue: Hue, name: string, line: string, onClick: () => void) => (
+    <button
+      key={key}
+      onClick={onClick}
+      className="pressable flex items-center gap-3 rounded-[16px] bg-fill-1 contours:bg-elevated p-4 text-start outline-label-2 hover:bg-fill-2 focus-visible:outline-2 material:rounded-[24px]"
+    >
+      <I size={24} weight="bold" className="shrink-0" style={iconColors ? { color: hueVar(hue) } : undefined} />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-body font-semibold text-label">{name}</span>
+        <span className="text-footnote text-label-3">{line}</span>
+      </span>
+    </button>
+  );
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+      {CREST_PAGES.flatMap((id) => pages.find((p) => p.id === id) ?? []).map((p) => card(p.id, p.icon, p.hue, pageName(p), t(about[p.id] ?? ""), () => onOpen(p.id)))}
+      {card("notch", JUMPS.notch.icon, JUMPS.notch.hue, t("Notch"), t("Die Notch oben am Bildschirm und ihre Tools"), () => onJump("notch"))}
+      {pomeloOffered && card("pomelo", JUMPS.pomelo.icon, JUMPS.pomelo.hue, t("Pomelo"), t("Das Rad für Dateien im Explorer"), () => onJump("pomelo"))}
+      {bug && card("bug", Bug, "rose", t("Fehler melden"), t("Öffnet das Formular auf GitHub, mit deiner Crest-Version schon eingetragen"), openBugReport)}
+    </div>
   );
 }
 
@@ -840,12 +969,9 @@ function PageContent({ page }: { page: PageId }) {
         </>
       )}
       {page === "themes" && <ThemeSettings />}
-      {isWallpapers(page) && <WallpapersView />}
-      {page === "taskbar" && <TaskbarGeneral />}
-      {page === "taskbar-items" && <TaskbarItems />}
-      {page === "taskbar-widgets" && <WidgetsPage />}
-      {page === "taskbar-apps" && <TaskbarApps />}
-      {page === "taskbar-look" && <TaskbarLook />}
+      {page === "wallpapers" && <WallpapersView />}
+      {page === "taskbar" && <AllBars />}
+      {page === "taskbar-items" && <ScreensPage />}
       {page === "pomelo" && <PomeloMain />}
       {page.startsWith("pomelo-") && <PomeloSchemaPage id={page.slice("pomelo-".length)} />}
     </>

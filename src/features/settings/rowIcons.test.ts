@@ -42,7 +42,7 @@ const FILES = [
   "features/github/GithubSettings.tsx",
   "features/cloudflare/CloudflareSettings.tsx",
   "features/taskbar/TaskbarSettings.tsx",
-  "features/taskbar/WidgetsPage.tsx",
+  "features/taskbar/ScreensPage.tsx",
 ];
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, "../..", file), "utf8");

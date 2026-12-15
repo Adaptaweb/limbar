@@ -215,7 +215,7 @@ export function productivityPart(id: "stopwatch" | "todo" | "note" | "keepawake"
 
 /**
  * Keep awake's durations and Until turned off, as Overview's tile offers them, the one on checked, then Off while it is on, over the
- * widget's Crest menu rows (widgets.ts hasWidgetMenu). The bar asks the notch, which holds it (overview/store.ts).
+ * widget's menu (WidgetMenu.tsx). The bar asks the notch, which holds it (overview/store.ts).
  */
 export function AwakeRows({ close }: { close: () => void; openTool: (tool: string) => void }) {
   const a = awake.use();

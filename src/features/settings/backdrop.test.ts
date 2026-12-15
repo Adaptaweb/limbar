@@ -97,7 +97,7 @@ test("the navigation's mark morphs per page in the settings window's list and ra
 });
 
 test("the Material navigation's pill slides under the items it crosses, inside the navigation only", () => {
-  const navAt = view.indexOf("const materialNav = (");
+  const navAt = view.indexOf("const materialPage = (");
   const nav = view.slice(navAt, view.indexOf("const header =", navAt));
   const pill = nav.slice(nav.indexOf('layoutId="settings-page"'), nav.indexOf("/>", nav.indexOf('layoutId="settings-page"')));
   assert.match(pill, /className="-z-10 /, pill);

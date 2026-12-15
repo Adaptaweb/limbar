@@ -12,6 +12,8 @@ import { THUMBS } from "./thumbs";
 
 /** The screens' wallpapers, from the first window that follows them (followWall) on. */
 export const wallNow = createStore<WallNow | null>(null);
+/** In a bar's window: the monitor whose wallpaper its menu asked to change (its name, null the main one); undefined, every screen's. */
+export const wallScreen = createStore<string | null | undefined>(undefined);
 
 let followers = 0;
 let unlisten: (() => void) | null = null;

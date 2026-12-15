@@ -16,7 +16,6 @@ use windows::Win32::UI::TextServices::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
-use super::bar;
 
 /// "ITA" over "IT", and the input method's name where it is more than a keyboard layout: Microsoft Pinyin, WeChat Input, Rime
 /// and Sogou all share one zh-CN layout (#99).
@@ -95,14 +94,16 @@ pub fn taskbar_input() -> Option<InputLang> {
     now
 }
 
-/// The front or the layout changed (tasks.rs): the primary bar hears the input language when it is another. Only the primary
-/// bar draws it, as Windows draws it by the main taskbar's tray.
+/// The front or the layout changed (tasks.rs): every bar hears the input language when it is another, as any may
+/// hold its button.
 pub(super) fn changed(app: &AppHandle) {
     let now = current();
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if *last != now {
         *last = now.clone();
-        let _ = app.emit_to(bar::LABEL, "taskbar://input", now);
+        for (label, _) in super::screens::all() {
+            let _ = app.emit_to(label, "taskbar://input", now.clone());
+        }
     }
 }
 
