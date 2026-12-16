@@ -111,6 +111,8 @@ mod engine {
     const CHECK: Duration = Duration::from_millis(250);
     /// How long after a failure with Explorer or the GPU the next try comes.
     const RETRY: Duration = Duration::from_secs(1);
+    /// How long after an answer without every screen they are asked for again.
+    const ASK_AGAIN: Duration = Duration::from_secs(2);
 
     /// What is wanted, which change it is, whether the thread runs, and the files that failed since that change.
     #[derive(Default)]
@@ -271,6 +273,7 @@ mod engine {
         ids: Ids,
         rects: Vec<RECT>,
         asked: Option<(Vec<RECT>, Receiver<Ids>)>,
+        ask_after: Option<Instant>,
         retry: Option<Instant>,
     }
 
@@ -350,20 +353,26 @@ mod engine {
         }
 
         /// Asks for the screens' ids when the monitors changed, on another thread (see the module's comment), and takes the answer.
+        /// Right after the sign-in Windows may not know every screen yet and answer without it, so it is asked until none is missing.
         fn read_ids(&mut self, monitors: &[Monitor]) {
             let rects: Vec<RECT> = monitors.iter().map(|m| m.full).collect();
             if let Some((of, answer)) = &self.asked {
                 match answer.try_recv() {
                     Ok(ids) => {
+                        let all = knows_all(&ids, of);
+                        self.rects = if all { of.clone() } else { Vec::new() };
+                        self.ask_after = (!all).then(|| Instant::now() + ASK_AGAIN);
                         self.ids = ids;
-                        self.rects = of.clone();
                         self.asked = None;
                     }
-                    Err(TryRecvError::Disconnected) => self.asked = None,
+                    Err(TryRecvError::Disconnected) => {
+                        self.ask_after = Some(Instant::now() + ASK_AGAIN);
+                        self.asked = None;
+                    }
                     Err(TryRecvError::Empty) => {}
                 }
             }
-            if self.asked.is_none() && rects != self.rects {
+            if self.asked.is_none() && rects != self.rects && self.ask_after.is_none_or(|at| at <= Instant::now()) {
                 let (tx, rx) = channel();
                 std::thread::spawn(move || {
                     if let Ok(ids) = crate::wallpaper::screen_rects() {
@@ -396,6 +405,11 @@ mod engine {
                 self.retry = Some(Instant::now() + RETRY);
             }
         }
+    }
+
+    /// Whether the answer has an id for each monitor.
+    pub(super) fn knows_all(ids: &[(String, RECT)], monitors: &[RECT]) -> bool {
+        monitors.iter().all(|m| ids.iter().any(|(_, r)| r == m))
     }
 
     struct Gpu {
@@ -859,6 +873,18 @@ mod tests {
         let (src, dst) = place((2000, 500), (1000, 500), Fit::Fit);
         assert!(close(src.left, 0.0) && close(src.right, 1.0));
         assert_eq!((dst.left, dst.top, dst.right, dst.bottom), (0, 125, 1000, 375));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_answer_without_every_screen_is_not_the_last() {
+        use super::engine::knows_all;
+        use windows::Win32::Foundation::RECT;
+        let (main, left) = (RECT { left: 0, top: 0, right: 2560, bottom: 1440 }, RECT { left: -1920, top: 267, right: 0, bottom: 1347 });
+        let id = |r: RECT| (String::from("id"), r);
+        assert!(!knows_all(&[], &[left, main]));
+        assert!(!knows_all(&[id(main)], &[left, main]));
+        assert!(knows_all(&[id(main), id(left)], &[left, main]));
     }
 
     #[cfg(windows)]
