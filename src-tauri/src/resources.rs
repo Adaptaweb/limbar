@@ -20,7 +20,7 @@ use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFOR
 use crate::system::Pdh;
 
 /// Names of Crest's own processes, lowercase.
-const OURS: [&str; 3] = ["crest.exe", "msedgewebview2.exe", "pomelo.exe"];
+const OURS: [&str; 4] = ["limbar.exe", "crest.exe", "msedgewebview2.exe", "pomelo.exe"];
 
 /// `root` and its descendants with one of Crest's names, from (pid, parent, lowercase name). Pure.
 fn ours(tree: &[(u32, u32, String)], root: u32) -> Vec<u32> {
@@ -112,7 +112,7 @@ pub fn resources_now(state: State<'_, ResourcesState>) -> Option<ResourcesNow> {
         let name = p.name().to_string_lossy().to_lowercase();
         if name == "pomelo.exe" {
             now.pomelo_mb += mb;
-        } else if name == "crest.exe" {
+        } else if name == "limbar.exe" || name == "crest.exe" {
             now.crest_mb += mb;
         } else {
             now.webview_mb += mb;

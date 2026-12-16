@@ -2531,5 +2531,6 @@
  "Konten und Schlüssel für die Widgets": "ウィジェット用のアカウントとキー",
  "Sprache, Start, Updates und Sicherung": "言語、起動、更新、バックアップ",
  "Medien und Fokus": "メディアと集中",
- "System und Daten": "システムとデータ"
+ "System und Daten": "システムとデータ",
+  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "Andrea Loroni 作の Crest をベースにしています。GPL-3.0 のオープンソース"
 }

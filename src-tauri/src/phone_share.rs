@@ -312,7 +312,7 @@ fn respond(stream: &mut TcpStream, status: &str, kind: &str, body: &[u8], head: 
     stream.flush()
 }
 
-const LOGO: &str = include_str!("../../assets/logo/crest-icon.svg");
+const LOGO: &str = include_str!("../../assets/logo/limbar-icon.svg");
 /// Images the page shows as a thumbnail, up to this size (the phone loads the whole file for it).
 const THUMB_MAX: u64 = 20 << 20;
 
@@ -417,7 +417,7 @@ fn page(share: &Share) -> String {
     format!(
         "<!doctype html><html lang=\"{lang}\" dir=\"{dir}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\
 <meta name=\"theme-color\" content=\"#0b0b0e\" media=\"(prefers-color-scheme: dark)\"><meta name=\"theme-color\" content=\"#f3f3f6\" media=\"(prefers-color-scheme: light)\">\
-<link rel=\"icon\" href=\"data:image/svg+xml,{icon}\"><title>{title} · Crest</title><style>{STYLE}</style></head><body><main>\
+<link rel=\"icon\" href=\"data:image/svg+xml,{icon}\"><title>{title} · Limbar</title><style>{STYLE}</style></head><body><main>\
 <header>{LOGO}<div>{from}<h1>{title}</h1><p class=\"total\">{count} · {total}</p></div></header>\
 <div class=\"list\">{rows}</div><p class=\"hint\">{hint}</p><footer>{WIFI}<span>{footer}</span></footer></main></body></html>",
         lang = escape(&text.lang),

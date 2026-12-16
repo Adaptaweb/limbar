@@ -1,3 +1,4 @@
+import { APP_NAME } from "../../lib/brand";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { WarningCircle } from "../../ui/iconset";
 import { design } from "../../design/design";
@@ -339,7 +340,7 @@ function TaskbarApps() {
 export function StartIconPick() {
   const { startIcon } = settings.use().taskbar;
   // Brand names stay as they are, as the Style row's button writes them.
-  const startLabel: Record<StartIcon, string> = { windows: "Windows", "windows-round": t("Windows, abgerundet"), crest: "Crest", dots: t("Punkte"), rocket: t("Rakete"), sparkle: t("Funkeln"), star: t("Stern") };
+  const startLabel: Record<StartIcon, string> = { windows: "Windows", "windows-round": t("Windows, abgerundet"), crest: APP_NAME, dots: t("Punkte"), rocket: t("Rakete"), sparkle: t("Funkeln"), star: t("Stern") };
   return (
     <div className="p-3">
       <StyleCards<StartIcon>
@@ -433,7 +434,7 @@ function TaskbarLook() {
   return (
     <Group id="settings-taskbar-look" title={t("Aussehen")}>
       <Row icon="style" label={t("Stil")} hint={t("Gilt für die ganze App; ändern unter Themen")}>
-        <Button onClick={() => nav.set({ tabId: "settings", section: "design" })}>{appDesign === "material" ? "Material" : "Crest"}</Button>
+        <Button onClick={() => nav.set({ tabId: "settings", section: "design" })}>{appDesign === "material" ? "Material" : APP_NAME}</Button>
       </Row>
       <Row icon="open_with" label={t("Position")} hint={t("Gilt für die Leiste auf jedem Bildschirm. Die Notch weicht dem Rand der Leiste aus. Start und die Bereiche von Windows öffnen sich weiter am Rand der Windows-Taskleiste")}>
         <Segmented<BarEdge>

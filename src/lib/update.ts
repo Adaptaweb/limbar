@@ -5,6 +5,7 @@ import { settings } from "../settings/store";
 import { build, dailyCount, fetchChangelog, updater, type ChangelogEntry, type UpdateHandle } from "../platform/services";
 import { isLinux, isNative } from "../platform/native";
 import { countCheck } from "./dailyCount";
+import { CREST_SERVICES } from "./brand";
 
 /*
  * Updates: check (anonymously, only the latest.json of the newest GitHub release), show the
@@ -29,7 +30,7 @@ export const update = createStore<{
   external: boolean;
   /** The last download or install failed; the update stays on offer. */
   installFailed: boolean;
-}>({ current: null, phase: "idle", version: null, progress: 0, checkedAt: null, notes: null, store: false, external: isLinux, installFailed: false });
+}>({ current: null, phase: "idle", version: null, progress: 0, checkedAt: null, notes: null, store: false, external: isLinux || !CREST_SERVICES, installFailed: false });
 
 let found: UpdateHandle | null = null;
 
@@ -37,7 +38,7 @@ export async function checkForUpdate() {
   // The notch keeps what it found, to install it later: the settings window asks it.
   if (!isNotchWindow) return askNotch({ kind: "checkUpdate" });
   // Store policy: the Store build never looks for updates anywhere else, not even on the automatic check.
-  if (isLinux || (await build.info()).store) return;
+  if (isLinux || !CREST_SERVICES || (await build.info()).store) return;
   const phase = update.get().phase;
   if (phase === "checking" || phase === "downloading") return;
   update.set((s) => ({ ...s, phase: "checking" }));
@@ -73,12 +74,12 @@ const EVERY = 4 * 60 * 60 * 1000;
 /** On start (slightly delayed to keep startup fast) and every 4 hours after that, if allowed. */
 export function startUpdateWatch() {
   void updater.current().then((current) => update.set((s) => ({ ...s, current })));
-  void build.info().then(({ store }) => update.set((s) => ({ ...s, store, external: store || isLinux })));
+  void build.info().then(({ store }) => update.set((s) => ({ ...s, store, external: store || isLinux || !CREST_SERVICES })));
   const auto = () => settings.get().updates.auto && void checkForUpdate();
   setTimeout(auto, 15_000);
   setInterval(auto, EVERY);
   // Never in the web demo or the showcase (no Tauri there) nor under the dev server.
-  if (!isNative || import.meta.env.DEV) return;
+  if (!isNative || import.meta.env.DEV || !CREST_SERVICES) return;
   const count = async () => {
     const day = await countCheck(settings.get().updates.count, counted.get().day, new Date(), dailyCount);
     if (day !== counted.get().day) counted.set({ day });

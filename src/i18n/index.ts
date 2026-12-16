@@ -1,4 +1,5 @@
 import { en } from "./en";
+import { branded, brandedDict } from "../lib/brand";
 import { createStore, type Store } from "../lib/store";
 import { backendText, localeFor, resolveLanguage, translate, type Dict, type Language, type LanguageSetting } from "./core";
 
@@ -14,7 +15,9 @@ export { LANGUAGES, LANGUAGE_NAMES, type Language, type LanguageSetting } from "
 // Every language but English is a chunk of its own, loaded when chosen.
 const loaders = import.meta.glob<Dict>(["./*.json", "!./en.json"], { import: "default" });
 
-let dict: Dict = en;
+const enShown = brandedDict(en);
+
+let dict: Dict = enShown;
 let fallback: Dict | null = null;
 
 /** The language in use. The roots re-render on a change (`language.use()`), so t() runs again everywhere. */
@@ -25,7 +28,8 @@ export function lang(): Language {
 }
 
 export function t(de: string, vars?: Record<string, string | number>): string {
-  return translate(de, vars, dict, fallback);
+  // An id shown as it is (German) has no entry to brand.
+  return translate(dict[de] || fallback?.[de] ? de : branded(de), vars, dict, fallback);
 }
 
 let reverse: { from: Dict; ids: Map<string, string> } | null = null;
@@ -34,7 +38,7 @@ let reverse: { from: Dict; ids: Map<string, string> } | null = null;
 export function english(shown: string): string {
   if (language.get() === "en") return shown;
   if (reverse?.from !== dict) reverse = { from: dict, ids: new Map(Object.entries(dict).map(([id, s]) => [s, id])) };
-  return en[reverse.ids.get(shown) ?? shown] ?? "";
+  return enShown[reverse.ids.get(shown) ?? shown] ?? "";
 }
 
 /**
@@ -43,8 +47,8 @@ export function english(shown: string): string {
  * can go; a dictionary that fails to load is left out.
  */
 export async function namesInEveryLanguage(keys: readonly string[]): Promise<Map<string, string[]>> {
-  const dicts = [en, ...(await Promise.all(Object.values(loaders).map((load) => load().catch((): Dict => ({})))))];
-  return new Map(keys.map((key) => [key, [...new Set([key, ...dicts.map((d) => d[key]).filter((s): s is string => !!s)])]]));
+  const dicts = [enShown, ...(await Promise.all(Object.values(loaders).map((load) => load().then(brandedDict, (): Dict => ({})))))];
+  return new Map(keys.map((key) => [key, [...new Set([branded(key), ...dicts.map((d) => d[key]).filter((s): s is string => !!s)])]]));
 }
 
 /** Locale for Intl (numbers, dates, weekdays). */
@@ -63,17 +67,17 @@ let ticket = 0;
 export async function applyLanguage(setting: LanguageSetting): Promise<void> {
   const next = resolveLanguage(setting, navigator.language);
   const mine = ++ticket;
-  let loaded: Dict = en;
+  let loaded: Dict = enShown;
   if (next !== "en") {
     try {
-      loaded = (await loaders[`./${next}.json`]?.()) ?? {};
+      loaded = brandedDict((await loaders[`./${next}.json`]?.()) ?? {});
     } catch {
       loaded = {}; // A chunk that fails to load leaves the English fallback.
     }
   }
   if (mine !== ticket) return; // A later choice won meanwhile.
   dict = loaded;
-  fallback = next === "en" || next === "de" ? null : en;
+  fallback = next === "en" || next === "de" ? null : enShown;
   document.documentElement.lang = next;
   document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
   language.set(next);

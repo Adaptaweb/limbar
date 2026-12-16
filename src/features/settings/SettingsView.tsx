@@ -39,6 +39,7 @@ import {
 import { design } from "../../design/design";
 import { content, fade, springs } from "../../design/motion";
 import { alarmSounds, playAlarm, type AlarmDuration } from "../../lib/sound";
+import { APP_NAME, CREST_SERVICES } from "../../lib/brand";
 import { createStore } from "../../lib/store";
 import { nav, navigate, settingsQuery } from "../../notch/nav";
 import { findTab, setupTab } from "../../notch/tabs";
@@ -171,7 +172,7 @@ const allPages: NavPage[] = [
   { id: "resources", label: "Ressourcen", icon: Gauge, hue: "teal" },
   { id: "taskbar-items", label: "Bildschirme", icon: Monitor, hue: "blue" },
   { id: "taskbar", label: "Alle Leisten", icon: SlidersHorizontal, hue: "pink" },
-  { id: "taskbar-crest", label: "Crest", icon: GearSix, hue: "slate" },
+  { id: "taskbar-crest", label: APP_NAME, icon: GearSix, hue: "slate" },
 ];
 /** The navigation shows one scope's pages: the notch's, with those of the whole app, the taskbar's, or Pomelo's. */
 type Scope = "notch" | "taskbar" | "pomelo";
@@ -644,15 +645,17 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
       {before && materialJump(before)}
       {shownPages.map(materialPage)}
       {/* Still the last item, the way people reach Andrea; its name wraps in the long languages. */}
-      <button
-        onClick={openBugReport}
-        aria-label={compact ? t("Fehler melden") : undefined}
-        title={compact ? t("Fehler melden") : t("Öffnet das Formular auf GitHub, mit deiner Crest-Version schon eingetragen")}
-        className={`pressable relative flex items-center rounded-full text-label-2 ${item}`}
-      >
-        <Bug size={20} weight="bold" className="relative shrink-0" style={iconColors ? { color: hueVar("rose") } : undefined} />
-        {!compact && <span className="relative">{t("Fehler melden")}</span>}
-      </button>
+      {CREST_SERVICES && (
+        <button
+          onClick={openBugReport}
+          aria-label={compact ? t("Fehler melden") : undefined}
+          title={compact ? t("Fehler melden") : t("Öffnet das Formular auf GitHub, mit deiner Crest-Version schon eingetragen")}
+          className={`pressable relative flex items-center rounded-full text-label-2 ${item}`}
+        >
+          <Bug size={20} weight="bold" className="relative shrink-0" style={iconColors ? { color: hueVar("rose") } : undefined} />
+          {!compact && <span className="relative">{t("Fehler melden")}</span>}
+        </button>
+      )}
     </>
   );
 
@@ -695,7 +698,7 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
           ) : scope === "taskbar" ? (
             <>
               {navPage !== page && <BackToCrest page={info} named={!material || !chrome} onBack={() => show("taskbar-crest")} />}
-              {page === "taskbar-crest" ? <CrestHub pages={pages} bug={!material} onOpen={show} onJump={jump} /> : <PageContent page={page} />}
+              {page === "taskbar-crest" ? <CrestHub pages={pages} bug={!material && CREST_SERVICES} onOpen={show} onJump={jump} /> : <PageContent page={page} />}
             </>
           ) : (
             <PageContent page={page} />
@@ -794,15 +797,17 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
               {before && crestJump(before)}
               {shownPages.map(crestPage)}
               {/* Not a page: opens GitHub's form, with this version filled in. */}
-              <button
-                onClick={openBugReport}
-                title={t("Öffnet das Formular auf GitHub, mit deiner Crest-Version schon eingetragen")}
-                className="pressable relative flex min-h-8 shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-start text-body text-label-3 transition-colors duration-150 hover:text-label-2"
-              >
-                <Bug size={15} weight="bold" className="relative shrink-0" style={iconColors ? { color: hueVar("rose") } : undefined} />
-                {/* Longer in some languages than the pages' names: it wraps rather than being cut. */}
-                <span className="relative leading-tight">{t("Fehler melden")}</span>
-              </button>
+              {CREST_SERVICES && (
+                <button
+                  onClick={openBugReport}
+                  title={t("Öffnet das Formular auf GitHub, mit deiner Crest-Version schon eingetragen")}
+                  className="pressable relative flex min-h-8 shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-start text-body text-label-3 transition-colors duration-150 hover:text-label-2"
+                >
+                  <Bug size={15} weight="bold" className="relative shrink-0" style={iconColors ? { color: hueVar("rose") } : undefined} />
+                  {/* Longer in some languages than the pages' names: it wraps rather than being cut. */}
+                  <span className="relative leading-tight">{t("Fehler melden")}</span>
+                </button>
+              )}
             </nav>
           </>
         )}
@@ -817,9 +822,9 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
 function BackToCrest({ page, named, onBack }: { page: NavPage; named: boolean; onBack: () => void }) {
   return (
     <div className="flex shrink-0 items-center gap-2">
-      <button onClick={onBack} aria-label={t("Zurück zu {name}", { name: "Crest" })} className="pressable pressable-fill flex h-8 items-center gap-1 rounded-full bg-fill-2 px-3 text-footnote font-medium text-label">
+      <button onClick={onBack} aria-label={t("Zurück zu {name}", { name: APP_NAME })} className="pressable pressable-fill flex h-8 items-center gap-1 rounded-full bg-fill-2 px-3 text-footnote font-medium text-label">
         <CaretLeft size={12} weight="bold" />
-        Crest
+        {APP_NAME}
       </button>
       {named && <h2 className="text-title font-semibold text-label">{pageName(page)}</h2>}
     </div>
@@ -1057,7 +1062,7 @@ function Updates() {
           <Switch label={t("Automatisch suchen")} checked={auto} onChange={(on) => updateSettings((cur) => ({ updates: { ...cur.updates, auto: on } }))} />
         </Row>
       )}
-      <CountRow />
+      {CREST_SERVICES && <CountRow />}
     </Group>
   );
 }
@@ -1130,6 +1135,7 @@ function Support() {
   const { store } = update.use();
   return (
     <Group title={t("Unterstützen")} id="settings-support">
+      {!CREST_SERVICES && <Row icon="info" label={t("Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0")} />}
       <Row icon="favorite" label={t("Crest unterstützen")} hint={t("Kostenlos und ohne Werbung. Spenden über GitHub Sponsors sind freiwillig")}>
         <Button onClick={openSponsors}>{t("Sponsern")}</Button>
       </Row>

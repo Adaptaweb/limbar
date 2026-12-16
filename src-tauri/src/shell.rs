@@ -9,7 +9,7 @@
 //! A tool's own shortcut opens the notch on that tool (`notch://tool`); the page closes it when that tool already shows.
 //!
 //! Crash log: panics and uncaught frontend errors are appended to crash.log in the app's log folder
-//! (%LOCALAPPDATA%\io.github.andrealo20.crest\logs, or data\logs in a portable copy), rolled to crash.old.log past 512 KB.
+//! (%LOCALAPPDATA%\io.github.adaptaweb.limbar\logs, or data\logs in a portable copy), rolled to crash.old.log past 512 KB.
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -51,7 +51,7 @@ struct Bound {
     launch: Vec<(Shortcut, String)>,
     /// The bar's Windows keys (taskbar/keys.rs) and the name of each.
     taskbar: Vec<(Shortcut, String)>,
-    /// The tray's "Open Crest" item, which shows the open shortcut.
+    /// The tray's "Open Limbar" item, which shows the open shortcut.
     tray_open: Option<MenuItem<Wry>>,
     /// Its text in the interface language ("" = English) and the shortcut shown after it.
     open_text: String,
@@ -59,7 +59,7 @@ struct Bound {
 }
 
 impl Bound {
-    /// The tray's "Open Crest" item with the text it now has, for `show_open` once the lock is free.
+    /// The tray's "Open Limbar" item with the text it now has, for `show_open` once the lock is free.
     fn tray_item(&self) -> Option<(MenuItem<Wry>, String)> {
         self.tray_open.clone().map(|item| (item, label_text(&self.open_text, &self.open_label)))
     }
@@ -123,7 +123,7 @@ fn parse(text: &str) -> Option<Shortcut> {
 }
 
 fn label_text(text: &str, label: &str) -> String {
-    let text = if text.is_empty() { "Open Crest" } else { text };
+    let text = if text.is_empty() { "Open Limbar" } else { text };
     if label.is_empty() { text.into() } else { format!("{text}\t{label}") }
 }
 
@@ -342,7 +342,7 @@ pub fn set_tray_open(app: &App, item: MenuItem<Wry>) {
     app.state::<Hotkeys>().0.lock().unwrap().tray_open = Some(item);
 }
 
-/// The "Open Crest" item in the interface language (lib.rs `tray_texts`).
+/// The "Open Limbar" item in the interface language (lib.rs `tray_texts`).
 pub fn set_open_text(app: &AppHandle, text: String) {
     let state = app.state::<Hotkeys>();
     let mut b = state.0.lock().unwrap();
@@ -370,7 +370,7 @@ pub fn init(app: &App) {
     b.open_label = DEFAULT_OPEN.into();
 }
 
-/// The tray's "Open Crest" text before the frontend has sent the saved shortcut.
+/// The tray's "Open Limbar" text before the frontend has sent the saved shortcut.
 pub fn default_open_label() -> String {
     label_text("", DEFAULT_OPEN)
 }

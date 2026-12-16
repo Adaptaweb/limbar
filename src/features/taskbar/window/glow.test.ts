@@ -32,6 +32,6 @@ test("the pixels are squares a pixel apart, on the same grid as the band's rows"
   assert.match(g, /repeating-linear-gradient\(to bottom, #000 0 3px, transparent 3px 4px\)/);
 });
 
-test("the pixels take Crest's own colours, the mark's, across the box", () => {
-  assert.equal(GLOW_COLOURS, "linear-gradient(to right, #ffc75f, #ff9a4d, #ff6b6b, #e0559e, #7b61ff)");
+test("the pixels take Limbar's own colours, lime to mint, across the box", () => {
+  assert.equal(GLOW_COLOURS, "linear-gradient(to right, #e6ff5c, #b6f22e, #7ee04a, #35d07f, #0fa968)");
 });

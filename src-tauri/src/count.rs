@@ -32,7 +32,8 @@ fn body() -> serde_json::Value {
 /// hourly check. A debug build never sends.
 #[tauri::command]
 pub async fn daily_count() -> bool {
-    if cfg!(debug_assertions) {
+    // The count is of Crest itself; this build is a modified version and never sends (src/lib/brand.ts).
+    if cfg!(debug_assertions) || crate::notices::OWN_APP != "io.github.andrealo20.crest" {
         return false;
     }
     let Ok(client) = reqwest::Client::builder().timeout(Duration::from_secs(15)).user_agent("Crest").build() else { return false };

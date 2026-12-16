@@ -1,3 +1,4 @@
+import { APP_NAME } from "../../lib/brand";
 import { ArrowCircleUp, Gift, X } from "../../ui/iconset";
 import { openOn } from "../../notch/nav";
 import { NOTICE_BUTTON as BUTTON, NoticeButton } from "../../notch/row/NoticeButton";
@@ -19,7 +20,7 @@ export function whatsNewNotice(news: NonNullable<WhatsNew>, max: number) {
       key: `whatsnew:${news.kind}:${news.version}`,
       icon: <Icon size={16} weight="fill" />,
       hue: "violet",
-      title: `Crest ${news.version}`,
+      title: `${APP_NAME} ${news.version}`,
       text: available ? t("Update verfügbar") : t("Neuerungen"),
       onOpen: open,
       hoverOpen: open,

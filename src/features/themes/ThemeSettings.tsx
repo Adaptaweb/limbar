@@ -1,3 +1,4 @@
+import { APP_NAME } from "../../lib/brand";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowCounterClockwise, WarningCircle } from "../../ui/iconset";
 import { Button, Group, Row, Segmented, Select, Slider, StyleCards, Switch, TextField } from "../../ui/controls";
@@ -107,7 +108,7 @@ function StyleChoice() {
         <div data-row-label>{t("Stil")}</div>
         <div data-row-hint>
           <span>{t("Formen, Farben, Symbole und Bewegung der ganzen App")}</span>
-          <span>Crest · Material</span>
+          <span>{APP_NAME} · Material</span>
         </div>
       </div>
       <div className="p-2">
@@ -117,7 +118,7 @@ function StyleChoice() {
           value={chosen}
           onChange={(design) => updateSettings((cur) => ({ themes: { ...cur.themes, design } }))}
           options={[
-            { value: "crest", label: "Crest", hint: t("Das gewohnte Aussehen"), preview: <CrestThumb file={file} /> },
+            { value: "crest", label: APP_NAME, hint: t("Das gewohnte Aussehen"), preview: <CrestThumb file={file} /> },
             { value: "material", label: "Material", hint: t("Farben aus dem Theme, weiche Formen"), preview: <MaterialThumb file={file} /> },
           ]}
         />

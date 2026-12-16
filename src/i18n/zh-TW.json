@@ -2530,5 +2530,6 @@
  "Konten und Schlüssel für die Widgets": "小工具使用的帳戶與金鑰",
  "Sprache, Start, Updates und Sicherung": "語言、啟動、更新與備份",
  "Medien und Fokus": "媒體與專注",
- "System und Daten": "系統與資料"
+ "System und Daten": "系統與資料",
+  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "以 Andrea Loroni 的 Crest 為基礎，採 GPL-3.0 開放原始碼"
 }
