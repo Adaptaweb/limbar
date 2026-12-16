@@ -8,6 +8,7 @@ import { CaretLeft, CaretRight, Plus } from "../../ui/iconset";
 import { clocks } from "../clocks/store";
 import { normalizeZones } from "../clocks/zones";
 import { WallpapersView } from "../wallpapers/WallpapersView";
+import { BatteryPicks } from "./BatteryPicks";
 import { BarStage, ItemFace } from "./BarStage";
 import { itemName } from "./itemName";
 import { moveItem, stepAcross, SYS_IDS, TOOL_BUTTONS, type BarItem, type Zone } from "./model";
@@ -176,6 +177,7 @@ function ItemPanel({ id }: { id: BarItem }) {
       {isWidget(id) && <Versions id={id} s={s} zones={valid} />}
       {isWidget(id) && <WidgetOptions id={id} />}
       {id === "unread" && <UnreadPicks />}
+      {id === "bluetooth" && <BatteryPicks />}
       {id === "sys:searchbox" && (
         <Row icon="auto_awesome" label={t("Farbige Pixel im Suchfeld")}>
           <Switch label={t("Farbige Pixel im Suchfeld")} checked={s.taskbar.searchGlow} onChange={(on) => setTaskbar({ searchGlow: on })} />

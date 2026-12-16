@@ -1026,6 +1026,12 @@ const SAMPLE_BT: BtDevice[] = [
   { id: "2", name: "MX Master 3S", categories: ["Input.Mouse"], connected: true, battery: null },
   { id: "3", name: "Xbox Wireless Controller", categories: ["Input.Gaming"], connected: false, battery: null },
 ];
+/** Device batteries in the dev server: a mouse charging, a keyboard asleep, and the headphones over Bluetooth. */
+const SAMPLE_BATTERIES: BtDevice[] = [
+  { id: "usb:mouse", name: "Mouse", categories: ["Input.Mouse"], connected: true, battery: 35, charging: true },
+  { id: "usb:keyboard", name: "Keyboard", categories: ["Input.Keyboard"], connected: true, battery: 62, asleep: true, ago: 780 },
+  ...SAMPLE_BT,
+];
 /** Scan now in the dev server: a system drive's root, the same at every level. */
 const SAMPLE_SCAN: DiskScan = {
   folders: [
@@ -1710,6 +1716,8 @@ export const taskbar = {
   wifiCancel: (): Promise<void> => (isNative ? invoke("taskbar_wifi_cancel") : Promise.resolve()),
   /** The Bluetooth page's paired devices, connected first, read once from Windows' device store (no radio search). */
   btDevices: (): Promise<BtDevice[]> => (isNative ? invoke<BtDevice[]>("taskbar_bt_devices") : Promise.resolve(SAMPLE_BT)),
+  /** Device batteries: the devices with a USB receiver Crest knows, asked now, then the paired Bluetooth ones. For the notch, the settings and the bars' batteries page. */
+  batteryDevices: (): Promise<BtDevice[]> => (isNative ? invoke<BtDevice[]>("taskbar_battery_devices") : Promise.resolve(SAMPLE_BATTERIES)),
   /** A paired device connected or left (`status://bt`, which Rust sends only while the Bluetooth alerts are on); returns the stop. */
   onBluetooth: (handler: () => void): (() => void) => {
     if (!isNative) return () => {};

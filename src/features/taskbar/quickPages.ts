@@ -73,12 +73,20 @@ export interface BtDevice {
   categories: string[];
   connected: boolean;
   battery: number | null;
+  /** Device batteries only (batteryDevices): charging now, as a device with a USB receiver says; Bluetooth never does. */
+  charging?: boolean;
+  /** Device batteries only: off or asleep with its receiver plugged in, `battery` the last one read. */
+  asleep?: boolean;
+  /** Device batteries only: seconds since `battery` was read, for one with a USB receiver. */
+  ago?: number | null;
+  /** Its place in the user's order, for one the user arranged (batteries.ts). */
+  place?: number;
 }
 
 /** What the Bluetooth page shows in place of its rows, or "list" when it lists them. */
 export type BtView = "off" | "loading" | "failed" | "empty" | "list";
 
-/** The page's view from the radio (null until read: the page opened from the Device batteries widget), the last read (null before the first) and whether the latest read failed. */
+/** The page's view from the radio (null until read), the last read (null before the first) and whether the latest read failed. */
 export function btView(on: boolean | null, devices: BtDevice[] | null, failed: boolean): BtView {
   if (on === null) return "loading";
   if (!on) return "off";
@@ -97,14 +105,50 @@ export function btRows(view: BtView, count: number): number {
   return view === "list" ? count : 1;
 }
 
-/** Device batteries: red at this or less. Crest cannot tell a device charging, and earbuds at 20 % last under an hour. */
+/** Device batteries: red at this or less, unless it says it is charging; earbuds at 20 % last under an hour. */
 export const BT_LOW = 20;
 /** The rings the `devices` version draws at most. */
 export const BT_RINGS = 4;
 export const btLow = (percent: number) => percent <= BT_LOW;
+/** Whether a device is drawn in red: low, awake and not charging. */
+export const btWarns = (d: BtDevice) => d.battery !== null && btLow(d.battery) && !d.charging && !d.asleep;
 
-/** The devices a Device batteries version draws: connected ones that report a battery; `lowest` the lowest alone, `devices` up to four lowest, by name so two levels crossing never swap rings. */
-export function btShown(list: readonly BtDevice[], version: "lowest" | "devices"): BtDevice[] {
-  const charged = list.filter((d) => d.connected && d.battery !== null).sort((a, b) => a.battery! - b.battery! || a.name.localeCompare(b.name));
-  return version === "lowest" ? charged.slice(0, 1) : charged.slice(0, BT_RINGS).sort((a, b) => a.name.localeCompare(b.name));
+/** Whether Device batteries has something to say of a device. */
+const btReports = (d: BtDevice) => d.connected && (d.battery !== null || d.asleep === true);
+
+/** The devices that report a battery in the user's order, the others after them by name. */
+export function btByPlace(list: readonly BtDevice[]): BtDevice[] {
+  const place = (d: BtDevice) => d.place ?? Number.MAX_SAFE_INTEGER;
+  return list.filter(btReports).sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name));
 }
+
+/**
+ * The devices a Device batteries version draws: connected ones that report a battery, those asleep after the others; `lowest` the lowest
+ * alone, `devices` up to four lowest, in the user's order and then by name, so two levels crossing never swap rings.
+ */
+export function btShown(list: readonly BtDevice[], version: "lowest" | "devices"): BtDevice[] {
+  const level = (d: BtDevice) => (d.asleep ? 200 : 0) + (d.battery ?? 101);
+  const charged = list.filter(btReports).sort((a, b) => level(a) - level(b) || a.name.localeCompare(b.name));
+  return version === "lowest"
+    ? charged.filter((d) => d.battery !== null).slice(0, 1)
+    : btByPlace(charged.slice(0, BT_RINGS));
+}
+
+/** What a device is, as a t() key, for the batteries page; null for one Windows gives no such category. */
+export function btKind(categories: readonly string[]): string | null {
+  const c = categories.join(" ").toLowerCase();
+  if (/headphone|headset/.test(c)) return "Kopfhörer";
+  if (c.includes("mouse")) return "Maus";
+  if (c.includes("keyboard")) return "Tastatur";
+  return /gam|joystick/.test(c) ? "Controller" : null;
+}
+
+/** The batteries page: a device's card and the room between two, CSS px. */
+export const BATTERY_CARD = 92, BATTERY_GAP = 8;
+/** The cards it shows before it scrolls. */
+const BATTERY_CARDS = 5;
+/** The height of `count` cards, or of the one line shown without any. */
+export const batteriesHeight = (count: number) => {
+  const n = Math.min(count, BATTERY_CARDS);
+  return n ? n * BATTERY_CARD + (n - 1) * BATTERY_GAP : 40;
+};

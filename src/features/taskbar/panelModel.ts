@@ -141,8 +141,8 @@ export type QuickChip = "saver" | "airplane" | "ethernet" | "mic" | "cast" | "ni
 export const quickChips = (s: { wired: boolean; mic: boolean }): QuickChip[] =>
   (["saver", "airplane", "ethernet", "mic", "cast", "night", "dnd", "access"] as const).filter((c) => (c === "ethernet" ? s.wired : c === "mic" ? s.mic : true));
 
-/** A page inside the quick panel: the Wi-Fi networks or the Bluetooth devices, opened by its tile's chevron, or the volume mixer. */
-export type QuickPage = "wifi" | "bluetooth" | "mixer";
+/** A page inside the quick panel: the Wi-Fi networks or the Bluetooth devices, opened by its tile's chevron, the volume mixer, or the devices' batteries, opened by their widget. */
+export type QuickPage = "wifi" | "bluetooth" | "mixer" | "batteries";
 /** A page's row, CSS px. */
 export const PAGE_ROW = 40;
 /** The rows a page shows before it scrolls. */
@@ -174,9 +174,9 @@ export const RECYCLE_SIZE = { w: 340, h: 272 };
 /** The panel a Windows button opens over the bar (the search box its field, the Recycle Bin its confirmation), so the button reads as expanded while it shows; null for the others. */
 export const sysPanel = (id: SysId): "search" | "recycle" | null => (id === "searchbox" ? "search" : id === "recycle" ? "recycle" : null);
 
-/** The page the quick panel keeps: none once the page's radio is gone (adapter removed), the same while it is only off or not read yet; the mixer whatever the radios read. */
+/** The page the quick panel keeps: none once the page's radio is gone (adapter removed), the same while it is only off or not read yet; the mixer and the batteries whatever the radios read. */
 export function pageAfter(page: QuickPage | null, quick: { wifi: boolean | null; bluetooth: boolean | null } | null): QuickPage | null {
-  if (page === null || (page !== "mixer" && quick !== null && quick[page] === null)) return null;
+  if (page === null || (page !== "mixer" && page !== "batteries" && quick !== null && quick[page] === null)) return null;
   return page;
 }
 

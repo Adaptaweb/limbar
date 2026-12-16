@@ -6,6 +6,7 @@ import { PART_IDS, partTool, type PartId } from "../../notch/row/parts.ts";
 import { TOOL_IDS } from "../../settings/tools.ts";
 import { folderKey, normalizeFolders, type Folder } from "./folderModel.ts";
 import { dropSlot } from "./panelModel.ts";
+import { normalizeBatteries, type BatteryPick } from "./batteries.ts";
 import { WHATSAPP, normalizeUnread } from "./unread.ts";
 
 /** The bar's zones. Physical, as the closed row's: left stays left in a right-to-left language. */
@@ -140,6 +141,8 @@ export interface TaskbarSettings {
   stock: string;
   /** What its line and its change span, in every version. */
   marketRange: MarketRange;
+  /** The devices of the Device batteries widget the user arranged, named or took off, in order; the closed row's part follows it too (batteries.ts). */
+  batteries: BatteryPick[];
   /** The apps the Unread widget counts, lower-case AppUserModelIDs in the order picked, three at most (unread.ts). */
   unread: string[];
   /** Folders of pinned apps; the apps stay in `pinned` (folderModel.ts). */
@@ -236,6 +239,7 @@ export const TASKBAR_DEFAULTS: TaskbarSettings = {
   coin: "BTC",
   stock: "AAPL",
   marketRange: "1d",
+  batteries: [],
   unread: [WHATSAPP],
   folders: [],
 };
@@ -404,6 +408,7 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     coin: CRYPTO_COINS.includes(s.coin as CryptoCoin) ? (s.coin as CryptoCoin) : d.coin,
     stock: stockSymbol(s.stock) ?? d.stock,
     marketRange: MARKET_RANGES.includes(s.marketRange as MarketRange) ? (s.marketRange as MarketRange) : d.marketRange,
+    batteries: normalizeBatteries(s.batteries),
     unread: normalizeUnread(s.unread, d.unread),
     folders: normalizeFolders(s.folders, pinned),
   };

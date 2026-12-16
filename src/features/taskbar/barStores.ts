@@ -72,7 +72,7 @@ export interface BarFeed {
   timeline: { events: { start: number; end: number; color: string }[]; hours: number[] | null };
   /** The picked apps with their notifications still in Windows' notification centre, in the order picked; null until Windows is read. */
   unread: UnreadApp[] | null;
-  /** The connected Bluetooth devices that report a battery, at most four, the lowest first: never the other paired devices' names. */
+  /** The connected devices that report a battery, at most four, as the user arranged them: never the other paired devices' names. */
   btDevices: BtDevice[];
   /** The CPU's and the GPU's temperature now and over the last 10 minutes (thermals.ts), or the fans, as the widget's version draws. */
   temps: { cpu: number | null; gpu: number | null; cpuLine: (number | null)[]; gpuLine: (number | null)[]; fans: Fans };

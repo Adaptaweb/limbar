@@ -563,7 +563,7 @@ export function TaskbarWindow() {
   /**
    * A widget opens its tool in the panel over it, or a panel of the bar's own (widgets.ts widgetPanel): the disk widget its drives, every
    * bar's clock, the time progress and the date Crest's Notices over its Calendar, the crypto widget its coin's week, Device batteries
-   * the quick panel's Bluetooth page. Unread opens the app under the pointer (`slot`) or the one in front. A
+   * the quick panel's batteries page. Unread opens the app under the pointer (`slot`) or the one in front. A
    * click on a key of its face (`key`) does what the key does, and so does every click on the microphone; a wallpaper step that fails
    * opens Wallpapers. The stopwatch's click starts or pauses it, Keep awake's turns it on until turned off or off. The timer opens the
    * Timer on its countdown, the exchange rate the Converter on its currencies. The weather of the clock's Time and
@@ -587,10 +587,10 @@ export function TaskbarWindow() {
     }
     const own = widgetPanel(id);
     if (own) {
-      // Not on the click that closes it, or the closing panel would turn into the drives, or to its Bluetooth page, as it fades. The
+      // Not on the click that closes it, or the closing panel would turn into the drives, or to its batteries page, as it fades. The
       // quick panel moved over from Stato's button turns to that page too (Stato's click turns it back).
       if (own === "disks" && panel.get()?.content.kind !== "disks") dropStaleScan();
-      if (own === "quick" && !closesPanel({ kind: own }, spanOf(button))) quickPage.set({ page: "bluetooth", rows: 1, extra: 0 });
+      if (own === "quick" && !closesPanel({ kind: own }, spanOf(button))) quickPage.set({ page: "batteries", rows: 1, extra: 0 });
       return togglePanel({ kind: own }, spanOf(button));
     }
     const tool = widgetTool(id);

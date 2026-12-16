@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { fade } from "../../../design/motion";
 import { t } from "../../../i18n";
 import { measureTabular, measureTabularInPage } from "../../../notch/row/measure";
-import { BtLowest, btLowestWidth, btSpoken } from "../../../notch/row/parts/BtPart";
+import { BT_ASLEEP, BtLowest, btLowestWidth, btSpoken } from "../../../notch/row/parts/BtPart";
 import { btIcon, type PowerState } from "../../../notch/row/status";
 import { STATUS_ICON } from "../../../notch/row/statusIcons";
 import { settings } from "../../../settings/store";
@@ -14,7 +14,7 @@ import { AppIcon } from "../../system/AppIcon";
 import { processMemory } from "../../system/format";
 import { ofShare, schemeColor } from "../../system/levels";
 import { variantOf, type WidgetVariants } from "../model";
-import { btLow, btShown, type BtDevice } from "../quickPages";
+import { btShown, btWarns, type BtDevice } from "../quickPages";
 import { batteryGlyph } from "../statusModel";
 import { appFigure, batteryLit, needleAngle, type TopApp } from "../systemWidgets";
 import { FanReadings, NetLine, fanReadings, fansWidth, netLineWidth, tempsBody } from "./ReadingFaces";
@@ -189,9 +189,9 @@ export function systemPart(id: "processes" | "battery" | "temps", ctx: WidgetCon
   return { node: <BatteryFace power={p} version={v} percent={percent} />, width: batteryFaceWidth(v, p.charging, percent) };
 }
 
-const RING = 22, RING_GAP = 4, RING_ICON = 11;
+const RING = 22, RING_GAP = 4, RING_ICON = 11, RING_BOLT = 9;
 
-/** Each device as the Battery widget's ring with its icon inside, by name; red at 20 % or less. A ring arriving or leaving fades. */
+/** Each device as the Battery widget's ring with its icon inside; red at 20 % or less, a bolt at its corner while charging, faint while off or asleep. A ring arriving or leaving fades. */
 function BtRings({ list }: { list: BtDevice[] }) {
   return (
     <span className="flex shrink-0 items-center" style={{ gap: RING_GAP }} role="img" aria-label={btSpoken(list)}>
@@ -201,15 +201,16 @@ function BtRings({ list }: { list: BtDevice[] }) {
           return (
             <motion.span
               key={d.id}
-              className={`grid shrink-0 place-items-center ${btLow(d.battery ?? 0) ? "text-red" : "text-label"}`}
+              className={`grid shrink-0 place-items-center ${btWarns(d) ? "text-red" : "text-label"}`}
               initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: fade }}
+              animate={{ opacity: d.asleep ? BT_ASLEEP : 1, transition: fade }}
               exit={{ opacity: 0, transition: fade }}
             >
               <span className="col-start-1 row-start-1 flex">
                 <Ring percent={d.battery} label={false} />
               </span>
               <Icon size={RING_ICON} weight="regular" className="col-start-1 row-start-1" aria-hidden />
+              {d.charging && <Lightning size={RING_BOLT} weight="fill" className="col-start-1 row-start-1 self-end justify-self-end" aria-hidden />}
             </motion.span>
           );
         })}
@@ -227,7 +228,7 @@ export function bluetoothPart(ctx: WidgetContext): Body | null {
   const list = btShown(ctx.feed.btDevices, v);
   if (!list.length) return null;
   const tip = btSpoken(list);
-  return v === "lowest" ? { node: <BtLowest device={list[0]} />, width: btLowestWidth(), tip } : { node: <BtRings list={list} />, width: ringsWidth(list.length), tip };
+  return v === "lowest" ? { node: <BtLowest device={list[0]} />, width: btLowestWidth(list[0]), tip } : { node: <BtRings list={list} />, width: ringsWidth(list.length), tip };
 }
 
 /** The Hardware widget's line of the network's download and upload; null draws its dials, which then hold download and upload. */

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { BellSimpleSlash, CaretRight, Microphone, MicrophoneSlash, Monitor, Moon, SlidersHorizontal, User } from "../../../ui/iconset";
 import { content } from "../../../design/motion";
@@ -12,6 +12,7 @@ import { quickLayout, quickPage } from "../panel";
 import { PAGE_MAX_ROWS, pageAfter, quickChips, type QuickChip, type QuickPage } from "../panelModel";
 import { barStatus } from "../status";
 import { wifiTile } from "../statusModel";
+import { BatteriesPage } from "./BatteriesPage";
 import { BluetoothPage } from "./BluetoothPage";
 import { MixerPage } from "./MixerPage";
 import { away } from "./QuickPage";
@@ -59,13 +60,19 @@ export default function QuickPanel() {
   useLayoutEffect(() => {
     quickLayout.set({ radios, brightness, list, chips: chips.length });
   }, [radios, brightness, list, chips.length]);
-  useLayoutEffect(
-    () => () => {
-      quickLayout.set({ ...quickLayout.get(), list: 0 });
-      quickPage.set(null);
-    },
-    [],
-  );
+  // Once the panel is really gone: StrictMode unmounts and mounts it again at once, which must not lose the page it opened on.
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      queueMicrotask(() => {
+        if (mounted.current) return;
+        quickLayout.set({ ...quickLayout.get(), list: 0 });
+        quickPage.set(null);
+      });
+    };
+  }, []);
   // A page whose radio is gone (adapter removed) goes back to the main page.
   useEffect(() => {
     if (page && pageAfter(page.page, quick) === null) quickPage.set(null);
@@ -88,6 +95,8 @@ export default function QuickPanel() {
           <WifiPage on={quick?.wifi === true} job={job} />
         ) : page?.page === "bluetooth" ? (
           <BluetoothPage on={quick === null ? null : quick.bluetooth === true} job={job} />
+        ) : page?.page === "batteries" ? (
+          <BatteriesPage />
         ) : page?.page === "mixer" ? (
           <MixerPage />
         ) : (

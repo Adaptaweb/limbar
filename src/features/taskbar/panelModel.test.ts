@@ -168,6 +168,7 @@ test("a page goes back to the panel when its radio is gone, and stays while it i
   assert.equal(pageAfter("bluetooth", null), "bluetooth"); // the radios are not read yet
   assert.equal(pageAfter(null, { wifi: true, bluetooth: true }), null);
   assert.equal(pageAfter("mixer", { wifi: null, bluetooth: null }), "mixer");
+  assert.equal(pageAfter("batteries", { wifi: null, bluetooth: null }), "batteries");
 });
 
 test("the six tools on saved stores and the Converter open in the panel too, the notch-only ones and Find on screen in the notch", () => {

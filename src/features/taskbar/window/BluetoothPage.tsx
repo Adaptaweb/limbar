@@ -11,7 +11,7 @@ import { QuickPageFrame, away } from "./QuickPage";
 
 /**
  * The quick panel's Bluetooth page: the paired devices, connected first with their battery, each opening Bluetooth in Settings. `on` is
- * null until the radios are read: opened from the Device batteries widget, the panel mounts fresh and has not read them yet.
+ * null until the radios are read.
  */
 export function BluetoothPage({ on, job }: { on: boolean | null; job: SwitchJob }) {
   const [devices, setDevices] = useState<BtDevice[] | null>(null);

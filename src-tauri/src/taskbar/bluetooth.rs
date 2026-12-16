@@ -1,14 +1,14 @@
 //! The quick panel's Bluetooth page: the paired devices, with their connection and battery, from the same read of Windows'
 //! device store the status alerts use (sysevents.rs `BT_PAIRED`). Never a watcher on association endpoints, which kept the
-//! radio searching for devices and broke Bluetooth audio on some PCs (issue #48). Bars call it for the page, and the notch for the
-//! Device batteries widget's source and the closed row's part; no other window (`bar::from_bar`).
+//! radio searching for devices and broke Bluetooth audio on some PCs (issue #48). Bars call it for the page; no other window (`bar::from_bar`).
+//! `taskbar_battery_devices` adds the devices with a USB receiver (usb_batteries.rs) for the Device batteries widget.
 
 use serde::Serialize;
 use tauri::WebviewWindow;
 use windows::core::{GUID, HSTRING};
 use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationKind};
 
-use super::bar;
+use super::{bar, usb_batteries};
 use crate::sysevents;
 
 /// One row of the page.
@@ -47,28 +47,62 @@ fn rows(list: Vec<(BtRow, Option<GUID>)>) -> Vec<BtRow> {
 /// The paired devices, read once from the device store (no watcher, no radio search); the battery only for connected ones.
 #[tauri::command]
 pub async fn taskbar_bt_devices(window: WebviewWindow) -> Result<Vec<BtRow>, String> {
-    // The notch reads the list too, for the Device batteries widget's source and the closed row's part.
-    if window.label() != "notch" {
+    bar::from_bar(&window)?;
+    crate::quick::blocking(paired).await.map_err(|_| "failed".to_string())?
+}
+
+/// A device of the Device batteries widget.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct BatteryRow {
+    #[serde(flatten)]
+    device: BtRow,
+    charging: bool,
+    /// Off or asleep, with its receiver plugged in: `battery` is the last one read, if any.
+    asleep: bool,
+    /// Seconds since `battery` was read, for a device with a USB receiver.
+    ago: Option<u64>,
+}
+
+/// The known USB receivers' devices, then the paired ones: for the notch, which feeds the widget and the closed row's part, for the
+/// settings, which list them to choose from, and for the page a bar opens from the widget.
+#[tauri::command]
+pub async fn taskbar_battery_devices(window: WebviewWindow) -> Result<Vec<BatteryRow>, String> {
+    if !matches!(window.label(), "notch" | "settings") {
         bar::from_bar(&window)?;
     }
-    crate::quick::blocking(|| {
-        let all = DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(&HSTRING::from(sysevents::BT_PAIRED), &sysevents::bt_props(), DeviceInformationKind::Device)
-            .and_then(|op| op.join())
-            .map_err(|_| "failed".to_string())?;
-        // A device whose read fails is left out.
-        let list = all
-            .into_iter()
-            .filter_map(|d| {
-                let id = d.Id().ok()?.to_string();
-                let (connected, dev) = sysevents::read_device(&d)?;
-                let battery = if connected { sysevents::battery(&dev.address, dev.container) } else { None };
-                Some((BtRow { id, name: dev.name, categories: dev.categories, connected, battery }, dev.container))
-            })
-            .collect();
-        Ok(rows(list))
-    })
-    .await
-    .map_err(|_| "failed".to_string())?
+    crate::quick::blocking(|| with_usb(usb_batteries::read(), paired())).await.map_err(|_| "failed".to_string())?
+}
+
+/// A PC without Bluetooth still has its receivers.
+fn with_usb(usb: Vec<usb_batteries::UsbBattery>, paired: Result<Vec<BtRow>, String>) -> Result<Vec<BatteryRow>, String> {
+    let paired = match paired {
+        Err(e) if usb.is_empty() => return Err(e),
+        list => list.unwrap_or_default(),
+    };
+    let usb = usb.into_iter().map(|u| BatteryRow {
+        device: BtRow { id: u.id.into(), name: u.name.into(), categories: vec![u.category.into()], connected: true, battery: u.percent },
+        charging: u.charging,
+        asleep: u.asleep,
+        ago: u.ago,
+    });
+    Ok(usb.chain(paired.into_iter().map(|device| BatteryRow { device, charging: false, asleep: false, ago: None })).collect())
+}
+
+fn paired() -> Result<Vec<BtRow>, String> {
+    let all = DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(&HSTRING::from(sysevents::BT_PAIRED), &sysevents::bt_props(), DeviceInformationKind::Device)
+        .and_then(|op| op.join())
+        .map_err(|_| "failed".to_string())?;
+    // A device whose read fails is left out.
+    let list = all
+        .into_iter()
+        .filter_map(|d| {
+            let id = d.Id().ok()?.to_string();
+            let (connected, dev) = sysevents::read_device(&d)?;
+            let battery = if connected { sysevents::battery(&dev.address, dev.container) } else { None };
+            Some((BtRow { id, name: dev.name, categories: dev.categories, connected, battery }, dev.container))
+        })
+        .collect();
+    Ok(rows(list))
 }
 
 #[cfg(test)]
@@ -99,5 +133,14 @@ mod tests {
         let g = GUID::from_u128(2);
         let list = rows(vec![(row("x", "Pods", true, None), Some(g)), (row("y", "Pods", false, Some(40)), Some(g))]);
         assert_eq!(list, [BtRow { id: "x".into(), name: "Pods".into(), categories: vec![], connected: true, battery: Some(40) }]);
+    }
+
+    #[test]
+    fn the_usb_devices_come_first_and_need_no_bluetooth() {
+        let usb = || vec![usb_batteries::UsbBattery { id: "usb:g733", name: "G733", category: "Audio.Headset", percent: Some(60), charging: false, asleep: true, ago: Some(90) }];
+        let list = with_usb(usb(), Ok(vec![row("a", "Mouse", true, Some(40))])).unwrap();
+        assert_eq!(list.iter().map(|r| (r.device.id.as_str(), r.device.battery, r.asleep)).collect::<Vec<_>>(), [("usb:g733", Some(60), true), ("a", Some(40), false)]);
+        assert_eq!(with_usb(usb(), Err("failed".into())).unwrap().len(), 1);
+        assert_eq!(with_usb(vec![], Err("failed".into())), Err("failed".into()));
     }
 }

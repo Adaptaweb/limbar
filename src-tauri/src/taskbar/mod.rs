@@ -34,6 +34,7 @@ pub(crate) mod tasks;
 pub(crate) mod toggles;
 pub(crate) mod tray;
 pub(crate) mod traywire;
+mod usb_batteries;
 pub(crate) mod widgets;
 pub(crate) mod wifi;
 

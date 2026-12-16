@@ -9,11 +9,12 @@ import { variantOf } from "./model";
 import { btShown } from "./quickPages";
 import { useSlice } from "./slice";
 
-/** The connected devices that report a battery, at most four, in the feed's btDevices slice: never the other paired devices' names. */
+/** The connected devices that report a battery, at most four, in the feed's btDevices slice: never the other paired devices' names, nor those the user took off. */
 export function BluetoothSource(): null {
   const list = useBtBatteries(true);
   // Before the first read (and after each rest) the bar keeps what it shows rather than its icon.
-  useSlice("btDevices", list ? btShown(list, "devices") : barFeed.get().btDevices);
+  // Without how long ago each was read, which changes every time and which only the batteries page shows.
+  useSlice("btDevices", list ? btShown(list, "devices").map(({ ago: _, ...d }) => d) : barFeed.get().btDevices);
   return null;
 }
 
