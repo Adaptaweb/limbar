@@ -21,6 +21,8 @@
   &nbsp;·&nbsp;
   <a href="#-fondos-de-pantalla-en-movimiento"><b>Fondos en movimiento</b></a>
   &nbsp;·&nbsp;
+  <a href="#widgets-con-un-clic"><b>Widgets</b></a>
+  &nbsp;·&nbsp;
   <a href="#instalación"><b>Instalación</b></a>
   &nbsp;·&nbsp;
   <a href="#basado-en-crest"><b>Basado en Crest</b></a>
@@ -68,12 +70,42 @@ Cada monitor tiene su propia barra. Desde **Configuración → Barra de tareas**
 
 Se elige en **Configuración → Barra de tareas → Fondo de pantalla**: escoge la pantalla arriba y su video debajo.
 
+<p align="center">
+  <img src="docs/limbar/gif-fondo.gif" alt="Un fondo de lluvia en movimiento detrás de la barra de Limbar" width="800" />
+</p>
+
 ### Baterías de tus dispositivos
 
 El widget de baterías muestra el ratón, el teclado, los audífonos y el mando, tanto por Bluetooth como por receptor USB (por ejemplo, teclados AULA o mandos GameSir con su adaptador). Tú eliges qué dispositivos ver y en qué orden. Un clic abre una página con el detalle de cada uno: tipo, conexión, porcentaje, si está cargando, si la batería está baja o si está apagado, y hace cuánto se leyó por última vez.
 
 <p align="center">
+  <img src="docs/limbar/gif-baterias.gif" alt="Un clic en el widget de baterías abre la lista de dispositivos" width="800" />
+</p>
+
+<p align="center">
   <img src="docs/limbar/baterias.png" alt="Página de baterías de dispositivos" width="720" />
+</p>
+
+### Widgets con un clic
+
+Cada widget de la barra se abre con un clic y se cierra con otro.
+
+**Uso de IA.** Los anillos muestran cuánto llevas gastado de tus servicios de IA (en la imagen, Claude, ChatGPT y OpenRouter). Al abrirlos ves el uso de la sesión y de la semana, cuándo se reinician, a qué hora llegarás al límite a tu ritmo actual y lo que llevas gastado hoy y en 7 días.
+
+<p align="center">
+  <img src="docs/limbar/gif-ia.gif" alt="El widget de uso de IA con Claude, ChatGPT y OpenRouter" width="800" />
+</p>
+
+**Clima.** La temperatura en la barra; al abrirlo, el tiempo de ahora, las próximas horas y los próximos 7 días, con viento, humedad, lluvia, amanecer y atardecer.
+
+<p align="center">
+  <img src="docs/limbar/gif-clima.gif" alt="El widget del clima con el pronóstico por horas y por días" width="800" />
+</p>
+
+**Calendario.** La fecha en la barra; al abrirla, el mes y tus eventos. Se conecta a Google, Outlook o iCloud con un enlace ICS o una cuenta CalDAV, y solo lee.
+
+<p align="center">
+  <img src="docs/limbar/gif-calendario.gif" alt="El widget de fecha abre el calendario del mes" width="800" />
 </p>
 
 ### La notch, en su propia pestaña
