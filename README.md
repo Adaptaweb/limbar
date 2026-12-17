@@ -5,7 +5,7 @@
 <h1 align="center">Limbar</h1>
 
 <p align="center">
-  <b>Una barra de tareas propia para Windows, una por pantalla, con notch opcional, widgets y fondos en movimiento.</b>
+  <b>Una barra de tareas propia para Windows, una por pantalla, con fondos de pantalla en movimiento, notch opcional y widgets.</b>
 </p>
 
 <p align="center">
@@ -19,6 +19,8 @@
   &nbsp;·&nbsp;
   <a href="#qué-trae"><b>Qué trae</b></a>
   &nbsp;·&nbsp;
+  <a href="#-fondos-de-pantalla-en-movimiento"><b>Fondos en movimiento</b></a>
+  &nbsp;·&nbsp;
   <a href="#instalación"><b>Instalación</b></a>
   &nbsp;·&nbsp;
   <a href="#basado-en-crest"><b>Basado en Crest</b></a>
@@ -30,7 +32,7 @@
 
 ## Qué es
 
-Limbar reemplaza la barra de tareas de Windows por una propia: más limpia, configurable pieza a pieza y pensada para varios monitores. Cada pantalla tiene su barra, con sus propios elementos, tamaño y fondo de pantalla. Arriba de la pantalla puede vivir una notch al estilo Dynamic Island, que se activa o se apaga con un interruptor.
+Limbar reemplaza la barra de tareas de Windows por una propia: más limpia, configurable pieza a pieza y pensada para varios monitores. Cada pantalla tiene su barra, con sus propios elementos, tamaño y fondo de pantalla. Detrás de los iconos, cada pantalla puede tener **su propio fondo de video en movimiento**, sin programas extra. Arriba de la pantalla puede vivir una notch al estilo Dynamic Island, que se activa o se apaga con un interruptor.
 
 Es una versión modificada de [Crest](https://github.com/andrealo20/crest) de Andrea Loroni, de código abierto bajo la GPL-3.0. Limbar se centra en la barra de tareas y en el uso con varias pantallas.
 
@@ -53,6 +55,18 @@ Cada monitor tiene su propia barra. Desde **Configuración → Barra de tareas**
 <p align="center">
   <img src="docs/limbar/barra-secundaria.png" alt="La barra de la pantalla secundaria con sus propios widgets" />
 </p>
+
+### 🎬 Fondos de pantalla en movimiento
+
+**Pon un video como fondo de escritorio, sin instalar nada más.** Limbar reproduce el video él mismo, detrás de los iconos del escritorio, sin Wallpaper Engine, Lively ni Screen+.
+
+- **Un video distinto en cada pantalla**, o el mismo en todas.
+- Archivos `.mp4`, `.m4v` y `.mov`, ajustados a la pantalla (llenar o encajar).
+- **Decodificado en la tarjeta gráfica** (Media Foundation y Direct3D 11): casi no usa procesador.
+- **Se pausa solo** cuando una ventana tapa esa pantalla, con el portátil a batería y con el PC bloqueado; vuelve a moverse al despejarse.
+- Si un video no se puede reproducir, queda la imagen de fondo de Windows.
+
+Se elige en **Configuración → Barra de tareas → Fondo de pantalla**: escoge la pantalla arriba y su video debajo.
 
 ### Baterías de tus dispositivos
 
@@ -81,10 +95,6 @@ La configuración tiene cuatro pestañas: **Barra de tareas**, **Notch**, **Toda
 <p align="center">
   <img src="docs/limbar/ajustes-limbar.png" alt="La pestaña Limbar con las demás secciones" />
 </p>
-
-### Fondos en movimiento
-
-Fondos de video en cada pantalla, detrás de los iconos del escritorio, sin depender de programas externos. Se pausan solos cuando una ventana tapa la pantalla.
 
 ### Se actualiza sola
 
