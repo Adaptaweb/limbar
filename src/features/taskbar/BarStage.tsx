@@ -100,7 +100,7 @@ function StatusFace({ height, size: icon }: { height: number; size: number }) {
 }
 
 /** The picked monitor's wallpaper as a small picture: the collection's thumbnail, else the file's, or its video's. */
-function useWallPicture(monitor: string | null): string | null {
+export function useWallPicture(monitor: string | null): string | null {
   const { live } = settings.use().wallpapers;
   const now = useWallNow();
   const screen = now?.screens.find((s) => (monitor === null ? s.primary : s.monitor === monitor)) ?? screenOf(now, null);

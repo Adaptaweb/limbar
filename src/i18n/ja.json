@@ -2546,5 +2546,18 @@
  "Sprache, Start, Updates und Sicherung": "言語、起動、更新、バックアップ",
  "Medien und Fokus": "メディアと集中",
  "System und Daten": "システムとデータ",
-  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "Andrea Loroni 作の Crest をベースにしています。GPL-3.0 のオープンソース"
+  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "Andrea Loroni 作の Crest をベースにしています。GPL-3.0 のオープンソース",
+  "Auf jedem Bildschirm": "すべての画面",
+  "Die Notch ist aus: nur die Leiste und ihr Bereich": "ノッチはオフ:バーとそのパネルのみ",
+  "Eine neue Version wird geladen, installiert und Crest startet neu. Aus: nur Bescheid geben": "新しいバージョンをダウンロードしてインストールし、Crest を再起動します。オフ:通知のみ",
+  "Folgt dem Mauszeiger": "ポインターに追従",
+  "Form und Größe": "形とサイズ",
+  "Selbst installieren": "自動でインストール",
+  "Was die Werkzeuge zeigen und können": "ツールの表示と機能",
+  "Timer, Wecker und Fokus": "タイマー、アラーム、集中",
+  "Chat und Nutzung der KI-Dienste": "AI サービスのチャットと使用量",
+  "Mitteilungen von Windows und Ruhezeiten": "Windows の通知とおやすみ時間",
+  "Erweiterungen von anderen": "他者による拡張機能",
+  "Prozessor, Speicher und Netz": "プロセッサー、メモリ、ネットワーク",
+  "Vollbild, Tastenkürzel und Maus": "全画面、ショートカット、マウス"
 }

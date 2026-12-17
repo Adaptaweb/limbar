@@ -2546,5 +2546,18 @@
  "Sprache, Start, Updates und Sicherung": "اللغة وبدء التشغيل والتحديثات والنسخ الاحتياطي",
  "Medien und Fokus": "الوسائط والتركيز",
  "System und Daten": "النظام والبيانات",
-  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "مبني على Crest من Andrea Loroni، مفتوح المصدر برخصة GPL-3.0"
+  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "مبني على Crest من Andrea Loroni، مفتوح المصدر برخصة GPL-3.0",
+  "Auf jedem Bildschirm": "على كل شاشة",
+  "Die Notch ist aus: nur die Leiste und ihr Bereich": "النتوء متوقف: الشريط ولوحته فقط",
+  "Eine neue Version wird geladen, installiert und Crest startet neu. Aus: nur Bescheid geben": "يُنزَّل الإصدار الجديد ويُثبَّت ثم يُعاد تشغيل Crest. إيقاف: الإعلام فقط",
+  "Folgt dem Mauszeiger": "يتبع المؤشر",
+  "Form und Größe": "الشكل والحجم",
+  "Selbst installieren": "التثبيت تلقائيًا",
+  "Was die Werkzeuge zeigen und können": "ما تعرضه الأدوات وما تفعله",
+  "Timer, Wecker und Fokus": "المؤقت والمنبهات والتركيز",
+  "Chat und Nutzung der KI-Dienste": "الدردشة واستخدام خدمات الذكاء الاصطناعي",
+  "Mitteilungen von Windows und Ruhezeiten": "إشعارات Windows وساعات الهدوء",
+  "Erweiterungen von anderen": "إضافات من آخرين",
+  "Prozessor, Speicher und Netz": "المعالج والذاكرة والشبكة",
+  "Vollbild, Tastenkürzel und Maus": "ملء الشاشة والاختصارات والفأرة"
 }

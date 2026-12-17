@@ -2545,5 +2545,18 @@
  "Sprache, Start, Updates und Sicherung": "Мова, запуск, оновлення та резервна копія",
  "Medien und Fokus": "Медіа та фокус",
  "System und Daten": "Система та дані",
-  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "На основі Crest, автор Andrea Loroni, відкритий код за ліцензією GPL-3.0"
+  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "На основі Crest, автор Andrea Loroni, відкритий код за ліцензією GPL-3.0",
+  "Auf jedem Bildschirm": "На кожному екрані",
+  "Die Notch ist aus: nur die Leiste und ihr Bereich": "Виріз вимкнено: лише панель і її область",
+  "Eine neue Version wird geladen, installiert und Crest startet neu. Aus: nur Bescheid geben": "Нова версія завантажується, встановлюється, і Crest перезапускається. Вимк.: лише повідомити",
+  "Folgt dem Mauszeiger": "Слідує за вказівником",
+  "Form und Größe": "Форма і розмір",
+  "Selbst installieren": "Встановлювати самостійно",
+  "Was die Werkzeuge zeigen und können": "Що показують і вміють інструменти",
+  "Timer, Wecker und Fokus": "Таймер, будильники і фокус",
+  "Chat und Nutzung der KI-Dienste": "Чат і використання ШІ-сервісів",
+  "Mitteilungen von Windows und Ruhezeiten": "Сповіщення Windows і тихі години",
+  "Erweiterungen von anderen": "Розширення від інших",
+  "Prozessor, Speicher und Netz": "Процесор, пам'ять і мережа",
+  "Vollbild, Tastenkürzel und Maus": "Повний екран, сполучення клавіш і миша"
 }

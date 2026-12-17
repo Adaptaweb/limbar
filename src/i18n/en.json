@@ -2546,5 +2546,18 @@
  "Sprache, Start, Updates und Sicherung": "Language, startup, updates and backup",
  "Medien und Fokus": "Media and focus",
  "System und Daten": "System and data",
-  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "Based on Crest by Andrea Loroni, open source under the GPL-3.0"
+  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "Based on Crest by Andrea Loroni, open source under the GPL-3.0",
+  "Auf jedem Bildschirm": "On every screen",
+  "Die Notch ist aus: nur die Leiste und ihr Bereich": "The notch is off: only the bar and its panel",
+  "Eine neue Version wird geladen, installiert und Crest startet neu. Aus: nur Bescheid geben": "A new version downloads, installs and Crest restarts. Off: only let you know",
+  "Folgt dem Mauszeiger": "Follows the pointer",
+  "Form und Größe": "Shape and size",
+  "Selbst installieren": "Install on its own",
+  "Was die Werkzeuge zeigen und können": "What the tools show and do",
+  "Timer, Wecker und Fokus": "Timer, alarms and focus",
+  "Chat und Nutzung der KI-Dienste": "Chat and usage of the AI services",
+  "Mitteilungen von Windows und Ruhezeiten": "Windows notifications and quiet hours",
+  "Erweiterungen von anderen": "Extensions by others",
+  "Prozessor, Speicher und Netz": "Processor, memory and network",
+  "Vollbild, Tastenkürzel und Maus": "Full screen, shortcuts and mouse"
 }

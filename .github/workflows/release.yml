@@ -6,9 +6,8 @@ name: Release
 # The release stays a prerelease, which the updater's releases/latest skips, until SHA256SUMS is up; a run that fails
 # before that leaves the previous version as the latest, and the next push builds this one again.
 # Pushes without a version bump only run the check and stop.
+# Limbar publishes its releases from a PC with scripts/release.mjs (its own signing key), so here the workflow only runs by hand.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

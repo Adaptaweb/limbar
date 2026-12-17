@@ -5,11 +5,11 @@ import { settings } from "../settings/store";
 import { build, dailyCount, fetchChangelog, updater, type ChangelogEntry, type UpdateHandle } from "../platform/services";
 import { isLinux, isNative } from "../platform/native";
 import { countCheck } from "./dailyCount";
-import { CREST_SERVICES } from "./brand";
+import { CREST_SERVICES, OWN_UPDATES } from "./brand";
 
 /*
  * Updates: check (anonymously, only the latest.json of the newest GitHub release), show the
- * version, download + install only on click. Signed: the app only installs updates with a
+ * version, then download + install on its own (settings.updates.install) or on click. Signed: the app only installs updates with a
  * valid signature (key in tauri.conf.json → plugins.updater.pubkey).
  */
 
@@ -30,7 +30,7 @@ export const update = createStore<{
   external: boolean;
   /** The last download or install failed; the update stays on offer. */
   installFailed: boolean;
-}>({ current: null, phase: "idle", version: null, progress: 0, checkedAt: null, notes: null, store: false, external: isLinux || !CREST_SERVICES, installFailed: false });
+}>({ current: null, phase: "idle", version: null, progress: 0, checkedAt: null, notes: null, store: false, external: isLinux || !OWN_UPDATES, installFailed: false });
 
 let found: UpdateHandle | null = null;
 
@@ -38,7 +38,7 @@ export async function checkForUpdate() {
   // The notch keeps what it found, to install it later: the settings window asks it.
   if (!isNotchWindow) return askNotch({ kind: "checkUpdate" });
   // Store policy: the Store build never looks for updates anywhere else, not even on the automatic check.
-  if (isLinux || !CREST_SERVICES || (await build.info()).store) return;
+  if (isLinux || !OWN_UPDATES || (await build.info()).store) return;
   const phase = update.get().phase;
   if (phase === "checking" || phase === "downloading") return;
   update.set((s) => ({ ...s, phase: "checking" }));
@@ -50,6 +50,8 @@ export async function checkForUpdate() {
     if (version && (version !== known.version || !known.notes)) {
       void fetchChangelog(version).then((notes) => update.get().version === version && update.set((s) => ({ ...s, notes })));
     }
+    // Install on its own: downloads, installs and restarts, unless the settings say to only tell. Not after a failed try, which waits for a click.
+    if (found && settings.get().updates.install && !(known.installFailed && known.version === version)) void installUpdate();
   } catch {
     found = null;
     update.set((s) => ({ ...s, phase: "error", checkedAt: Date.now() }));
@@ -74,7 +76,7 @@ const EVERY = 4 * 60 * 60 * 1000;
 /** On start (slightly delayed to keep startup fast) and every 4 hours after that, if allowed. */
 export function startUpdateWatch() {
   void updater.current().then((current) => update.set((s) => ({ ...s, current })));
-  void build.info().then(({ store }) => update.set((s) => ({ ...s, store, external: store || isLinux || !CREST_SERVICES })));
+  void build.info().then(({ store }) => update.set((s) => ({ ...s, store, external: store || isLinux || !OWN_UPDATES })));
   const auto = () => settings.get().updates.auto && void checkForUpdate();
   setTimeout(auto, 15_000);
   setInterval(auto, EVERY);

@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "i18n": "node scripts/i18n-check.mjs",
     "bump": "node scripts/bump.mjs",
+    "release": "node scripts/release.mjs",
     "typecheck": "tsc -b && tsc -p tsconfig.test.json",
     "test": "node --test \"src/**/*.test.ts\"",
     "preview": "vite preview",

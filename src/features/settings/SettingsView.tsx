@@ -128,6 +128,7 @@ import { ResourcesSettings } from "./ResourcesSettings";
 import { AllBars, useTaskbarShown } from "../taskbar/TaskbarSettings";
 import type { BarItem } from "../taskbar/model";
 import { ScreensIndex, ScreensPage } from "../taskbar/ScreensPage";
+import { NotchStage } from "../taskbar/NotchStage";
 import { barPick } from "../taskbar/store";
 import { PomeloMain, PomeloSchemaPage } from "../pomelo/PomeloSettings";
 import { loadSchema, pomeloOffered, schema } from "../pomelo/store";
@@ -148,6 +149,7 @@ type PageId =
   | "wallpapers"
   | "taskbar"
   | "taskbar-items"
+  | "taskbar-notch"
   | "taskbar-crest"
   | "pomelo"
   // The pages of Pomelo's settings schema, by their id.
@@ -170,7 +172,8 @@ const allPages: NavPage[] = [
   { id: "notices", label: "Mitteilungen", icon: BellSimple, hue: "red" },
   { id: "plugins", label: "Plugins", icon: PuzzlePiece, hue: "green" },
   { id: "resources", label: "Ressourcen", icon: Gauge, hue: "teal" },
-  { id: "taskbar-items", label: "Bildschirme", icon: Monitor, hue: "blue" },
+  { id: "taskbar-items", label: "Taskleiste", icon: Monitor, hue: "blue" },
+  { id: "taskbar-notch", label: "Notch", icon: DeviceMobile, hue: "indigo" },
   { id: "taskbar", label: "Alle Leisten", icon: SlidersHorizontal, hue: "pink" },
   { id: "taskbar-crest", label: APP_NAME, icon: GearSix, hue: "slate" },
 ];
@@ -178,10 +181,18 @@ const allPages: NavPage[] = [
 type Scope = "notch" | "taskbar" | "pomelo";
 const scopeOf = (page: PageId): Scope => (page.startsWith("taskbar") ? "taskbar" : page.startsWith("pomelo") ? "pomelo" : "notch");
 
-/** The Taskbar's navigation: each monitor's own bar, what every bar shares, and Crest's. */
-const BAR_NAV: PageId[] = ["taskbar-items", "taskbar", "taskbar-crest"];
-/** The pages of the whole app that the bar's Crest page leads to; opened from there they stay in the bar's scope, under it. */
-const CREST_PAGES: PageId[] = ["themes", "accounts", "general"];
+/** The Taskbar's navigation: each monitor's own bar, the notch, what every bar shares, and Crest's. */
+const BAR_NAV: PageId[] = ["taskbar-items", "taskbar-notch", "taskbar", "taskbar-crest"];
+/**
+ * The pages of the whole app that the bar's Crest page leads to; opened from there they stay in the bar's scope, under it. With the bar on
+ * these and the Notch tab are all there is: the tools, timer, AI and the rest serve the bar's panel as well as the notch, and the notch's
+ * own look (Display) is the Notch tab's.
+ */
+const CREST_PAGES: PageId[] = ["tools", "timer", "ai", "notices", "plugins", "resources", "window", "themes", "accounts", "general"];
+/** With the bar on, the page the notch's own look is on: the Notch tab of the bar's navigation. */
+const NOTCH_TAB: Partial<Record<PageId, PageId>> = { display: "taskbar-notch" };
+/** Whether the bar's navigation holds every page (the bar can run and is on). */
+const barNav = () => !noWinApis && settings.get().taskbar.enabled;
 /** An entry of the navigation that leads to another scope, at its last page. */
 type NavJump = { to: Scope; label: string; icon: Icon; hue: Hue };
 const JUMPS: Record<Scope, NavJump> = {
@@ -281,6 +292,10 @@ const sectionPage: Record<string, PageId> = {
   "taskbar-crest": "taskbar-crest",
   wallpapers: "wallpapers",
   "taskbar-wallpapers": "taskbar-items",
+  "taskbar-notch": "taskbar-notch",
+  // The notch's look and its closed row, which the drawn notch leads to (NotchStage).
+  "notch-shape": "display",
+  "notch-parts": "display",
   pomelo: "pomelo",
   // A crest://license link (src-tauri/src/pomelo_engine/link.rs), before the schema's `pomelo-<id>` pages below.
   "pomelo-license": "pomelo",
@@ -304,9 +319,12 @@ export const savedPage = createStore<{ scope: Scope } & Record<Scope, PageId>>({
 });
 
 /** Opens a page, which becomes the last one of its scope; one the bar's Crest page leads to stays in it. */
-function openPage(page: PageId) {
+function openPage(asked: PageId) {
+  // With the bar on there is no notch scope: its look opens on the Notch tab, the rest under the bar's Crest page.
+  const bar = barNav();
+  const page = (bar && NOTCH_TAB[asked]) || asked;
   savedPage.set((s) => {
-    const scope = s.scope === "taskbar" && CREST_PAGES.includes(page) ? "taskbar" : scopeOf(page);
+    const scope = (s.scope === "taskbar" || bar) && CREST_PAGES.includes(page) ? "taskbar" : scopeOf(page);
     return { ...s, scope, [scope]: page };
   });
 }
@@ -377,7 +395,8 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
   // version (the tool is in WINDOWS_ONLY, src/notch/tabs.ts). The Taskbar's pages show only where the bar can run.
   const pages = [...allPages.filter((p) => (scopeOf(p.id) === "taskbar" ? taskbarShown : !(noWinApis && (p.id === "plugins" || p.id === "resources")) && !(isMac && p.id === "notices") && !(isLinux && p.id === "wallpapers"))), ...pomeloPages];
   // A page the list does not show (the Taskbar's, once they hide; a schema page not loaded yet) falls back to its scope's first, then General.
-  const scope: Scope = saved.scope === "taskbar" && !taskbarShown ? "notch" : saved.scope;
+  // With the bar on, the notch's pages are the bar's (its Notch tab and Crest page): there is no scope of their own to show.
+  const scope: Scope = saved.scope === "taskbar" && !taskbarShown ? "notch" : saved.scope === "notch" && taskbarShown && barNav() ? "taskbar" : saved.scope;
   const page = pages.some((p) => p.id === saved[scope]) ? saved[scope] : (pages.find((p) => scopeOf(p.id) === scope)?.id ?? "general");
   const info = pages.find((p) => p.id === page) ?? allPages[0];
   const iconColors = useIconColors();
@@ -715,7 +734,7 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
         {indexed.map((p) => (
           <div key={p.id} data-page={p.id}>
             {/* Wallpapers has no rows, and would read the folder's pictures: its name stands for it. */}
-            {p.id === "wallpapers" ? <Row icon="wallpaper" label={pageName(p)} /> : p.id === "taskbar-items" ? <ScreensIndex /> : <PageContent page={p.id} />}
+            {p.id === "wallpapers" ? <Row icon="wallpaper" label={pageName(p)} /> : p.id === "taskbar-items" ? <ScreensIndex /> : p.id === "taskbar-notch" ? <NotchIndex /> : <PageContent page={p.id} />}
           </div>
         ))}
       </LayoutGroup>
@@ -838,6 +857,13 @@ function CrestHub({ pages, bug, onOpen, onJump }: { pages: NavPage[]; bug: boole
     themes: "Farben und Stil von Crest",
     accounts: "Konten und Schlüssel für die Widgets",
     general: "Sprache, Start, Updates und Sicherung",
+    tools: "Was die Werkzeuge zeigen und können",
+    timer: "Timer, Wecker und Fokus",
+    ai: "Chat und Nutzung der KI-Dienste",
+    notices: "Mitteilungen von Windows und Ruhezeiten",
+    plugins: "Erweiterungen von anderen",
+    resources: "Prozessor, Speicher und Netz",
+    window: "Vollbild, Tastenkürzel und Maus",
   };
   const card = (key: string, I: Icon, hue: Hue, name: string, line: string, onClick: () => void) => (
     <button
@@ -855,7 +881,6 @@ function CrestHub({ pages, bug, onOpen, onJump }: { pages: NavPage[]; bug: boole
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
       {CREST_PAGES.flatMap((id) => pages.find((p) => p.id === id) ?? []).map((p) => card(p.id, p.icon, p.hue, pageName(p), t(about[p.id] ?? ""), () => onOpen(p.id)))}
-      {card("notch", JUMPS.notch.icon, JUMPS.notch.hue, t("Notch"), t("Die Notch oben am Bildschirm und ihre Tools"), () => onJump("notch"))}
       {pomeloOffered && card("pomelo", JUMPS.pomelo.icon, JUMPS.pomelo.hue, t("Pomelo"), t("Das Rad für Dateien im Explorer"), () => onJump("pomelo"))}
       {bug && card("bug", Bug, "rose", t("Fehler melden"), t("Öffnet das Formular auf GitHub, mit deiner Crest-Version schon eingetragen"), openBugReport)}
     </div>
@@ -902,6 +927,31 @@ function NavMark({ id, size }: { id: string; size: 40 | 54 }) {
       </svg>
       <Star size={size === 54 ? 24 : 20} weight="fill" className="relative text-on-primary forced-colors:text-[Canvas]" />
     </span>
+  );
+}
+
+/**
+ * Taskbar → Notch: the notch drawn on the picked monitor with its switch, and, while it is on, its own look (the Display page's groups).
+ * Off, the stage offers only the notices it can still show.
+ */
+function NotchPage() {
+  const s = settings.use();
+  const on = noWinApis || !s.taskbar.enabled || s.behavior.island;
+  return (
+    <>
+      <NotchStage />
+      {on && <PageContent page="display" />}
+    </>
+  );
+}
+
+/** The Notch tab's own rows for the search; its look is found on the Display page, which opens here. */
+function NotchIndex() {
+  return (
+    <Group id="settings-taskbar-notch">
+      <Row icon="visibility" label={t("Notch zeigen")} hint={t("Aus: nur die Leiste und ihr Bereich. Ein Werkzeug, das nur die Notch hat, zeigt sie, bis es sich schließt")} />
+      <Row icon="notifications" label={t("Hinweise trotzdem zeigen")} hint={t("Lautstärke, Helligkeit, Mitteilungen und Erinnerungen erscheinen kurz in der Notch")} />
+    </Group>
   );
 }
 
@@ -977,15 +1027,16 @@ function PageContent({ page }: { page: PageId }) {
       {page === "wallpapers" && <WallpapersView />}
       {page === "taskbar" && <AllBars />}
       {page === "taskbar-items" && <ScreensPage />}
+      {page === "taskbar-notch" && <NotchPage />}
       {page === "pomelo" && <PomeloMain />}
       {page.startsWith("pomelo-") && <PomeloSchemaPage id={page.slice("pomelo-".length)} />}
     </>
   );
 }
 
-/** Version, update check and install on click. Nothing downloads unasked. */
+/** Version, update check, and install on its own or on click. */
 function Updates() {
-  const auto = settings.use().updates.auto;
+  const { auto, install } = settings.use().updates;
   const u = update.use();
   const unseen = useUnseen();
   // Remember what was new when the section opened, so the labels stay while reading.
@@ -1060,6 +1111,11 @@ function Updates() {
       {!u.external && (
         <Row icon="update" label={t("Automatisch suchen")} hint={t("Alle 4 Stunden, anonym bei GitHub, ohne deine Daten")}>
           <Switch label={t("Automatisch suchen")} checked={auto} onChange={(on) => updateSettings((cur) => ({ updates: { ...cur.updates, auto: on } }))} />
+        </Row>
+      )}
+      {!u.external && (
+        <Row icon="download_done" label={t("Selbst installieren")} hint={t("Eine neue Version wird geladen, installiert und Crest startet neu. Aus: nur Bescheid geben")}>
+          <Switch label={t("Selbst installieren")} checked={install} onChange={(on) => updateSettings((cur) => ({ updates: { ...cur.updates, install: on } }))} />
         </Row>
       )}
       {CREST_SERVICES && <CountRow />}
@@ -1592,7 +1648,7 @@ function Display() {
 export function ClosedStyle() {
   const { idleStyle: style, linePeek } = settings.use().display;
   return (
-    <div className="pb-3">
+    <div id="settings-notch-shape" className="scroll-mt-2 pb-3">
       <Row icon="rounded_corner"
         label={t("Geschlossen")}
         hint={
@@ -1717,7 +1773,7 @@ function ClosedParts() {
   };
 
   return (
-    <div>
+    <div id="settings-notch-parts" className="scroll-mt-2">
       <Row icon="widgets" label={t("Inhalt")} hint={t("Gilt für Notch und Kapsel, zum Sortieren ziehen")} />
       {/* Parts a Mac does not show keep their place at the end of the order. */}
       <Reorder.Group

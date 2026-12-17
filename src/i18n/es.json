@@ -2546,5 +2546,18 @@
  "Sprache, Start, Updates und Sicherung": "Idioma, inicio, actualizaciones y copia de seguridad",
  "Medien und Fokus": "Multimedia y foco",
  "System und Daten": "Sistema y datos",
-  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "Basado en Crest de Andrea Loroni, código abierto bajo la GPL-3.0"
+  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "Basado en Crest de Andrea Loroni, código abierto bajo la GPL-3.0",
+  "Auf jedem Bildschirm": "En cada pantalla",
+  "Die Notch ist aus: nur die Leiste und ihr Bereich": "La notch está apagada: solo la barra y su panel",
+  "Eine neue Version wird geladen, installiert und Crest startet neu. Aus: nur Bescheid geben": "Una versión nueva se descarga, se instala y Crest se reinicia. Apagado: solo avisar",
+  "Folgt dem Mauszeiger": "Sigue al puntero",
+  "Form und Größe": "Forma y tamaño",
+  "Selbst installieren": "Instalar sola",
+  "Was die Werkzeuge zeigen und können": "Lo que muestran y hacen las herramientas",
+  "Timer, Wecker und Fokus": "Temporizador, alarmas y concentración",
+  "Chat und Nutzung der KI-Dienste": "Chat y uso de los servicios de IA",
+  "Mitteilungen von Windows und Ruhezeiten": "Notificaciones de Windows y horas de silencio",
+  "Erweiterungen von anderen": "Extensiones de terceros",
+  "Prozessor, Speicher und Netz": "Procesador, memoria y red",
+  "Vollbild, Tastenkürzel und Maus": "Pantalla completa, atajos y ratón"
 }

@@ -8,6 +8,9 @@ export const APP_NAME = "Limbar";
 /** Crest's services (updates, daily count, bug report form) are for Crest itself: this build uses none of them. */
 export const CREST_SERVICES: boolean = false;
 
+/** Updates come from this fork's own GitHub releases, signed with its own key (scripts/release.mjs). */
+export const OWN_UPDATES: boolean = true;
+
 /** Texts about Crest's own author and funding, which stay Crest's. */
 const ABOUT_CREST = new Set([
   "Crest unterstützen",

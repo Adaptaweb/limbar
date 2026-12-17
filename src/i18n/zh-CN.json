@@ -2546,5 +2546,18 @@
  "Sprache, Start, Updates und Sicherung": "语言、启动、更新和备份",
  "Medien und Fokus": "媒体与专注",
  "System und Daten": "系统与数据",
-  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "基于 Andrea Loroni 的 Crest，以 GPL-3.0 开源"
+  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0": "基于 Andrea Loroni 的 Crest，以 GPL-3.0 开源",
+  "Auf jedem Bildschirm": "在每个屏幕上",
+  "Die Notch ist aus: nur die Leiste und ihr Bereich": "刘海已关闭:只有任务栏及其面板",
+  "Eine neue Version wird geladen, installiert und Crest startet neu. Aus: nur Bescheid geben": "新版本会自动下载、安装,然后 Crest 重新启动。关闭:仅通知",
+  "Folgt dem Mauszeiger": "跟随指针",
+  "Form und Größe": "形状和大小",
+  "Selbst installieren": "自动安装",
+  "Was die Werkzeuge zeigen und können": "工具显示的内容和功能",
+  "Timer, Wecker und Fokus": "计时器、闹钟和专注",
+  "Chat und Nutzung der KI-Dienste": "AI 服务的聊天和用量",
+  "Mitteilungen von Windows und Ruhezeiten": "Windows 通知和免打扰时段",
+  "Erweiterungen von anderen": "他人开发的扩展",
+  "Prozessor, Speicher und Netz": "处理器、内存和网络",
+  "Vollbild, Tastenkürzel und Maus": "全屏、快捷键和鼠标"
 }
