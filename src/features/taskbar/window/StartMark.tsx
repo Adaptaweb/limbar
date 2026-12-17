@@ -9,8 +9,8 @@ const GLYPH = { rocket: RocketLaunch, sparkle: Sparkle, star: Star } as const;
 export function StartMark({ icon, size, className }: { icon: StartIcon; size: number; className?: string }) {
   if (icon === "windows") return <WindowsMark size={size} className={className} />;
   if (icon === "windows-round") return <RoundWindowsMark size={size} className={className} />;
-  // The C's own bounds (cells 233..791 x 160..864), so it fills the box as the Windows mark does.
-  if (icon === "crest") return <CrestMark size={size} className={className} viewBox="160 160 704 704" />;
+  // Center the desktop in a square around its 216-unit width, scaled by four.
+  if (icon === "crest") return <CrestMark size={size} className={className} viewBox="80 64 864 864" />;
   if (icon === "dots")
     return (
       <svg width={size} height={size} viewBox="0 0 12 12" className={className} aria-hidden fill="currentColor">

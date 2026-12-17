@@ -1,24 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <title>Crest</title>
-  <rect width="1024" height="1024" rx="230" fill="#0f1015"/>
-  <rect x="233.0" y="160.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="379.0" y="160.0" width="120.0" height="120.0" rx="28.8" fill="#ffc75f"/>
-  <rect x="525.0" y="160.0" width="120.0" height="120.0" rx="28.8" fill="#ffc75f"/>
-  <rect x="671.0" y="160.0" width="120.0" height="120.0" rx="28.8" fill="#ffc75f"/>
-  <rect x="233.0" y="306.0" width="120.0" height="120.0" rx="28.8" fill="#ff9a4d"/>
-  <rect x="379.0" y="306.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="525.0" y="306.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="671.0" y="306.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="233.0" y="452.0" width="120.0" height="120.0" rx="28.8" fill="#ff6b6b"/>
-  <rect x="379.0" y="452.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="525.0" y="452.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="671.0" y="452.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="233.0" y="598.0" width="120.0" height="120.0" rx="28.8" fill="#e0559e"/>
-  <rect x="379.0" y="598.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="525.0" y="598.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="671.0" y="598.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="233.0" y="744.0" width="120.0" height="120.0" rx="28.8" fill="#20222b"/>
-  <rect x="379.0" y="744.0" width="120.0" height="120.0" rx="28.8" fill="#7b61ff"/>
-  <rect x="525.0" y="744.0" width="120.0" height="120.0" rx="28.8" fill="#7b61ff"/>
-  <rect x="671.0" y="744.0" width="120.0" height="120.0" rx="28.8" fill="#7b61ff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Limbar</title>
+  <rect width="256" height="256" rx="58" fill="#0B3B24"/>
+  <clipPath id="ev-screen-s"><rect x="16" y="16" width="224" height="224" rx="44"/></clipPath>
+  <g clip-path="url(#ev-screen-s)">
+    <rect x="16" y="16" width="224" height="224" fill="#E4F9AE"/>
+    <circle cx="168" cy="108" r="40" fill="#FFDD2E"/>
+    <path d="M16 186C80 140 160 150 240 176V240H16Z" fill="#17A35A"/>
+  </g>
+  <rect x="88" y="28" width="80" height="24" rx="12" fill="#0B3B24"/>
+  <rect x="40" y="186" width="176" height="38" rx="19" fill="#0B3B24"/>
 </svg>

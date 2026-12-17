@@ -1,6 +1,6 @@
 // The search box's pixels (SearchGlow.tsx): what is pure about them, so it runs under the tests.
 
-/** Limbar's own colours, lime to mint (assets/logo/limbar-mark.svg), across the box. */
+/** Limbar's own colours, from the living desktop palette (assets/logo/limbar-mark.svg), across the box. */
 export const GLOW_COLOURS = "linear-gradient(to right, #e6ff5c, #b6f22e, #7ee04a, #35d07f, #0fa968)";
 
 /** One pixel, CSS px at 100 %: a square of 3 and the gap of 1 after it. */

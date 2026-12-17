@@ -1,4 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <title>Limbar</title>
-  <rect width="256" height="256" rx="58" fill="#A8E52A"/><rect x="108" y="194" width="40" height="26" rx="0" fill="#0B3B24"/><rect x="76" y="214" width="104" height="18" rx="9" fill="#0B3B24"/><rect x="16" y="26" width="224" height="174" rx="28" fill="#0B3B24"/><clipPath id="q0"><path d="M28 158V54A16 16 0 0 1 44 38H212A16 16 0 0 1 228 54V158Z"/></clipPath><path d="M28 158V54A16 16 0 0 1 44 38H212A16 16 0 0 1 228 54V158Z" fill="#E4F9AE"/><g clip-path="url(#q0)"><g transform="translate(66 150) rotate(55) scale(0.66)"><clipPath id="q1"><path d="M0 0C-109.1 -37.1 -126.7 -143.8 0 -232Z"/></clipPath><path d="M0 0C-109.1 -37.1 -126.7 -143.8 0 -232Z" fill="#17A35A"/><g clip-path="url(#q1)"><path d="M0 -52L-54 -90" stroke="#0A6B3D" stroke-width="9" stroke-linecap="round"/><path d="M0 -96L-54 -134" stroke="#0A6B3D" stroke-width="9" stroke-linecap="round"/><path d="M0 -140L-54 -178" stroke="#0A6B3D" stroke-width="9" stroke-linecap="round"/></g><clipPath id="q2"><path d="M0 -27C78.6 -53.3 91.2 -143.8 0 -205Z"/></clipPath><path d="M0 0C109.1 -37.1 126.7 -143.8 0 -232Z" fill="#FFB800"/><path d="M0 -14C93.8 -45.5 109.0 -143.8 0 -218Z" fill="#FFFBE0"/><g clip-path="url(#q2)"><rect y="-232" width="176" height="232" fill="#FFDD2E"/><path d="M0 -106.7L117.6 55.1" stroke="#FFFBE0" stroke-width="8"/><path d="M0 -106.7L190.2 -44.9" stroke="#FFFBE0" stroke-width="8"/><path d="M0 -106.7L190.2 -168.5" stroke="#FFFBE0" stroke-width="8"/><path d="M0 -106.7L117.6 -268.5" stroke="#FFFBE0" stroke-width="8"/></g><path d="M0 20V-232" stroke="#0A6B3D" stroke-width="10" stroke-linecap="round"/></g></g><rect x="90" y="170" width="18" height="18" rx="5" fill="#A8E52A"/><rect x="119" y="170" width="18" height="18" rx="5" fill="#FFDD2E"/><rect x="148" y="170" width="18" height="18" rx="5" fill="#FFFBE0"/>
+  <rect width="256" height="256" rx="58" fill="#0B3B24"/>
+  <clipPath id="ev-screen"><rect x="20" y="20" width="216" height="216" rx="42"/></clipPath>
+  <g clip-path="url(#ev-screen)">
+    <rect x="20" y="20" width="216" height="216" fill="#E4F9AE"/>
+    <circle cx="170" cy="104" r="30" fill="#FFDD2E"/>
+    <path d="M20 176C70 120 120 128 170 168C196 148 218 146 236 152V236H20Z" fill="#17A35A"/>
+    <path d="M20 196C80 160 150 170 236 186V236H20Z" fill="#A8E52A"/>
+  </g>
+  <rect x="94" y="32" width="68" height="18" rx="9" fill="#0B3B24"/>
+  <rect x="44" y="190" width="168" height="30" rx="15" fill="#0B3B24"/>
+  <circle cx="106" cy="205" r="7" fill="#A8E52A"/>
+  <circle cx="128" cy="205" r="7" fill="#FFDD2E"/>
+  <circle cx="150" cy="205" r="7" fill="#FFFBE0"/>
 </svg>
