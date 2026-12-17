@@ -157,7 +157,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM2MTc1NDkwNTJCMTVCNjgKUldSb1c3RlNrRlFYTnBOMHliK25qUU9DNnowNVdsMUxlMHhCa3VvcTFmcGM1UndMRk53SWd4SW0K",
       "endpoints": [
-        "https://github.com/Adaptaweb/crest/releases/latest/download/latest.json"
+        "https://github.com/Adaptaweb/limbar/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

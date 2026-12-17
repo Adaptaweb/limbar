@@ -238,7 +238,7 @@ test("the contour files keep the style's CSS rules and credit Stellaria, whose h
     assert.ok(head.includes(s), s);
     assert.ok(notice.includes(s), s);
   }
-  for (const file of ["../../../README.md", "../../../README.zh-CN.md"]) assert.ok(read(file).includes("licenses/HashWithoutSine-MIT.txt"), file);
+  for (const file of ["../../../docs/CREDITS.md", "../../../README.zh-CN.md"]) assert.ok(read(file).includes("licenses/HashWithoutSine-MIT.txt"), file);
   // Stellaria's hash3 at dcc2f10, launcher/ui/launcher.js:653-659.
   const hash3 = [
     "vec3 hash3(vec3 p) {",
@@ -250,6 +250,6 @@ test("the contour files keep the style's CSS rules and credit Stellaria, whose h
     "}",
   ].join("\n");
   assert.ok(CONTOUR_FS.includes(hash3), "hash3 as in Stellaria");
-  const readme = read("../../../README.md").replace(/\s+/g, " ");
+  const readme = read("../../../docs/CREDITS.md").replace(/\s+/g, " ");
   assert.ok(readme.includes("the contour background and the navigation mark of the settings window and the load shapes of the Hardware tool are adapted from Stellaria's code"));
 });

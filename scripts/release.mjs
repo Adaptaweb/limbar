@@ -12,7 +12,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
-const REPO = "Adaptaweb/crest";
+const REPO = "Adaptaweb/limbar";
 const KEY = join(homedir(), ".tauri", "limbar.key");
 
 // Only npx is a script on Windows (npx.cmd) and needs a shell; no argument given to it holds a space or a quote.

@@ -491,7 +491,7 @@ export async function fetchChangelog(version: string): Promise<ChangelogEntry[] 
     return [{ version, date: new Date().toISOString().slice(0, 10), items }, ...bundledChangelog];
   }
   try {
-    const r = await fetch(`https://raw.githubusercontent.com/Adaptaweb/crest/v${version}/src/changelog.json`, {
+    const r = await fetch(`https://raw.githubusercontent.com/Adaptaweb/limbar/v${version}/src/changelog.json`, {
       signal: AbortSignal.timeout(8000),
     });
     return r.ok ? ((await r.json()) as ChangelogEntry[]) : null;
