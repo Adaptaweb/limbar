@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.5.1",
+    "date": "2026-12-18",
+    "items": [
+      {
+        "en": "What's new shows in your language",
+        "es": "Las novedades se muestran en tu idioma"
+      },
+      {
+        "en": "Support on GitHub opens Limbar's repository, and bug reports go to Limbar",
+        "es": "Apoyar en GitHub abre el repositorio de Limbar, y los reportes de errores van a Limbar"
+      }
+    ]
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-18",
     "items": [
