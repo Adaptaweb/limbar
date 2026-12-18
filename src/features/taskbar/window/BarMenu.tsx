@@ -374,7 +374,7 @@ export function BarSpotMenu({ close, openTool }: { close: () => void; openTool: 
       <Row label={t("Automatisch ausblenden")} checked={autoHide} onClick={() => setTaskbar((cur) => ({ autoHide: !cur.autoHide }))} />
       <Row label={t("Task-Manager")} onClick={run(() => taskbar.shell("taskmgr"))} />
       <Line />
-      <Row label={t("Einstellungen …")} onClick={run(() => openBarSettings("taskbar"))} />
+      <Row label={t("Einstellungen …")} onClick={run(() => openBarSettings("taskbar-items"))} />
       <Row label={t("Crest beenden")} onClick={run(taskbar.quit)} />
     </>
   );

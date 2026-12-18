@@ -14,6 +14,7 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     if (!context.parentURL?.startsWith(LIVE)) return nextResolve(specifier, context);
     if (specifier === "./params") return nextResolve("./params.ts", context);
+    if (specifier === "../../features/themes/followBar") return nextResolve("../../features/themes/followBar.ts", context);
     return { url: import.meta.url, shortCircuit: true };
   },
   load(url, context, nextLoad) {

@@ -38,7 +38,7 @@ export const SETTINGS: readonly SettingSpec[] = [
       { value: "plus", label: "Liquid Glass +" },
     ],
   },
-  { id: "autoHide", names: ["Automatisch ausblenden", BAR], section: "taskbar", kind: "toggle" },
+  { id: "autoHide", names: ["Automatisch ausblenden", BAR], section: "taskbar-hide", kind: "toggle" },
   { id: "batteryPercent", names: ["Akkustand in Prozent", BAR], section: "taskbar-items", kind: "toggle" },
   { id: "clockSeconds", names: ["Sekunden", BAR], section: "taskbar-items", kind: "toggle" },
   { id: "volume", names: ["Lautstärke"], section: null, kind: "number", min: 0, max: 100, step: 5, unit: "%" },

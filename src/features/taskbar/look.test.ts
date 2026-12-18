@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { BarShape } from "./model.ts";
-import { LOOK, barGap, barLook, cornerButtons, dockLook, barNeed, barRadius, barVeil, glassArea, glassShapes, groupBoxes, hitBoxes, itemGap, labelRise, magnify, plusShapes, themeVeils, tilePlaces } from "./look.ts";
+import { LOOK, barDecor, barGap, barLook, cornerButtons, dockLook, barNeed, barRadius, barVeil, glassArea, glassShapes, groupBoxes, hitBoxes, itemGap, labelRise, magnify, plusShapes, themeVeils, tilePlaces } from "./look.ts";
 import { GLASS, liveZone } from "../../notch/glass/params.ts";
 
 test("the surface's veil", () => {
@@ -164,4 +164,18 @@ test("a name rises by as much as its icon grows past the bar's top", () => {
   assert.equal(labelRise(20, 32), 4);
   assert.equal(labelRise(40, 64), 8);
   assert.equal(labelRise(16, 44), 0);
+});
+
+test("Spacing widens or narrows the room between items, on every shape", () => {
+  assert.equal(itemGap("floating"), 6);
+  assert.equal(itemGap("floating", "compact"), 3);
+  assert.equal(itemGap("tiles", "wide"), 12);
+});
+
+test("the outline and the shadow make one box-shadow; Liquid Glass + keeps its own rim; a docked bar's shadow falls inward", () => {
+  assert.equal(barDecor({ border: "none", shadow: "none", plus: false, shape: "floating", edge: "bottom" }), undefined);
+  assert.match(barDecor({ border: "accent", shadow: "none", plus: false, shape: "floating", edge: "bottom" })!, /^inset .*--color-accent/);
+  assert.equal(barDecor({ border: "subtle", shadow: "none", plus: true, shape: "floating", edge: "bottom" }), undefined);
+  assert.match(barDecor({ border: "none", shadow: "soft", plus: false, shape: "docked", edge: "bottom" })!, /^0 -1px/);
+  assert.match(barDecor({ border: "none", shadow: "strong", plus: false, shape: "capsule", edge: "top" })!, /^0 -3px/);
 });

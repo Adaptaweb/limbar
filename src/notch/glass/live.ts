@@ -7,6 +7,7 @@
 import { createStore } from "../../lib/store";
 import { glassLive, noWinApis, isNative, onGlassLiveStop, onSessionState, type GlassLiveSupport, type GlassZone } from "../../platform/native";
 import { settings } from "../../settings/store";
+import { notchThemes } from "../../features/themes/followBar";
 import { viewZoom } from "../viewZoom";
 import { GLASS, LIVE_SETTLE_MS, liveAccepts, liveMetaOk, liveStep, liveZone, sameZone, zoneHolds, type LiveMeta, type LiveStep } from "./params";
 
@@ -205,7 +206,7 @@ export function receiveLive(meta: unknown, data: ArrayBuffer) {
 
 /** The notch's exclusion: Glass and "Also the closed notch and capsule" on, or a status alert drawn as glass, or the open panel's tool bar. */
 const notchWants = () => {
-  const t = settings.get().themes;
+  const t = notchThemes(settings.get().themes, settings.get().taskbar);
   return (t.glass && (t.glassLive || hudWants || dockWants)) || barWants;
 };
 

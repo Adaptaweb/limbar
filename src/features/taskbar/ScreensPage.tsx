@@ -16,7 +16,7 @@ import { monitorName, useMonitors } from "./ScreenMap";
 import { AppsPick } from "./ScreenPick";
 import { screenOn, withMoved, withScreen, zonesFor } from "./screens";
 import { barPick, barScreen, setBarZones, setTaskbar, useBarZones } from "./store";
-import { StartIconPick, StatusOptions, TaskbarSize } from "./TaskbarSettings";
+import { BarDesign, StartIconPick, StatusOptions, TaskbarSize } from "./TaskbarSettings";
 import { UnreadPicks } from "./UnreadPicks";
 import { WidgetOptions, widgetNeeds } from "./WidgetRows";
 import { addWidget, isSys, isTool, isWidget, removeWidget, shownZones, sysOf, toolOf, toolShown, type Removable } from "./widgets";
@@ -88,6 +88,7 @@ export function ScreensPage() {
         </div>
         <div className="flex min-w-0 flex-[3_1_340px] flex-col gap-4">{item ? <ItemPanel key={item} id={item} /> : <Gallery />}</div>
       </div>
+      <BarDesign />
     </>
   );
 }
@@ -100,6 +101,7 @@ export function ScreensIndex() {
       <Group id="settings-taskbar-wallpapers">
         <Row icon="wallpaper" label={t("Hintergrundbild")} />
       </Group>
+      <BarDesign />
       {(["start", "apps", ...OFFERED] as BarItem[]).map((id) => (
         <ItemPanel key={id} id={id} />
       ))}

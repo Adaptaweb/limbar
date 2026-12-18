@@ -3,7 +3,8 @@ import { flushSync } from "react-dom";
 import { createStore } from "../../lib/store";
 import { isNotchWindow } from "../../lib/windowKind";
 import { systemAccent, themeFiles, type SystemAccent } from "../../platform/services";
-import { settingsWindow } from "../../platform/native";
+import { noWinApis, settingsWindow } from "../../platform/native";
+import { notchFollowsBar } from "./followBar";
 import { settings, updateSettings } from "../../settings/store";
 import { design, type Design } from "../../design/design";
 import { setMotionDesign } from "../../design/motion";
@@ -127,6 +128,19 @@ function apply() {
     lastNotch = notch;
     void settingsWindow.background(notch);
   }
+}
+
+// The notch alone tells Rust whether the next settings window wears the acrylic backdrop: with the bar's design on the panels (followBar.ts).
+if (isNotchWindow && !noWinApis) {
+  let sent: boolean | null = null;
+  const sendGlass = () => {
+    const on = notchFollowsBar(settings.get().taskbar);
+    if (on === sent) return;
+    sent = on;
+    void settingsWindow.glass(on);
+  };
+  settings.subscribe(sendGlass);
+  sendGlass();
 }
 
 let timer = 0;

@@ -14,6 +14,7 @@ import { activeTheme, darkInk } from "../../features/themes/store";
 import { GLASS_EDGE, glassVeilAt } from "../../features/themes/themes";
 import type { GlassZone } from "../../platform/native";
 import { settings } from "../../settings/store";
+import { notchThemes } from "../../features/themes/followBar";
 import { DOCK_HEIGHT, HEADER_HEIGHT, type NotchGeometry } from "../geometry";
 import { viewMetrics, viewZoom } from "../viewZoom";
 import { barBox, barRide, drop } from "./bar";
@@ -193,7 +194,7 @@ function startGlass(canvas: HTMLCanvasElement, shape: Shape, live: { current: Li
     gl.uniform1f(u.uThick, closed ? GLASS.closedThick : GLASS.thick);
     gl.uniform1f(u.uShadow, closed ? 0 : GLASS.shadow);
     gl.uniform1f(u.uEdgeFade, closed && src.meta ? 1 : 0);
-    const look = settings.get().themes, behavior = settings.get().behavior, reduced = live.current.reduced;
+    const look = notchThemes(settings.get().themes, settings.get().taskbar), behavior = settings.get().behavior, reduced = live.current.reduced;
     // Covering, the veil at full strength hides the copy while --shape comes back. Else Transparency (themes.ts glassVeilAt): the
     // content down to the theme's clearest, the side bands never clearer than their own; the tool bar keeps its own.
     const veil = (safe: number, clearest?: number) => (covering ? 1 : glassVeilAt(safe, look.glassTransparency, clearest));

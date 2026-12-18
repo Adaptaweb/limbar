@@ -1,10 +1,15 @@
+import { useEffect, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { X } from "../../../ui/iconset";
 import { design } from "../../../design/design";
 import { t } from "../../../i18n";
 import { HeaderButton } from "../../../notch/header";
 import { nav } from "../../../notch/nav";
-import { isNative } from "../../../platform/native";
+import { isNative, settingsWindow } from "../../../platform/native";
+import { reducedTransparency, contrastMore } from "../../../notch/glass/media";
+import { settings } from "../../../settings/store";
+import { barVeil, themeVeils } from "../../taskbar/look";
+import { activeTheme, forcedColors } from "../../themes/store";
 import { SetupView } from "../../setup/SetupView";
 import { useTaskbarShown } from "../../taskbar/TaskbarSettings";
 import { ScopeSwitch, SettingsView, useScopes } from "../SettingsView";
@@ -14,6 +19,22 @@ const close = () => isNative && void getCurrentWindow().close();
 const drag = (e: React.MouseEvent) => {
   if (e.button === 0 && isNative && !(e.target as Element).closest("button, input, label")) void getCurrentWindow().startDragging();
 };
+
+/**
+ * Built over Windows' acrylic backdrop (Panels in the bar's design, settings_window.rs), the window's background is the theme's, veiled
+ * as the bar's glass is (look.ts barVeil): the backdrop shows through it. Otherwise nothing, and `bg-notch` paints it whole.
+ */
+function useBackdropVeil(): CSSProperties | undefined {
+  const [glassy, setGlassy] = useState(false);
+  useEffect(() => void settingsWindow.glassy().then(setGlassy), []);
+  const { transparency } = settings.use().taskbar;
+  const theme = activeTheme.use();
+  const less = reducedTransparency.use(), more = contrastMore.use(), forced = forcedColors.use();
+  const reduced = less || more || forced;
+  if (!glassy) return undefined;
+  const veil = barVeil({ transparency, glass: true, reduced, ...themeVeils(theme.vars) });
+  return { background: `color-mix(in srgb, var(--color-notch) ${Math.round(veil * 100)}%, transparent)` };
+}
 
 /**
  * The settings window: a title row to drag the window by and to close it, then the settings as the notch shows them. Where Pomelo's
@@ -27,9 +48,10 @@ export function SettingsWindow({ onClose = close }: { onClose?: () => void }) {
   const material = design.use() === "material";
   // The first-run setup takes the window, under its own title (main.tsx, section "setup").
   const setup = nav.use().tabId === "setup";
+  const veil = useBackdropVeil();
   if (setup)
     return (
-      <div className="flex h-full flex-col bg-notch">
+      <div className="flex h-full flex-col bg-notch" style={veil}>
         <div className="flex h-11 shrink-0 items-center justify-end ps-4 pe-2" onMouseDown={drag}>
           <h1 className="me-auto text-[13px] font-semibold text-label-2">{t("Einrichtung")}</h1>
           <HeaderButton label={t("Schließen")} onClick={onClose}>
@@ -46,7 +68,7 @@ export function SettingsWindow({ onClose = close }: { onClose?: () => void }) {
   const scopeSwitch = switched && <ScopeSwitch scopes={scopes} />;
   if (material)
     return (
-      <div className="flex h-full flex-col bg-notch">
+      <div className="flex h-full flex-col bg-notch" style={veil}>
         <h1 className="sr-only">{t("Einstellungen")}</h1>
         <div className="min-h-0 flex-1">
           <SettingsView chrome={{ onClose, onDrag: drag, center: scopeSwitch || undefined }} />
@@ -54,7 +76,7 @@ export function SettingsWindow({ onClose = close }: { onClose?: () => void }) {
       </div>
     );
   return (
-    <div className="flex h-full flex-col bg-notch">
+    <div className="flex h-full flex-col bg-notch" style={veil}>
       <div className="relative flex h-11 shrink-0 items-center justify-end ps-4 pe-2" onMouseDown={drag}>
         {/* Still the window's heading for a screen reader when the switch takes its place. */}
         <h1 className={switched ? "sr-only" : "me-auto text-[13px] font-semibold text-label-2"}>{t("Einstellungen")}</h1>

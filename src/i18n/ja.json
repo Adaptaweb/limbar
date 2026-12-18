@@ -2559,5 +2559,20 @@
   "Mitteilungen von Windows und Ruhezeiten": "Windows の通知とおやすみ時間",
   "Erweiterungen von anderen": "他者による拡張機能",
   "Prozessor, Speicher und Netz": "プロセッサー、メモリ、ネットワーク",
-  "Vollbild, Tastenkürzel und Maus": "全画面、ショートカット、マウス"
+  "Vollbild, Tastenkürzel und Maus": "全画面、ショートカット、マウス",
+  "Design der Leiste": "バーのデザイン",
+  "Ausblenden und Animation": "非表示とアニメーション",
+  "Farbe der Markierung": "マークの色",
+  "Abstand der Symbole": "アイコンの間隔",
+  "Weit": "広い",
+  "Rand der Leiste": "バーの枠線",
+  "Mit {name} zeichnet das Glas seinen eigenen Rand": "{name} ではガラスが独自の縁を描きます",
+  "Ohne": "なし",
+  "Dezent": "控えめ",
+  "Schatten der Leiste": "バーの影",
+  "Weich": "ソフト",
+  "Bereiche im Design der Leiste": "パネルにバーのデザインを使う",
+  "Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas": "バーの上に開くクイック設定、時計と通知、ウィジェット、トレイ、検索、ツールに、バーの背景・透明度・枠線・ガラスを使います",
+  "Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen": "ノッチとその通知はバーのガラスと透明度を使います。設定ウィンドウは次に開いたときから半透明になります",
+  "Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)": "ノッチは現在タスクバーのガラスと透明度に従っています（バーのデザイン）"
 }

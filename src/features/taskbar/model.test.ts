@@ -979,3 +979,12 @@ test("the window animation is off unless it is Scale or Genie", () => {
   assert.equal(normalizeTaskbar({ windowAnimation: "genie" }).windowAnimation, "genie");
   assert.equal(normalizeTaskbar({ windowAnimation: "wobble" }).windowAnimation, "off");
 });
+
+test("the bar design's own settings keep known values and fall back on the rest", () => {
+  const d = normalizeTaskbar({});
+  assert.deepEqual([d.markColor, d.markHex, d.border, d.shadow, d.spacing], ["auto", "#ffffff", "none", "none", "normal"]);
+  const s = normalizeTaskbar({ markColor: "custom", markHex: "#FF0080", border: "accent", shadow: "strong", spacing: "wide" });
+  assert.deepEqual([s.markColor, s.markHex, s.border, s.shadow, s.spacing], ["custom", "#ff0080", "accent", "strong", "wide"]);
+  const bad = normalizeTaskbar({ markColor: "red", markHex: "pink", border: 2, shadow: "huge", spacing: "tight" });
+  assert.deepEqual([bad.markColor, bad.markHex, bad.border, bad.shadow, bad.spacing], ["auto", "#ffffff", "none", "none", "normal"]);
+});

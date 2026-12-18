@@ -108,7 +108,7 @@ export function TaskbarWindow() {
   // With this bar's own size, if it has one, so nothing below asks which bar it draws.
   const all = settings.use(), own = useBarSettings();
   const s = { ...all, taskbar: own };
-  const { height, iconSize, pinned, shape, trayShown, combine, flashing, middleClick, windowCount, wheelVolume, marks, startIcon } = s.taskbar;
+  const { height, iconSize, pinned, shape, trayShown, combine, flashing, middleClick, windowCount, wheelVolume, marks, startIcon, spacing } = s.taskbar;
   // The site's demo lays the bar over its own page and keeps the bottom.
   const edge = barEdgeNow();
   const screen = barScreen.use();
@@ -252,7 +252,7 @@ export function TaskbarWindow() {
   const markAt = Math.round(((height - size) / 2 - markThick(marks)) / 2);
   const gap = barGap(shape);
   const tiles = shape === "tiles";
-  const between = itemGap(shape);
+  const between = itemGap(shape, spacing);
   // Too many apps for the room: narrower buttons, then the last ones behind "…", the app in front and those asking for attention kept
   // shown; and with too little room even for one app and "…", the tray's kept icons and then the widgets give way (fit.ts).
   // Stato's glyphs: one coming or going changes its width, and with none it draws nothing the fit could observe.
@@ -263,6 +263,7 @@ export function TaskbarWindow() {
   const fit = useAppFit(bar, {
     zones,
     shape,
+    gap: between,
     size,
     scale: widgetScale(height, iconSize, s.taskbar.widgetSize),
     count: buttons.length,
@@ -365,7 +366,7 @@ export function TaskbarWindow() {
   const take = tilePlaces();
   const tilesFor = (n: number) => {
     const glass = take(n);
-    return (i: number) => (tiles ? { background: glass(i) ? look.background : look.plain, radius: look.radius } : undefined);
+    return (i: number) => (tiles ? { background: glass(i) ? look.background : look.plain, radius: look.radius, decor: look.decor } : undefined);
   };
   const tile = () => tilesFor(1)(0);
 
@@ -1091,7 +1092,7 @@ export function TaskbarWindow() {
           {/* Positioned, so it draws over the glass's canvas. The capsule puts the three zones in a row, as close as its buttons. */}
           {shape === "capsule" ? (
             <motion.div {...slide}>
-              <Capsule style={{ height, borderRadius: look.radius, background: look.background }} gap={between}>
+              <Capsule style={{ height, borderRadius: look.radius, background: look.background, boxShadow: look.decor }} gap={between}>
                 {ZONES.map(([zone]) => zones[zone].map(place))}
               </Capsule>
             </motion.div>
@@ -1101,7 +1102,7 @@ export function TaskbarWindow() {
               // Each side at least as wide as what it holds: a full side moves the centre aside rather than covering it, and the apps
               // go behind "…" only when the bar is full (fit.ts counts each side once).
               className="relative grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] px-1 text-label"
-              style={{ ...slide.style, height, borderRadius: look.radius, background: tiles ? undefined : look.background }}
+              style={{ ...slide.style, height, borderRadius: look.radius, background: tiles ? undefined : look.background, boxShadow: tiles ? undefined : look.decor }}
             >
               {ZONES.map(([zone, justify]) => (
                 // A side zone holding the apps grows to them and moves the centre aside; the fit leaves the other side its room.

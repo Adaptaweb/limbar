@@ -2558,5 +2558,20 @@
   "Mitteilungen von Windows und Ruhezeiten": "Windows 通知和勿擾時段",
   "Erweiterungen von anderen": "他人開發的擴充",
   "Prozessor, Speicher und Netz": "處理器、記憶體和網路",
-  "Vollbild, Tastenkürzel und Maus": "全螢幕、快速鍵和滑鼠"
+  "Vollbild, Tastenkürzel und Maus": "全螢幕、快速鍵和滑鼠",
+  "Design der Leiste": "工作列設計",
+  "Ausblenden und Animation": "隱藏與動畫",
+  "Farbe der Markierung": "標記顏色",
+  "Abstand der Symbole": "圖示間距",
+  "Weit": "寬鬆",
+  "Rand der Leiste": "工作列邊框",
+  "Mit {name} zeichnet das Glas seinen eigenen Rand": "使用 {name} 時，玻璃會繪製自己的邊緣",
+  "Ohne": "無",
+  "Dezent": "淡雅",
+  "Schatten der Leiste": "工作列陰影",
+  "Weich": "柔和",
+  "Bereiche im Design der Leiste": "面板使用工作列設計",
+  "Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas": "工作列上方的快速設定、時鐘和通知、小工具、系統匣、搜尋和工具會使用它的背景、透明度、邊框和玻璃",
+  "Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen": "瀏海及其提示使用工作列的玻璃和透明度；設定視窗在下次開啟時變為半透明",
+  "Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)": "瀏海目前跟隨工作列的玻璃和透明度（工作列設計）"
 }

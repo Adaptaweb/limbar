@@ -49,6 +49,7 @@ import { hoverDelayMs, settings, updateSettings } from "../settings/store";
 import { toolOff } from "../settings/tools";
 import { createStore } from "../lib/store";
 import { dockLook } from "../features/taskbar/look";
+import { notchFollowsBar, notchThemes } from "../features/themes/followBar";
 import { dragThreshold } from "../features/taskbar/panelModel";
 import { inBox, type Box } from "../features/taskbar/position";
 import { pressDragged, startPress } from "../features/taskbar/window/press";
@@ -93,7 +94,9 @@ const toolDrag = createStore<{ id: string; x: number; y: number; pointerId: numb
 export function Notch() {
   const { status, open, close, dismiss, toggle, onPointerEnter, onPointerLeave } = useNotchState();
   const focus = focusMode.use();
-  const { tools: toolSettings, display: displaySettings, behavior, closedSize: savedSizes, themes, closed: closedSettings, taskbar } = settings.use();
+  const { tools: toolSettings, display: displaySettings, behavior, closedSize: savedSizes, themes: ownThemes, closed: closedSettings, taskbar } = settings.use();
+  // Following the taskbar's design, the notch's glass is the bar's (followBar.ts).
+  const themes = notchThemes(ownThemes, taskbar);
   // Resize mode (ClosedResize.tsx): the closed shape shows grips instead of its parts and neither opens nor moves; a grip's drag draws at once.
   const editing = closedEdit.use();
   const liveSize = closedLive.use();
@@ -295,7 +298,7 @@ export function Notch() {
   // its shape by the look, whether the glass shows or not, as on the bar. While the panel is open and its glass shows, over a live copy
   // around the bar (glass/live.ts liveForDock), which also keeps the notch out of captures meanwhile; not under the Music tool's cover,
   // which leaves little of the glass to see, nor while the session is locked, away on a remote client or asleep.
-  const plusDock = dockLook(taskbar, themes.glass, support?.supported === true);
+  const plusDock = dockLook(notchFollowsBar(taskbar) ? { ...taskbar, plusDock: true } : taskbar, themes.glass, support?.supported === true);
   const dockLive = plusDock && behavior.toolBarFill && glass === "shown" && status === "open" && !backdrop && !session.locked && !session.remote && !session.asleep;
   // The tool bar under the header or at the bottom of the open panel (#76): the same element either way, so it is built once.
   const dockTop = behavior.toolBar === "top";

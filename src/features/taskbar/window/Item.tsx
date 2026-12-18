@@ -43,7 +43,7 @@ export function Item(props: {
   /** An app's progress (taskband.rs): a line in the mark's place. */
   progress?: Progress | null;
   /** The Tiles shape: the button draws its own tile, as tall as the bar, and carries data-tile (the bar measures the tiles by it). */
-  tile?: { background: string; radius: number };
+  tile?: { background: string; radius: number; decor?: string };
   /** An item that opens the panel above the bar: whether the panel shows what it opens. */
   expanded?: boolean;
   /** What the item is (`data-kind`): the bar measures each item other than the apps by it, as it fits the apps (useAppFit). */
@@ -113,7 +113,7 @@ export function Item(props: {
       onDragLeave={props.onDragLeave}
       data-tile={props.tile ? "" : undefined}
       className={`group relative flex shrink-0 items-center ${props.labelled ? "justify-start px-2" : "justify-center"} after:absolute after:inset-x-0 ${edge === "top" ? "after:bottom-full" : "after:top-full"} after:h-1`}
-      style={{ width: props.width ?? props.size + 16, background: props.tile?.background, borderRadius: props.tile?.radius }}
+      style={{ width: props.width ?? props.size + 16, background: props.tile?.background, borderRadius: props.tile?.radius, boxShadow: props.tile?.decor }}
     >
       {material && props.mark && <motion.span aria-hidden data-front-pill className="absolute bg-secondary-container" style={shape} initial={false} animate={{ opacity: pill ? 1 : 0, transform: `scaleX(${pill ? 1 : 0.6})` }} transition={springs.snappy} />}
       {!inPill && layer}
@@ -182,8 +182,10 @@ const ATTENTION = { ...pulse, repeat: 5 };
  */
 export const Mark = memo(function Mark({ kind, at, side = "bottom" }: { kind: Indicator; at: number; side?: BarEdge }) {
   const appDesign = design.use();
-  const style = settings.use().taskbar.marks;
+  const { marks: style, markColor, markHex } = settings.use().taskbar;
   const shape = markShape(style);
+  // Auto keeps the label's two greys; another colour paints both marks, the accent still taking over while a window asks for attention.
+  const paint = markColor === "accent" ? "var(--color-accent)" : markColor === "white" ? "#fff" : markColor === "custom" ? markHex : undefined;
   const { dot, bar } = marks(kind, appDesign);
   return (
     // No initial={false} here: a mark that appears asking for attention pulses too, where initial={false} would leave it dim.
@@ -195,14 +197,14 @@ export const Mark = memo(function Mark({ kind, at, side = "bottom" }: { kind: In
     >
       <motion.span
         className="absolute rounded-full bg-label-2"
-        style={{ width: shape.dot.w, height: shape.dot.h }}
+        style={{ width: shape.dot.w, height: shape.dot.h, background: paint }}
         initial={false}
         animate={{ opacity: dot ? 1 : 0, transform: `scale(${dot ? 1 : 0.5})` }}
         transition={springs.snappy}
       />
       <motion.span
         className={`absolute rounded-full ${kind === "attention" ? "bg-accent" : "bg-label"}`}
-        style={{ width: shape.bar.w, height: shape.bar.h }}
+        style={{ width: shape.bar.w, height: shape.bar.h, background: kind === "attention" ? undefined : paint }}
         initial={false}
         animate={{ opacity: bar ? 1 : 0, transform: `scaleX(${bar ? 1 : 0.25})` }}
         transition={springs.snappy}

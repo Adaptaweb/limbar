@@ -2559,5 +2559,20 @@
   "Mitteilungen von Windows und Ruhezeiten": "إشعارات Windows وساعات الهدوء",
   "Erweiterungen von anderen": "إضافات من آخرين",
   "Prozessor, Speicher und Netz": "المعالج والذاكرة والشبكة",
-  "Vollbild, Tastenkürzel und Maus": "ملء الشاشة والاختصارات والفأرة"
+  "Vollbild, Tastenkürzel und Maus": "ملء الشاشة والاختصارات والفأرة",
+  "Design der Leiste": "تصميم الشريط",
+  "Ausblenden und Animation": "الإخفاء والحركة",
+  "Farbe der Markierung": "لون العلامة",
+  "Abstand der Symbole": "تباعد الأيقونات",
+  "Weit": "واسع",
+  "Rand der Leiste": "حدود الشريط",
+  "Mit {name} zeichnet das Glas seinen eigenen Rand": "مع {name} يرسم الزجاج حافته الخاصة",
+  "Ohne": "بلا",
+  "Dezent": "خفيف",
+  "Schatten der Leiste": "ظل الشريط",
+  "Weich": "ناعم",
+  "Bereiche im Design der Leiste": "اللوحات بتصميم الشريط",
+  "Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas": "تأخذ الإعدادات السريعة والساعة والإشعارات والأدوات المصغّرة وعلبة النظام والبحث والأدوات فوق الشريط خلفيته وشفافيته وحدوده وزجاجه",
+  "Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen": "تأخذ النتوء وتنبيهاته زجاج الشريط وشفافيته؛ وتصبح نافذة الإعدادات شفافة من المرة القادمة التي تُفتح فيها",
+  "Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)": "يتبع النتوء الآن زجاج شريط المهام وشفافيته (تصميم الشريط)"
 }

@@ -288,7 +288,9 @@ const sectionPage: Record<string, PageId> = {
   "taskbar-widgets": "taskbar-items",
   "taskbar-size": "taskbar-items",
   "taskbar-apps": "taskbar",
-  "taskbar-look": "taskbar",
+  "taskbar-look": "taskbar-items",
+  "taskbar-hide": "taskbar-items",
+  "taskbar-start": "taskbar-items",
   "taskbar-crest": "taskbar-crest",
   wallpapers: "wallpapers",
   "taskbar-wallpapers": "taskbar-items",
@@ -338,11 +340,14 @@ nav.subscribe(() => {
   const item = section === "taskbar-widgets" ? "add" : itemOfSection(section);
   if (item) barPick.set(item);
   linkedPage = page;
+  askedAt = Date.now();
   openPage(page);
 });
 
 /** The page a deep link opened last, until a click opens one: a page opened at its section does not cascade (6.11). */
 let linkedPage: PageId | null = null;
+/** When a section was last asked for: settings opened for it keep its page instead of the Taskbar tab (SettingsView). */
+let askedAt = 0;
 
 /** What the id of an item's group on the bar's page starts with (ScreensPage). */
 const BAR_ITEM = "settings-bar-item-";
@@ -385,6 +390,11 @@ const PAGE_CASCADE = { shown: { transition: { delayChildren: cascadeDelay } } } 
  * Other tools jump straight to their section via `navigate("settings", "<section>")`.
  */
 export function SettingsView({ chrome }: { chrome?: Chrome }) {
+  // Settings always open on the Taskbar tab's first page (where the bar can run; elsewhere the scope falls back to the notch's), unless
+  // a section was asked for just now, which opens its own page (nav.subscribe above); an old one left in `nav` does not count.
+  useLayoutEffect(() => {
+    if (Date.now() - askedAt > 1500) savedPage.set((s) => ({ ...s, scope: "taskbar", taskbar: "taskbar-items" }));
+  }, []);
   const deepLink = nav.use();
   const saved = savedPage.use();
   const taskbarShown = useTaskbarShown();

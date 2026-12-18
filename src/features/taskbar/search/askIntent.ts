@@ -16,7 +16,7 @@ import { askReady, askableTools, intentPrompt, parseIntent, type IntentCatalog }
 /** How long Ask may take before the row gives up. */
 const ASK_LIMIT = 20_000;
 /** SettingsView's pages, as its `section` ids. */
-const SECTIONS = ["general", "display", "window", "tools", "timer", "ai", "accounts", "themes", "notices", "plugins", "wallpapers", "taskbar", "taskbar-items", "taskbar-widgets", "taskbar-size", "taskbar-apps", "taskbar-look"];
+const SECTIONS = ["general", "display", "window", "tools", "timer", "ai", "accounts", "themes", "notices", "plugins", "wallpapers", "taskbar", "taskbar-items", "taskbar-widgets", "taskbar-size", "taskbar-apps", "taskbar-look", "taskbar-hide"];
 
 /** Whether Capisci can ask: the provider chosen in Ask has a model and a key, or a server of the user's own. */
 export async function askReadyNow(): Promise<boolean> {

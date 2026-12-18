@@ -2559,5 +2559,20 @@
   "Mitteilungen von Windows und Ruhezeiten": "Уведомления Windows и тихие часы",
   "Erweiterungen von anderen": "Расширения от других",
   "Prozessor, Speicher und Netz": "Процессор, память и сеть",
-  "Vollbild, Tastenkürzel und Maus": "Полный экран, сочетания клавиш и мышь"
+  "Vollbild, Tastenkürzel und Maus": "Полный экран, сочетания клавиш и мышь",
+  "Design der Leiste": "Оформление панели",
+  "Ausblenden und Animation": "Скрытие и анимация",
+  "Farbe der Markierung": "Цвет метки",
+  "Abstand der Symbole": "Расстояние между значками",
+  "Weit": "Широко",
+  "Rand der Leiste": "Контур панели",
+  "Mit {name} zeichnet das Glas seinen eigenen Rand": "С {name} стекло рисует собственный край",
+  "Ohne": "Нет",
+  "Dezent": "Тонкий",
+  "Schatten der Leiste": "Тень панели",
+  "Weich": "Мягкая",
+  "Bereiche im Design der Leiste": "Панели в оформлении панели задач",
+  "Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas": "Быстрые настройки, часы и уведомления, виджеты, область уведомлений, поиск и инструменты над панелью получают её фон, прозрачность, контур и стекло",
+  "Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen": "Вырез и его уведомления берут стекло и прозрачность панели; окно настроек станет полупрозрачным при следующем открытии",
+  "Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)": "Сейчас вырез следует стеклу и прозрачности панели задач (Оформление панели)"
 }

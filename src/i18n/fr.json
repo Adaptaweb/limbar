@@ -2559,5 +2559,20 @@
   "Mitteilungen von Windows und Ruhezeiten": "Notifications de Windows et heures calmes",
   "Erweiterungen von anderen": "Extensions de tiers",
   "Prozessor, Speicher und Netz": "Processeur, mémoire et réseau",
-  "Vollbild, Tastenkürzel und Maus": "Plein écran, raccourcis et souris"
+  "Vollbild, Tastenkürzel und Maus": "Plein écran, raccourcis et souris",
+  "Design der Leiste": "Design de la barre",
+  "Ausblenden und Animation": "Masquage et animation",
+  "Farbe der Markierung": "Couleur de la marque",
+  "Abstand der Symbole": "Espacement des icônes",
+  "Weit": "Large",
+  "Rand der Leiste": "Contour de la barre",
+  "Mit {name} zeichnet das Glas seinen eigenen Rand": "Avec {name}, le verre dessine son propre bord",
+  "Ohne": "Aucun",
+  "Dezent": "Discret",
+  "Schatten der Leiste": "Ombre de la barre",
+  "Weich": "Douce",
+  "Bereiche im Design der Leiste": "Panneaux au design de la barre",
+  "Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas": "Les paramètres rapides, l'horloge et les notifications, les widgets, la zone de notification, la recherche et les outils au-dessus de la barre prennent son arrière-plan, sa transparence, son contour et son verre",
+  "Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen": "Le notch et ses alertes prennent le verre et la transparence de la barre ; la fenêtre des paramètres devient translucide à sa prochaine ouverture",
+  "Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)": "Le notch suit actuellement le verre et la transparence de la barre des tâches (Design de la barre)"
 }

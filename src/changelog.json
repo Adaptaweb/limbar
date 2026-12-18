@@ -1,5 +1,35 @@
 [
   {
+    "version": "1.5.0",
+    "date": "2026-12-18",
+    "items": [
+      {
+        "en": "Bar design in Taskbar: shape, position, marks, magnify, background, transparency, glass, hiding, window animation and Start icon in one place",
+        "es": "Diseño de la barra en Barra de tareas: forma, posición, marcas, ampliar iconos, fondo, transparencia, cristal, ocultar, animación de ventanas e icono de Inicio en un solo lugar"
+      },
+      {
+        "en": "New for the bar: open-app mark colour (accent, white or your own), outline, shadow and icon spacing",
+        "es": "Nuevo en la barra: color de la marca de apps abiertas (énfasis, blanco o uno propio), borde, sombra y separación de los iconos"
+      },
+      {
+        "en": "Panels in the bar's design: quick settings, clock and notifications, widgets, tray, search and tools take the bar's background, transparency, outline and Glass or Liquid Glass +",
+        "es": "Paneles con el diseño de la barra: configuración rápida, reloj y notificaciones, widgets, bandeja, búsqueda y herramientas toman el fondo, la transparencia, el borde y el Cristal o Liquid Glass + de la barra"
+      },
+      {
+        "en": "With it, the notch and its alerts follow the bar's glass, and the settings window opens see-through over Windows' acrylic",
+        "es": "Con eso, el notch y sus avisos siguen el cristal de la barra, y la ventana de Configuración se abre translúcida sobre el acrílico de Windows"
+      },
+      {
+        "en": "Settings always open on the Taskbar tab, also from the bar's right-click menu",
+        "es": "Configuración se abre siempre en la pestaña Barra de tareas, también desde el clic derecho en la barra"
+      },
+      {
+        "en": "A new version opens the notch on its notes with Install, and after updating the notch shows what's new",
+        "es": "Una versión nueva abre el notch con sus novedades y el botón Instalar, y tras actualizar el notch muestra las novedades"
+      }
+    ]
+  },
+  {
     "version": "1.4.6",
     "date": "2026-12-17",
     "items": [

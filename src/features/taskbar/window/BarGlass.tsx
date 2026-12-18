@@ -17,11 +17,11 @@ import { status } from "../../../platform/services";
 import { settings } from "../../../settings/store";
 import { activeTheme, darkInk, forcedColors, useClosedInk } from "../../themes/store";
 import { GLASS_PLUS, plusPanelRim, plusSliders, plusTarget } from "../glassPlus";
-import { barLook, barNeed, barRadius, barVeil, glassArea, glassShapes, plusShapes, themeVeils, type BarLook, type Box } from "../look";
+import { barDecor, barLook, barNeed, barRadius, barVeil, glassArea, glassShapes, plusShapes, themeVeils, type BarLook, type Box } from "../look";
 import { useBarEdge } from "./barEdge";
 import type { BarEdge, BarShape } from "../model";
 import { barShown, useBarSettings } from "../store";
-import type { PanelSurface } from "./BarPanel";
+import { panelGlass, type PanelSurface } from "./BarPanel";
 import { BAR_PLUS_FS } from "./glassPlusShader";
 import { BAR_FS, MAX_RECTS } from "./glassShader";
 
@@ -45,7 +45,10 @@ document.addEventListener("visibilitychange", () => pageShown.set(document.visib
 const saver = createStore(false);
 status.onPower((p) => saver.set(p.saver === true));
 
-interface Props { shape: BarShape; boxes: Box[]; radius: number; veil: number; dark: boolean; look: BarLook }
+/** The open panel the glass also draws under (Panels with the bar's design): its final box, its drawn shape and its corners. */
+type PanelGlass = NonNullable<ReturnType<typeof panelGlass.get>>;
+
+interface Props { shape: BarShape; boxes: Box[]; radius: number; veil: number; dark: boolean; look: BarLook; panel: PanelGlass | null }
 
 /**
  * The bar's surface (design 6.2, 6.3) for the shape's boxes (the bar, the capsule or the tiles): the CSS background to draw, the veil
@@ -63,10 +66,13 @@ export const demoClearest = createStore<number | null>(null);
 export function useBarSurface(
   boxes: Box[],
   slid: boolean,
-): { look: BarLook; background: string; plain: string; ink: Record<string, string> | undefined; radius: number; panel: PanelSurface | undefined; glass: Props | null } {
+): { look: BarLook; background: string; plain: string; decor: string | undefined; ink: Record<string, string> | undefined; radius: number; panel: PanelSurface | undefined; glass: Props | null } {
   const { themes, behavior } = settings.use();
   const taskbar = useBarSettings();
-  const { shape, surface, transparency, glass, height } = taskbar;
+  const { shape, surface, transparency, glass, height, border, shadow, panelsFollow } = taskbar;
+  const openPanel = panelGlass.use();
+  const panel = panelsFollow ? openPanel : null;
+  const edge = useBarEdge();
   const theme = activeTheme.use();
   const closed = useClosedInk(undefined);
   const supported = liveSupport.use()?.supported === true;
@@ -84,20 +90,29 @@ export function useBarSurface(
   if (floor !== null) veils.clearest = Math.min(veils.clearest, floor);
   const veil = barVeil({ transparency, glass: glass && supported, reduced, ...veils });
   const on = glass && supported && !reduced && page && bar && !slid && !saving;
-  const need = on ? barNeed(boxes, dpr) : null;
+  const need = on ? barNeed(panel ? [...boxes, panel.box] : boxes, dpr) : null;
   const needKey = JSON.stringify(need);
   useEffect(() => wantLive(need), [needKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const color = surface === "notch" ? "var(--notch-closed)" : "var(--color-notch)";
   const plain = `color-mix(in srgb, ${color} ${veil * 100}%, transparent)`;
+  const plusRim = look === "plus" ? (!forced && plusPanelRim(themes.glassRim, 1 / (dpr * (behavior.scale / 100)))) || undefined : undefined;
+  const panelSurface = (): PanelSurface | undefined => {
+    if (!panelsFollow) return look === "plus" ? { ink, rim: plusRim } : undefined;
+    const outline = forced ? undefined : barDecor({ border, shadow: "none", plus: look === "plus", shape: "floating", edge });
+    return { ink, rim: plusRim ?? (outline ? { boxShadow: outline } : undefined), fill: on && live && panel ? "transparent" : plain };
+  };
   return {
     look,
     background: on && live ? "transparent" : plain,
     plain,
+    // Forced colours draw their own edges; the outline and the shadow would only add to them.
+    decor: forced ? undefined : barDecor({ border, shadow, plus: look === "plus", shape, edge }),
     ink,
     radius,
-    // One device px inside the panel's zoom (Crest's Scale); no white ring over forced colours' own.
-    panel: look === "plus" ? { ink, rim: (!forced && plusPanelRim(themes.glassRim, 1 / (dpr * (behavior.scale / 100)))) || undefined } : undefined,
-    glass: on && boxes.length ? { shape, boxes, radius, veil, dark, look } : null,
+    // One device px inside the panel's zoom (Crest's Scale); no white ring over forced colours' own. Following the bar, the panel takes
+    // its surface too: its veil, clear over the glass (drawn by BarGlass under it), and its outline.
+    panel: panelSurface(),
+    glass: on && boxes.length ? { shape, boxes, radius, veil, dark, look, panel } : null,
   };
 }
 
@@ -124,9 +139,9 @@ export function BarGlass({ style, ...props }: Props & { style?: MotionStyle }) {
       g.stop();
     };
   }, [props.look === "plus"]);
-  const { shape, boxes, radius, veil, dark, look } = props;
+  const { shape, boxes, radius, veil, dark, look, panel } = props;
   // A new look's first paint finds no copy and clears, so the old look's last frame goes at once.
-  useLayoutEffect(() => redraw.current(), [shape, boxes, radius, veil, dark, reduced, dpr, look, edge]);
+  useLayoutEffect(() => redraw.current(), [shape, boxes, radius, veil, dark, reduced, dpr, look, edge, panel]);
   return <motion.canvas ref={canvas} aria-hidden width={1} height={1} className="pointer-events-none absolute left-0" style={style} />;
 }
 
@@ -151,6 +166,8 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
   const maxSize: number = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   // The veil's colour and the rim's, read from the canvas's own style (the bar's ink on the Notch surface), again after a change.
   let tokens: { tint: Tint; rim: Tint } | null = null, stale = true;
+  // The panel's shape as last drawn: while it springs, a frame loop draws again each time it has moved (follow).
+  let drawnPanel = "";
   const rects = new Float32Array(MAX_RECTS * 4);
 
   const clear = () => {
@@ -166,14 +183,14 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
       tokens = tint && rim ? { tint, rim } : null;
       stale = false;
     }
-    const { shape, boxes, radius, veil, dark, reduced, look, edge } = now.current;
+    const { shape, boxes, radius, veil, dark, reduced, look, edge, panel } = now.current;
     const plus = look === "plus";
     const drawn = plus ? plusShapes(shape, boxes, edge) : { rects: glassShapes(shape, boxes, edge).rects, dock: 0 };
     const shapes = drawn.rects.slice(0, MAX_RECTS);
     // No shapes (every box zero-sized) would put the top at Infinity.
     if (!shapes.length) return clear();
-    // Sized here, when the shapes change: never per frame.
-    const dpr = devicePixelRatio, { top, h } = glassArea(edge, shapes, innerHeight, GLASS.zoneMargin);
+    // Sized here, when the shapes change: never per frame. The panel's final box counts, so its springing shape stays inside.
+    const dpr = devicePixelRatio, { top, h } = glassArea(edge, panel ? [...shapes, panel.box] : shapes, innerHeight, GLASS.zoneMargin);
     const pw = Math.round(innerWidth * dpr), ph = Math.max(1, Math.round(h * dpr));
     // The shapes are in the page's px; the canvas sits in its container, which starts at 0 in the bar's window and lower in the browser
     // demo, where the bar is a layer along the bottom of the notch's page (src/dev/demoBar.tsx).
@@ -218,6 +235,21 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
       gl.uniform1f(u.uEdgeFade, 1);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // The open panel, over the same copy and in the same look, as its shape is drawn this instant: blended over the bar's pass.
+    const shown = panel?.el.isConnected ? panel.el.getBoundingClientRect() : null;
+    drawnPanel = shown ? `${shown.left}|${shown.top}|${shown.width}|${shown.height}` : "";
+    if (shown && shown.width > 1 && shown.height > 1) {
+      rects.fill(0);
+      rects.set([shown.left, shown.top - top, shown.width, shown.height], 0);
+      gl.uniform4fv(u["uRects[0]"], rects);
+      gl.uniform1i(u.uCount, 1);
+      gl.uniform1f(u.uRadius, panel!.radius);
+      if (plus) gl.uniform1f(u.uDocked, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND);
+    }
   };
   // A throw in a frame's callback stops Motion's whole frame loop: the glass gives up instead, and the bar keeps its CSS surface.
   const draw = () => {
@@ -262,6 +294,17 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
     stale = true;
     frame.render(draw);
   };
+  // While a panel is open its shape springs (opening, switching, closing): each frame, a paint only if it moved since the last.
+  const follow = () => {
+    const el = now.current.panel?.el;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (`${r.left}|${r.top}|${r.width}|${r.height}` !== drawnPanel) draw();
+  };
+  // Only while a panel is up: at rest nothing runs.
+  const loop = () => (panelGlass.get() ? frame.render(follow, true) : (cancelFrame(follow), frame.render(draw)));
+  const offPanel = panelGlass.subscribe(loop);
+  loop();
   const offTheme = activeTheme.subscribe(redraw);
   // The glass's look, Settings › Themes: Refraction, Frost and Rim light.
   const lookKey = () => {
@@ -288,6 +331,8 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
     offLook();
     document.documentElement.removeEventListener("transitionend", onFaded);
     cancelFrame(draw);
+    cancelFrame(follow);
+    offPanel();
     canvas.removeEventListener("webglcontextlost", onLost);
     canvas.removeEventListener("webglcontextrestored", onRestored);
     setLiveRenderer(null);

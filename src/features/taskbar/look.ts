@@ -1,7 +1,7 @@
 // The rules of the bar's look: gaps, corners, the surface's veil, the pointer's zones, the shapes the glass draws and the zone its
 // live copy needs. Pure, so node --test runs them.
 
-import type { BarEdge, BarShape, TaskbarSettings } from "./model.ts";
+import type { BarBorder, BarEdge, BarShadow, BarShape, BarSpacing, TaskbarSettings } from "./model.ts";
 import { toEdge } from "./position.ts";
 import type { Design } from "../../design/design.ts";
 import type { GlassZone } from "../../platform/native";
@@ -14,9 +14,29 @@ export interface Box { x: number; y: number; w: number; h: number }
 /** gap: the room under and beside a bar off the edge; tileGap: between tiles; radius: Crest's corners of a floating bar and a tile; maxTiles: the tiles the shader draws as glass. */
 export const LOOK = { gap: 4, tileGap: 6, radius: 12, maxTiles: 24 } as const;
 
-/** The room between two items in a zone: 6 px, the tiles' own gap on Tiles. */
-export function itemGap(shape: BarShape): number {
-  return shape === "tiles" ? LOOK.tileGap : 6;
+/** What Spacing adds to the room between two items, CSS px. */
+const SPACING: Record<BarSpacing, number> = { compact: -3, normal: 0, wide: 6 };
+
+/** The room between two items in a zone: 6 px, the tiles' own gap on Tiles, less or more by Spacing. */
+export function itemGap(shape: BarShape, spacing: BarSpacing = "normal"): number {
+  return (shape === "tiles" ? LOOK.tileGap : 6) + SPACING[spacing];
+}
+
+/**
+ * The outline and the shadow round the bar, its capsule or each tile, as one CSS box-shadow, or undefined for none. The outline is an
+ * inset ring, so it takes no room; under Liquid Glass + (`plus`) the glass's own rim stands for it. A shadow on a docked bar would
+ * spill off the screen's edge, so it falls on the inner side only.
+ */
+export function barDecor(o: { border: BarBorder; shadow: BarShadow; plus: boolean; shape: BarShape; edge: BarEdge }): string | undefined {
+  const parts: string[] = [];
+  if (o.border === "subtle" && !o.plus) parts.push("inset 0 0 0 1px color-mix(in srgb, var(--color-label) 18%, transparent)");
+  if (o.border === "accent" && !o.plus) parts.push("inset 0 0 0 1.5px var(--color-accent)");
+  if (o.shadow !== "none") {
+    const strong = o.shadow === "strong";
+    const y = (o.shape === "docked" ? -1 : 1) * (o.edge === "top" ? -1 : 1) * (strong ? 3 : 1);
+    parts.push(`0 ${y}px ${strong ? 10 : 6}px rgb(0 0 0 / ${strong ? 0.5 : 0.28})`);
+  }
+  return parts.length ? parts.join(", ") : undefined;
 }
 
 /** The room under and beside the bar: none for a docked bar. */

@@ -2559,5 +2559,20 @@
   "Mitteilungen von Windows und Ruhezeiten": "Notifiche di Windows e ore di silenzio",
   "Erweiterungen von anderen": "Estensioni di terzi",
   "Prozessor, Speicher und Netz": "Processore, memoria e rete",
-  "Vollbild, Tastenkürzel und Maus": "Schermo intero, scorciatoie e mouse"
+  "Vollbild, Tastenkürzel und Maus": "Schermo intero, scorciatoie e mouse",
+  "Design der Leiste": "Design della barra",
+  "Ausblenden und Animation": "Nascondi e animazione",
+  "Farbe der Markierung": "Colore del segno",
+  "Abstand der Symbole": "Spaziatura delle icone",
+  "Weit": "Ampio",
+  "Rand der Leiste": "Bordo della barra",
+  "Mit {name} zeichnet das Glas seinen eigenen Rand": "Con {name} il vetro disegna il proprio bordo",
+  "Ohne": "Nessuno",
+  "Dezent": "Discreto",
+  "Schatten der Leiste": "Ombra della barra",
+  "Weich": "Morbida",
+  "Bereiche im Design der Leiste": "Pannelli con il design della barra",
+  "Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas": "Impostazioni rapide, orologio e notifiche, widget, area di notifica, ricerca e strumenti sopra la barra ne prendono sfondo, trasparenza, bordo e vetro",
+  "Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen": "Il notch e i suoi avvisi prendono il vetro e la trasparenza della barra; la finestra delle impostazioni diventa traslucida dalla prossima apertura",
+  "Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)": "Il notch ora segue il vetro e la trasparenza della barra delle applicazioni (Design della barra)"
 }

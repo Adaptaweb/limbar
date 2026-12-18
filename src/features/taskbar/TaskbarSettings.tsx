@@ -15,8 +15,10 @@ import { FavoriteList } from "../launcher/FavoriteList";
 import { normalizeFavorites } from "../launcher/apps";
 import { activeTheme, darkInk } from "../themes/store";
 import { GlassFps, GlassSlider, WindowsBlockNote, useWindowsBlock } from "../themes/ThemeSettings";
+import { ColorPicker } from "../themes/ColorPicker";
+import { parseColor, toHex, WHITE } from "../themes/color";
 import { barLook, barVeil, themeVeils } from "./look";
-import { fitIcon, HEIGHT, ICON, START_ICONS, taskbarShown, TRANSPARENCY, WIDGET_SIZE, STATUS_STYLES, type BarSize, type AppsOn, type BarEdge, type BarShape, type Combine, type EmptyDouble, type MarkStyle, type StartIcon, type StatusIcons, type StatusStyle } from "./model";
+import { fitIcon, HEIGHT, ICON, START_ICONS, taskbarShown, TRANSPARENCY, WIDGET_SIZE, STATUS_STYLES, type BarSize, type AppsOn, type BarEdge, type BarShape, type Combine, type EmptyDouble, type MarkStyle, type MarkColor, type BarBorder, type BarShadow, type BarSpacing, type StartIcon, type StatusIcons, type StatusStyle } from "./model";
 import { ownSize, sizeFor, withScreen, withSize } from "./screens";
 import { barScreen, demoBarOffered, setTaskbar } from "./store";
 import { StartMark } from "./window/StartMark";
@@ -76,27 +78,20 @@ export function AllBars() {
         <Group id="settings-taskbar">
           <TaskbarSwitch />
         </Group>
-        <TaskbarLook />
+        <TaskbarGeneral />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        <TaskbarGeneral />
         <TaskbarApps />
       </div>
     </div>
   );
 }
 
-/** All bars, Behavior: whether the bar slides away when a window touches it, what a double click beside its buttons does, and where the system icons it leaves out are. */
+/** All bars, Behavior: what a double click beside its buttons does, the Windows keys, and where the system icons it leaves out are. Hiding and the window animation are in Taskbar → Bar design (TaskbarHiding). */
 function TaskbarGeneral() {
-  const { enabled, autoHide, activeScreenOnly, hideAlways, hideMotion, windowAnimation, shape, emptyDouble, flashing, wheelVolume, allScreens, appsOn, clockAll, winKeys } = settings.use().taskbar;
+  const { enabled, emptyDouble, flashing, wheelVolume, allScreens, appsOn, clockAll, winKeys } = settings.use().taskbar;
   // The Store package cannot hand the Windows keys to the bar (Rust keys.rs): no switch there.
   const store = update.use().store;
-  // Bars that stay up with auto-hide on (Rust front.rs `stays_up`), read as the page opens and when the switch changes.
-  const [blocked, setBlocked] = useState(0);
-  useEffect(() => void taskbar.slideBlocked().then(setBlocked, () => {}), [autoHide]);
-  // Whether a docked bar can reserve its strip (Rust reserve.rs), read as the page opens and when shape or auto-hide change.
-  const [reachable, setReachable] = useState(true);
-  useEffect(() => void taskbar.reserveReachable().then(setReachable, () => {}), [autoHide, shape]);
   // Where the bar's Windows keys stand (Rust keys.rs), read as the page opens and followed as Rust applies them.
   const [keys, setKeys] = useState<KeysStatus>("off");
   useEffect(() => {
@@ -117,6 +112,74 @@ function TaskbarGeneral() {
               : null;
   return (
     <Group id="settings-taskbar-behavior" title={t("Verhalten")}>
+      {!store && (
+        <Row
+          icon="keyboard"
+          label={t("Windows-Tasten auf der Leiste")}
+          hint={
+            <>
+              {t("Win+1 bis Win+9 und Win+0 öffnen die Apps der Leiste, Win+T springt zu ihren Apps und Win+B zum Infobereich. Beim Ein- und Ausschalten startet der Windows-Explorer neu, offene Explorer-Fenster können sich dabei schließen")}
+              {enabled && winKeys && keysNote && (
+                <span className="mt-1 flex items-start gap-1 text-caution">
+                  <WarningCircle aria-hidden size={12} weight="fill" className="mt-px shrink-0" />
+                  {keysNote}
+                </span>
+              )}
+            </>
+          }
+        >
+          <Switch label={t("Windows-Tasten auf der Leiste")} checked={winKeys} onChange={(on) => setTaskbar({ winKeys: on })} />
+        </Row>
+      )}
+      {allScreens && (
+        <>
+          <Row icon="apps" label={t("Apps anzeigen auf")}>
+            <Select
+              width="w-56"
+              value={appsOn}
+              options={(Object.keys(APPS_ON_LABEL) as AppsOn[]).map((v) => ({ value: v, label: t(APPS_ON_LABEL[v]) }))}
+              onChange={(appsOn) => setTaskbar({ appsOn })}
+            />
+          </Row>
+          <Row icon="schedule" label={t("Uhr auf allen Taskleisten")} hint={t("Auf Leisten ohne eigene Elemente")}>
+            <Switch label={t("Uhr auf allen Taskleisten")} checked={clockAll} onChange={(on) => setTaskbar({ clockAll: on })} />
+          </Row>
+        </>
+      )}
+      <Row icon="notification_important" label={t("Blinkende Apps anzeigen")}>
+        <Switch label={t("Blinkende Apps anzeigen")} checked={flashing} onChange={(on) => setTaskbar({ flashing: on })} />
+      </Row>
+      <Row icon="volume_up" label={<span className="whitespace-normal">{t("Mausrad ändert die Lautstärke")}</span>} hint={t("Über einer App ihre eigene, sonst die von Windows. Über Status immer")}>
+        <Switch label={t("Mausrad ändert die Lautstärke")} checked={wheelVolume} onChange={(on) => setTaskbar({ wheelVolume: on })} />
+      </Row>
+      <Row icon="mouse" label={<span className="whitespace-normal">{t("Doppelklick auf eine freie Stelle")}</span>}>
+        <Select
+          width="w-44"
+          value={emptyDouble}
+          options={(Object.keys(EMPTY_DOUBLE_LABEL) as EmptyDouble[]).map((v) => ({ value: v, label: t(EMPTY_DOUBLE_LABEL[v]) }))}
+          onChange={(emptyDouble) => setTaskbar({ emptyDouble })}
+        />
+      </Row>
+      {/* A sentence, not a setting's name: it wraps instead of being cut. Width 0 under Material keeps it beside its icon, as the hints. */}
+      <Row icon="keyboard" label={<span className="whitespace-normal roomy:block roomy:w-0 roomy:min-w-full">{t("Lautstärke, Netzwerk, Akku und Mitteilungen erreichst du mit Win+A und Win+N")}</span>} />
+    </Group>
+  );
+}
+
+/**
+ * Taskbar → Bar design, Hiding and animation: whether the bar slides away when a window touches it, how, on which monitor, and the
+ * window animation into its icons. The same on every bar.
+ */
+export function TaskbarHiding() {
+  const { enabled, autoHide, activeScreenOnly, hideAlways, hideMotion, windowAnimation, shape, allScreens } = settings.use().taskbar;
+  // Bars that stay up with auto-hide on (Rust front.rs `stays_up`), read as the page opens and when the switch changes.
+  const [blocked, setBlocked] = useState(0);
+  useEffect(() => void taskbar.slideBlocked().then(setBlocked, () => {}), [autoHide]);
+  // Whether a docked bar can reserve its strip (Rust reserve.rs), read as the page opens and when shape or auto-hide change.
+  const [reachable, setReachable] = useState(true);
+  useEffect(() => void taskbar.reserveReachable().then(setReachable, () => {}), [autoHide, shape]);
+  return (
+    <Group id="settings-taskbar-hide" title={t("Ausblenden und Animation")}>
       <Row
         icon="visibility_off"
         label={t("Automatisch ausblenden")}
@@ -178,56 +241,6 @@ function TaskbarGeneral() {
           <Switch label={t("Fensteranimation")} checked={windowAnimation === "genie"} onChange={(on) => setTaskbar({ windowAnimation: on ? "genie" : "off" })} />
         </Row>
       )}
-      {!store && (
-        <Row
-          icon="keyboard"
-          label={t("Windows-Tasten auf der Leiste")}
-          hint={
-            <>
-              {t("Win+1 bis Win+9 und Win+0 öffnen die Apps der Leiste, Win+T springt zu ihren Apps und Win+B zum Infobereich. Beim Ein- und Ausschalten startet der Windows-Explorer neu, offene Explorer-Fenster können sich dabei schließen")}
-              {enabled && winKeys && keysNote && (
-                <span className="mt-1 flex items-start gap-1 text-caution">
-                  <WarningCircle aria-hidden size={12} weight="fill" className="mt-px shrink-0" />
-                  {keysNote}
-                </span>
-              )}
-            </>
-          }
-        >
-          <Switch label={t("Windows-Tasten auf der Leiste")} checked={winKeys} onChange={(on) => setTaskbar({ winKeys: on })} />
-        </Row>
-      )}
-      {allScreens && (
-        <>
-          <Row icon="apps" label={t("Apps anzeigen auf")}>
-            <Select
-              width="w-56"
-              value={appsOn}
-              options={(Object.keys(APPS_ON_LABEL) as AppsOn[]).map((v) => ({ value: v, label: t(APPS_ON_LABEL[v]) }))}
-              onChange={(appsOn) => setTaskbar({ appsOn })}
-            />
-          </Row>
-          <Row icon="schedule" label={t("Uhr auf allen Taskleisten")} hint={t("Auf Leisten ohne eigene Elemente")}>
-            <Switch label={t("Uhr auf allen Taskleisten")} checked={clockAll} onChange={(on) => setTaskbar({ clockAll: on })} />
-          </Row>
-        </>
-      )}
-      <Row icon="notification_important" label={t("Blinkende Apps anzeigen")}>
-        <Switch label={t("Blinkende Apps anzeigen")} checked={flashing} onChange={(on) => setTaskbar({ flashing: on })} />
-      </Row>
-      <Row icon="volume_up" label={<span className="whitespace-normal">{t("Mausrad ändert die Lautstärke")}</span>} hint={t("Über einer App ihre eigene, sonst die von Windows. Über Status immer")}>
-        <Switch label={t("Mausrad ändert die Lautstärke")} checked={wheelVolume} onChange={(on) => setTaskbar({ wheelVolume: on })} />
-      </Row>
-      <Row icon="mouse" label={<span className="whitespace-normal">{t("Doppelklick auf eine freie Stelle")}</span>}>
-        <Select
-          width="w-44"
-          value={emptyDouble}
-          options={(Object.keys(EMPTY_DOUBLE_LABEL) as EmptyDouble[]).map((v) => ({ value: v, label: t(EMPTY_DOUBLE_LABEL[v]) }))}
-          onChange={(emptyDouble) => setTaskbar({ emptyDouble })}
-        />
-      </Row>
-      {/* A sentence, not a setting's name: it wraps instead of being cut. Width 0 under Material keeps it beside its icon, as the hints. */}
-      <Row icon="keyboard" label={<span className="whitespace-normal roomy:block roomy:w-0 roomy:min-w-full">{t("Lautstärke, Netzwerk, Akku und Mitteilungen erreichst du mit Win+A und Win+N")}</span>} />
     </Group>
   );
 }
@@ -411,7 +424,8 @@ export function TaskbarSize() {
  * Colours, theme and the glass's sliders are the ones of Notch → Themes.
  */
 function TaskbarLook() {
-  const { shape, surface, transparency, glass, glassLook, plusDock, position, marks, keepClear, magnify } = settings.use().taskbar;
+  const { shape, surface, transparency, glass, glassLook, plusDock, position, marks, markColor, markHex, keepClear, magnify, border, shadow, spacing, panelsFollow } = settings.use().taskbar;
+  const [picking, setPicking] = useState(false);
   const fps = settings.use().themes.glassFps;
   const theme = activeTheme.use();
   const appDesign = design.use();
@@ -475,8 +489,52 @@ function TaskbarLook() {
           ]}
         />
       </Row>
+      <Row icon="palette" label={t("Farbe der Markierung")}>
+        <Segmented<MarkColor>
+          id="taskbar-mark-color"
+          size="sm"
+          value={markColor}
+          onChange={(markColor) => {
+            setTaskbar({ markColor });
+            setPicking(markColor === "custom");
+          }}
+          options={[
+            { value: "auto", label: t("Automatisch") },
+            { value: "accent", label: t("Akzent") },
+            { value: "white", label: t("Weiß") },
+            { value: "custom", label: t("Eigene") },
+          ]}
+        />
+      </Row>
+      {markColor === "custom" && (
+        <>
+          <Row icon="colors" label={<span className="tabular text-label-2">{markHex}</span>}>
+            <button
+              aria-label={t("Farbe der Markierung")}
+              aria-expanded={picking}
+              onClick={() => setPicking(!picking)}
+              className="pressable size-6 rounded-full ring-1 ring-separator"
+              style={{ background: markHex }}
+            />
+          </Row>
+          {picking && <ColorPicker value={parseColor(markHex) ?? WHITE} onChange={(c) => setTaskbar({ markHex: toHex(c) })} swatches={MARK_SWATCHES} />}
+        </>
+      )}
       <Row icon="zoom_in" label={t("Symbole unter dem Zeiger vergrößern")} hint={t("Ausgeschaltet heben sich die Symbole nur ein wenig an, wie wenn das System Animationen ausschaltet")}>
         <Switch label={t("Symbole unter dem Zeiger vergrößern")} checked={magnify} onChange={(on) => setTaskbar({ magnify: on })} />
+      </Row>
+      <Row icon="padding" label={t("Abstand der Symbole")}>
+        <Segmented<BarSpacing>
+          id="taskbar-spacing"
+          size="sm"
+          value={spacing}
+          onChange={(spacing) => setTaskbar({ spacing })}
+          options={[
+            { value: "compact", label: t("Kompakt") },
+            { value: "normal", label: t("Normal") },
+            { value: "wide", label: t("Weit") },
+          ]}
+        />
       </Row>
       <Row icon="format_color_fill" label={t("Hintergrund")} hint={t("Notch: wie die geschlossene Notch. Theme: die Hintergrundfarbe des Themes")}>
         <Segmented
@@ -487,6 +545,32 @@ function TaskbarLook() {
           options={[
             { value: "notch", label: t("Notch") },
             { value: "theme", label: t("Theme") },
+          ]}
+        />
+      </Row>
+      <Row icon="border_outer" label={t("Rand der Leiste")} hint={plus ? t("Mit {name} zeichnet das Glas seinen eigenen Rand", { name }) : undefined}>
+        <Segmented<BarBorder>
+          id="taskbar-border"
+          size="sm"
+          value={border}
+          onChange={(border) => setTaskbar({ border })}
+          options={[
+            { value: "none", label: t("Ohne") },
+            { value: "subtle", label: t("Dezent") },
+            { value: "accent", label: t("Akzent") },
+          ]}
+        />
+      </Row>
+      <Row icon="blur_on" label={t("Schatten der Leiste")}>
+        <Segmented<BarShadow>
+          id="taskbar-shadow"
+          size="sm"
+          value={shadow}
+          onChange={(shadow) => setTaskbar({ shadow })}
+          options={[
+            { value: "none", label: t("Ohne") },
+            { value: "soft", label: t("Weich") },
+            { value: "strong", label: t("Stark") },
           ]}
         />
       </Row>
@@ -542,10 +626,48 @@ function TaskbarLook() {
           <GlassFps note={t("Gilt auch für die Notch")} />
         </>
       )}
+      <Row
+        icon="web_asset"
+        label={t("Bereiche im Design der Leiste")}
+        hint={
+          <>
+            {t("Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas")}
+            <span className="mt-1 block">{t("Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen")}</span>
+          </>
+        }
+      >
+        <Switch label={t("Bereiche im Design der Leiste")} checked={panelsFollow} onChange={(on) => setTaskbar({ panelsFollow: on })} />
+      </Row>
       <Row icon="palette" label={<span className="whitespace-normal">{t("Farben und Thema gelten auch für die Taskleiste")}</span>}>
         <Button onClick={() => nav.set({ tabId: "settings", section: "themes" })}>{t("Themen")}</Button>
       </Row>
     </Group>
+  );
+}
+
+/** The swatches beside the marks' own colour: white, the label's grey and Crest's accents. */
+const MARK_SWATCHES = ["#ffffff", "#9e9e9e", "#0a84ff", "#30d158", "#ff9f0a", "#ff375f", "#bf5af2", "#64d2ff"];
+
+/**
+ * Taskbar → Bar design: the look every bar shares (shape, marks, spacing, background, outline, shadow, transparency, glass), how
+ * it hides and animates, and the Start icon, under the picked monitor's items. The same on every monitor.
+ */
+export function BarDesign() {
+  return (
+    <section aria-labelledby="taskbar-design-title" className="flex flex-col gap-2">
+      <h2 id="taskbar-design-title" className="px-1 pt-2 text-title font-semibold text-label">
+        {t("Design der Leiste")}
+      </h2>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] items-start gap-4">
+        <TaskbarLook />
+        <div className="flex min-w-0 flex-col gap-4">
+          <TaskbarHiding />
+          <Group id="settings-taskbar-start" title={t("Startsymbol")}>
+            <StartIconPick />
+          </Group>
+        </div>
+      </div>
+    </section>
   );
 }
 

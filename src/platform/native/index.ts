@@ -31,6 +31,10 @@ export const settingsWindow = {
   notchOpen: (tab: string | null): Promise<void> => (isNative ? invoke("notch_open", { tab }) : Promise.resolve()),
   /** The theme's background ("#rrggbb"), which the next settings window opens in instead of black. */
   background: (color: string): Promise<void> => (isNative ? invoke("settings_window_background", { color }) : Promise.resolve()),
+  /** Whether the next settings window wears Windows' acrylic backdrop (Panels in the bar's design). */
+  glass: (on: boolean): Promise<void> => (isNative ? invoke("settings_window_glass", { on }) : Promise.resolve()),
+  /** Whether this settings window was built see-through, over the acrylic backdrop. */
+  glassy: (): Promise<boolean> => (isNative ? invoke<boolean>("settings_window_glassy").catch(() => false) : Promise.resolve(false)),
 };
 
 /** The app on a Mac, where the tools built on Windows APIs are hidden (src/notch/tabs.ts). */

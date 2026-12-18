@@ -744,6 +744,8 @@ pub fn run() {
             settings_window::settings_window_section,
             settings_window::settings_window_query,
             settings_window::settings_window_background,
+            settings_window::settings_window_glass,
+            settings_window::settings_window_glassy,
             shell::notch_open,
             #[cfg(windows)]
             banners::notices_banners,

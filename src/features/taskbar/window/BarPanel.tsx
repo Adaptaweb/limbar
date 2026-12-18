@@ -11,6 +11,7 @@ import { isNative, onNativeBlur } from "../../../platform/native";
 import { taskbar } from "../../../platform/services";
 import { settings } from "../../../settings/store";
 import { useBarSettings } from "../store";
+import { createStore } from "../../../lib/store";
 import { useResizing, useToolSize } from "../../window/panel";
 import { limits } from "../../window/panelSize";
 import { fitIcon, placeMenu } from "../model";
@@ -42,7 +43,15 @@ const RADIUS = 30;
 export interface PanelSurface {
   ink?: Record<string, string>;
   rim?: CSSProperties;
+  /** The panel's own fill in place of the theme's (the bar's surface, Panels with the bar's design); transparent over the bar's glass. */
+  fill?: string;
 }
+
+/**
+ * The open panel for the bar's glass (BarGlass.tsx), from its mount to its unmount: its final box in the window's px (for the live
+ * copy's zone and the canvas), its drawn shape (read on each paint, as it springs) and its corners at Crest's scale.
+ */
+export const panelGlass = createStore<{ box: { x: number; y: number; w: number; h: number }; el: HTMLElement; radius: number } | null>(null);
 
 /** Loaded the first time Stato opens it. */
 const QuickPanel = lazy(() => import("./QuickPanel"));
@@ -88,7 +97,7 @@ function usePanelSize(shows: PanelContent, apps: number, widgets: number[], fold
   const toolSize = useToolSize(tab?.id ?? "", tab?.size ?? TOOL_FALLBACK);
   const override = sizeOverride.use();
   const extra = sizeExtra.use();
-  const { height, iconSize, trayShown, shape } = useBarSettings();
+  const { height, iconSize, trayShown, shape, spacing } = useBarSettings();
   const { icons } = trayState.use();
   const folded = trayFolded.use();
   const quick = quickLayout.use();
@@ -99,7 +108,7 @@ function usePanelSize(shows: PanelContent, apps: number, widgets: number[], fold
   if (shows.kind === "tray") return TRAY_SIZE(fitIcon(height, iconSize), (folded ? icons : splitTray(icons, trayShown).hidden).length);
   if (shows.kind === "apps") return TRAY_SIZE(fitIcon(height, iconSize), apps);
   if (shows.kind === "folder") return FOLDER_SIZE(fitIcon(height, iconSize), folder);
-  if (shows.kind === "widgets") return WIDGETS_SIZE(widgets, height, itemGap(shape));
+  if (shows.kind === "widgets") return WIDGETS_SIZE(widgets, height, itemGap(shape, spacing));
   if (shows.kind === "quick") return page ? QUICK_PAGE_SIZE(page.rows, page.extra) : QUICK_SIZE(quick);
   if (shows.kind === "clock") return CLOCK_SIZE;
   if (shows.kind === "search") return SEARCH_SIZE;
@@ -171,6 +180,14 @@ function Panel({
   useLayoutEffect(() => {
     onPlace(box);
   }, [box?.x, box?.y, box?.w, box?.h, onPlace]);
+  // The box the bar's glass draws under: the final one, not the whole window a drag takes; kept as the panel closes, so its glass shrinks
+  // with it, and dropped once it is gone.
+  const final = placed ? { x: left, y: popupY(edge, view.off + PANEL_GAP, h, view.height), w, h } : null;
+  useLayoutEffect(() => {
+    const el = ref.current?.querySelector<HTMLElement>("[data-notch-shape]");
+    if (final && el) panelGlass.set({ box: final, el, radius: RADIUS * zoom });
+  }, [final?.x, final?.y, final?.w, final?.h, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => panelGlass.set(null), []);
 
   // Mounted closed over its item and grown on the next commit: NotchShape springs to a new geometry, never to its first one.
   const [grown, setGrown] = useState(false);
@@ -290,7 +307,7 @@ function Panel({
           colour again (body's is worked out from the theme's label) and is marked, so forced colours still override it (themes.css).
           Material puts a panel above the bar at level 3; the notch's open panel stays at level 4. */}
       <div className="material:[--shadow-panel:var(--shadow-level3)]" data-theme-ink={surface.ink ? "" : undefined} style={{ zoom, ...(surface.ink && { ...surface.ink, color: "var(--color-label)" }) }}>
-        <NotchShape geometry={geometry} transition={shapeSpring} elevated top={top} hangs={false}>
+        <NotchShape geometry={geometry} transition={shapeSpring} elevated top={top} hangs={false} openFill={surface.fill}>
           <motion.div
             className="absolute inset-0"
             initial={{ opacity: 0 }}

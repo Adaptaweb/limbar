@@ -10,7 +10,7 @@ import { resolveMaterial } from "./material.ts";
 
 const STORE = new URL("./store.ts", import.meta.url).href;
 /** What store.ts runs as it is, named without the ".ts" node needs. */
-const REAL = ["./themes", "./material", "./daynight", "./history"];
+const REAL = ["./themes", "./material", "./daynight", "./history", "./followBar"];
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (context.parentURL !== STORE) return nextResolve(specifier, context);
@@ -53,6 +53,8 @@ const beNotch = (on: boolean) => void (isNotchWindow = on);
 /** The colours the notch gave the settings window to open in. */
 const backgrounds: string[] = [];
 export const settingsWindow = { background: async (color: string) => void backgrounds.push(color) };
+/** The settings window's backdrop is Windows' only: off here, so nothing is sent for it. */
+export const noWinApis = true;
 export const flushSync = (write: () => void) => write();
 /** Off: apply() writes at once. On: a change of style goes through document.startViewTransition, as on an engine that has it. */
 let crossfades = false;

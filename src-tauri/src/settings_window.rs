@@ -25,6 +25,11 @@ static PENDING_QUERY: Mutex<Option<String>> = Mutex::new(None);
 static FOCUSED: AtomicBool = AtomicBool::new(false);
 /// The theme's background, from the notch, so a new window opens in it instead of tauri.conf.json's black.
 static BACKGROUND: Mutex<Option<[u8; 3]>> = Mutex::new(None);
+/// The window wears Windows' acrylic backdrop under a see-through page (the taskbar's Panels in the bar's design, from the notch).
+/// Read as a window is built: transparency cannot be turned on later, so a change shows from the next window.
+static GLASS: AtomicBool = AtomicBool::new(false);
+/// Whether the open window was built with the backdrop, which its page asks for (settings_window_glassy).
+static BUILT_GLASS: AtomicBool = AtomicBool::new(false);
 
 #[tauri::command]
 pub async fn settings_window_open(section: Option<String>, query: Option<String>, app: AppHandle) -> Result<(), String> {
@@ -64,6 +69,19 @@ pub async fn settings_window_open(section: Option<String>, query: Option<String>
         .map(|builder| match *BACKGROUND.lock().unwrap() {
             Some([r, g, b]) => builder.background_color(Color(r, g, b, 255)),
             None => builder,
+        })
+        .map(|builder| {
+            let glass = cfg!(windows) && GLASS.load(Ordering::SeqCst);
+            BUILT_GLASS.store(glass, Ordering::SeqCst);
+            if !glass {
+                return builder;
+            }
+            use tauri::utils::config::WindowEffectsConfig;
+            use tauri::window::Effect;
+            builder
+                .transparent(true)
+                .background_color(Color(0, 0, 0, 0))
+                .effects(WindowEffectsConfig { effects: vec![Effect::Acrylic], ..Default::default() })
         })
         .map(|b| match crate::portable::data_dir() {
             Some(dir) => b.data_directory(dir),
@@ -115,6 +133,18 @@ pub fn settings_window_section() -> Option<String> {
 
 /// The theme's background (`--color-notch`), sent by the notch when it changes. Only the next window takes it: a page already
 /// open draws its own.
+/// The notch says whether the next settings window wears the acrylic backdrop.
+#[tauri::command]
+pub fn settings_window_glass(on: bool) {
+    GLASS.store(on, Ordering::SeqCst);
+}
+
+/// The settings page asks whether its window was built see-through, to draw its background as a veil over the backdrop.
+#[tauri::command]
+pub fn settings_window_glassy() -> bool {
+    BUILT_GLASS.load(Ordering::SeqCst)
+}
+
 #[tauri::command]
 pub fn settings_window_background(color: String) {
     *BACKGROUND.lock().unwrap() = parse_hex(&color);

@@ -4,7 +4,7 @@ import { update } from "../../lib/update";
 import { whatsNew, type WhatsNew } from "./model";
 
 /** An offered version the user waved away: no notice for it again, the next one gets its own. */
-const dismissed = createStore<string | null>(null, { persist: "update-dismissed" });
+export const dismissed = createStore<string | null>(null, { persist: "update-dismissed" });
 
 /** The notice the page was opened from; the page marks it seen, so it keeps its own copy. */
 export const opened = createStore<WhatsNew>(null);

@@ -2559,5 +2559,20 @@
   "Mitteilungen von Windows und Ruhezeiten": "Windows सूचनाएँ और शांत समय",
   "Erweiterungen von anderen": "दूसरों के एक्सटेंशन",
   "Prozessor, Speicher und Netz": "प्रोसेसर, मेमोरी और नेटवर्क",
-  "Vollbild, Tastenkürzel und Maus": "फ़ुल स्क्रीन, शॉर्टकट और माउस"
+  "Vollbild, Tastenkürzel und Maus": "फ़ुल स्क्रीन, शॉर्टकट और माउस",
+  "Design der Leiste": "बार का डिज़ाइन",
+  "Ausblenden und Animation": "छिपाना और एनिमेशन",
+  "Farbe der Markierung": "चिह्न का रंग",
+  "Abstand der Symbole": "आइकन के बीच दूरी",
+  "Weit": "चौड़ा",
+  "Rand der Leiste": "बार की रूपरेखा",
+  "Mit {name} zeichnet das Glas seinen eigenen Rand": "{name} के साथ ग्लास अपना किनारा खुद बनाता है",
+  "Ohne": "कोई नहीं",
+  "Dezent": "हल्का",
+  "Schatten der Leiste": "बार की छाया",
+  "Weich": "हल्की",
+  "Bereiche im Design der Leiste": "पैनल बार के डिज़ाइन में",
+  "Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas": "बार के ऊपर खुलने वाली त्वरित सेटिंग्स, घड़ी और सूचनाएँ, विजेट, ट्रे, खोज और टूल उसकी पृष्ठभूमि, पारदर्शिता, रूपरेखा और ग्लास लेते हैं",
+  "Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen": "नॉच और उसकी सूचनाएँ बार का ग्लास और पारदर्शिता लेती हैं; सेटिंग्स विंडो अगली बार खुलने से पारभासी होगी",
+  "Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)": "नॉच अभी टास्कबार के ग्लास और पारदर्शिता का अनुसरण कर रहा है (बार का डिज़ाइन)"
 }

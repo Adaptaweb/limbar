@@ -50,6 +50,13 @@ export function useUnseen(): ChangelogEntry[] {
   return between(changelog, from, current);
 }
 
+/** The newest version not seen yet, outside React (the What's new page opening by itself, features/whatsnew/autoOpen.ts). */
+export function unseenNow(): string | null {
+  const from = seen.get(), current = update.get().current;
+  if (!current || from === null) return null;
+  return between(changelog, from, current)[0]?.version ?? null;
+}
+
 export function markSeen() {
   const current = update.get().current;
   if (current) seen.set(current);

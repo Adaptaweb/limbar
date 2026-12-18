@@ -16,6 +16,7 @@ import { design, type Design } from "../../design/design";
 import { t } from "../../i18n";
 import { contrast, parseColor, toHex, withAlpha, type Rgba } from "./color";
 import { ColorPicker } from "./ColorPicker";
+import { notchFollowsBar } from "./followBar";
 import { HALF_HOURS, activeThemeId, isNight, sunHours } from "./daynight";
 import { original } from "./history";
 import {
@@ -259,6 +260,7 @@ function ThemeChoice() {
   };
   // For the saved look; a window rule can change it for a while (Notch.tsx works from the look on screen).
   const fits = glassShape(s.display.idleStyle, s.dock.edge);
+  const following = !noWinApis && notchFollowsBar(s.taskbar);
   // The live glass's switch only where it can run: Windows 11 24H2 on x64, not the Store build (capture/glass_live.rs).
   const support = liveSupport.use();
 
@@ -343,6 +345,7 @@ function ThemeChoice() {
           hint={
             <>
               {fits ? t("Das offene Panel lässt den Bildschirm dahinter durchscheinen, wie Glas") : t("Nur mit der Kapsel oder wenn das offene Panel oben am Bildschirmrand hängt")}
+              {following && <span className="mt-1 block">{t("Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)")}</span>}
               <WindowsBlockNote />
               {/* The copy of the screen behind keeps Crest out of captures while it is made, which NVIDIA reads as protected content (#88). */}
               <span className="mt-1 block">{t("NVIDIA Instant Replay schaltet sich aus, sobald Crest sich aus Aufnahmen heraushält, und bleibt aus, bis du es in der NVIDIA-App wieder einschaltest")}</span>

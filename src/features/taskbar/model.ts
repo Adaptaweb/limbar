@@ -131,6 +131,19 @@ export interface TaskbarSettings {
   position: BarEdge;
   /** The mark under an open app (itemLook.ts markShape). */
   marks: MarkStyle;
+  /** The open apps' marks in the label's grey and white (auto), the theme's accent, white, or `markHex`. */
+  markColor: MarkColor;
+  /** The colour of the marks under Own colour, #rrggbb. */
+  markHex: string;
+  /** A thin outline round the bar, its capsule or each tile: none, the separator's grey or the accent (look.ts barDecor). */
+  border: BarBorder;
+  /** A shadow under the bar, its capsule or each tile (look.ts barDecor). */
+  shadow: BarShadow;
+  /** The room between two items in a zone (look.ts itemGap). */
+  spacing: BarSpacing;
+  /** The panels the bar opens (quick settings, the clock and notifications, the widgets, the tray, the search, the tools) wear the bar's
+   * surface: its background, transparency, outline and glass (BarGlass.tsx draws their glass with the bar's). */
+  panelsFollow: boolean;
   /** The Start button's icon on every bar (window/StartMark.tsx). */
   startIcon: StartIcon;
   /** The bar lists the windows of every virtual desktop, as Windows' "Show taskbar apps on all desktops". */
@@ -166,6 +179,15 @@ export interface ScreenBar {
 }
 
 export type MarkStyle = "dot" | "large" | "line";
+export type MarkColor = "auto" | "accent" | "white" | "custom";
+export const MARK_COLORS: readonly MarkColor[] = ["auto", "accent", "white", "custom"];
+export type BarBorder = "none" | "subtle" | "accent";
+export const BAR_BORDERS: readonly BarBorder[] = ["none", "subtle", "accent"];
+export type BarShadow = "none" | "soft" | "strong";
+export const BAR_SHADOWS: readonly BarShadow[] = ["none", "soft", "strong"];
+export type BarSpacing = "compact" | "normal" | "wide";
+export const BAR_SPACINGS: readonly BarSpacing[] = ["compact", "normal", "wide"];
+const oneOf = <T extends string>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
 export const MARK_STYLES: readonly MarkStyle[] = ["dot", "large", "line"];
 /** The Start button's icons, the default first. */
 export type StartIcon = "windows" | "windows-round" | "crest" | "dots" | "rocket" | "sparkle" | "star";
@@ -234,6 +256,12 @@ export const TASKBAR_DEFAULTS: TaskbarSettings = {
   winKeys: false,
   position: "bottom",
   marks: "dot",
+  markColor: "auto",
+  markHex: "#ffffff",
+  border: "none",
+  shadow: "none",
+  spacing: "normal",
+  panelsFollow: false,
   startIcon: "windows",
   allDesktops: false,
   coin: "BTC",
@@ -403,6 +431,12 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     winKeys: s.winKeys === true,
     position: s.position === "top" ? "top" : "bottom",
     marks: MARK_STYLES.includes(s.marks as MarkStyle) ? (s.marks as MarkStyle) : "dot",
+    markColor: oneOf(MARK_COLORS, s.markColor, d.markColor),
+    markHex: typeof s.markHex === "string" && /^#[0-9a-f]{6}$/i.test(s.markHex) ? s.markHex.toLowerCase() : d.markHex,
+    border: oneOf(BAR_BORDERS, s.border, d.border),
+    shadow: oneOf(BAR_SHADOWS, s.shadow, d.shadow),
+    spacing: oneOf(BAR_SPACINGS, s.spacing, d.spacing),
+    panelsFollow: s.panelsFollow === true,
     startIcon: START_ICONS.includes(s.startIcon as StartIcon) ? (s.startIcon as StartIcon) : d.startIcon,
     allDesktops: s.allDesktops === true,
     coin: CRYPTO_COINS.includes(s.coin as CryptoCoin) ? (s.coin as CryptoCoin) : d.coin,

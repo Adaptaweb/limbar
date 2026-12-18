@@ -2559,5 +2559,20 @@
   "Mitteilungen von Windows und Ruhezeiten": "Notificaciones de Windows y horas de silencio",
   "Erweiterungen von anderen": "Extensiones de terceros",
   "Prozessor, Speicher und Netz": "Procesador, memoria y red",
-  "Vollbild, Tastenkürzel und Maus": "Pantalla completa, atajos y ratón"
+  "Vollbild, Tastenkürzel und Maus": "Pantalla completa, atajos y ratón",
+  "Design der Leiste": "Diseño de la barra",
+  "Ausblenden und Animation": "Ocultar y animación",
+  "Farbe der Markierung": "Color de la marca",
+  "Abstand der Symbole": "Separación de los iconos",
+  "Weit": "Amplio",
+  "Rand der Leiste": "Borde de la barra",
+  "Mit {name} zeichnet das Glas seinen eigenen Rand": "Con {name}, el cristal dibuja su propio borde",
+  "Ohne": "Sin",
+  "Dezent": "Sutil",
+  "Schatten der Leiste": "Sombra de la barra",
+  "Weich": "Suave",
+  "Bereiche im Design der Leiste": "Paneles con el diseño de la barra",
+  "Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas": "La configuración rápida, el reloj y las notificaciones, los widgets, la bandeja, la búsqueda y las herramientas sobre la barra toman su fondo, transparencia, borde y cristal",
+  "Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen": "El notch y sus avisos toman el cristal y la transparencia de la barra; la ventana de Configuración se vuelve translúcida la próxima vez que se abra",
+  "Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)": "El notch sigue ahora el cristal y la transparencia de la barra de tareas (Diseño de la barra)"
 }

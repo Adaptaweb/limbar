@@ -2559,5 +2559,20 @@
   "Mitteilungen von Windows und Ruhezeiten": "Windows notifications and quiet hours",
   "Erweiterungen von anderen": "Extensions by others",
   "Prozessor, Speicher und Netz": "Processor, memory and network",
-  "Vollbild, Tastenkürzel und Maus": "Full screen, shortcuts and mouse"
+  "Vollbild, Tastenkürzel und Maus": "Full screen, shortcuts and mouse",
+  "Design der Leiste": "Bar design",
+  "Ausblenden und Animation": "Hiding and animation",
+  "Farbe der Markierung": "Mark colour",
+  "Abstand der Symbole": "Icon spacing",
+  "Weit": "Wide",
+  "Rand der Leiste": "Bar outline",
+  "Mit {name} zeichnet das Glas seinen eigenen Rand": "With {name} the glass draws its own edge",
+  "Ohne": "None",
+  "Dezent": "Subtle",
+  "Schatten der Leiste": "Bar shadow",
+  "Weich": "Soft",
+  "Bereiche im Design der Leiste": "Panels in the bar's design",
+  "Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas": "Quick settings, the clock and notifications, widgets, the tray, search and tools above the bar get its background, transparency, outline and glass",
+  "Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen": "The notch and its alerts take the bar's glass and transparency; the settings window turns see-through from the next time it opens",
+  "Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)": "The notch follows the taskbar's glass and transparency now (Bar design)"
 }

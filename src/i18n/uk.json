@@ -2558,5 +2558,20 @@
   "Mitteilungen von Windows und Ruhezeiten": "Сповіщення Windows і тихі години",
   "Erweiterungen von anderen": "Розширення від інших",
   "Prozessor, Speicher und Netz": "Процесор, пам'ять і мережа",
-  "Vollbild, Tastenkürzel und Maus": "Повний екран, сполучення клавіш і миша"
+  "Vollbild, Tastenkürzel und Maus": "Повний екран, сполучення клавіш і миша",
+  "Design der Leiste": "Оформлення панелі",
+  "Ausblenden und Animation": "Приховування й анімація",
+  "Farbe der Markierung": "Колір позначки",
+  "Abstand der Symbole": "Відстань між значками",
+  "Weit": "Широко",
+  "Rand der Leiste": "Контур панелі",
+  "Mit {name} zeichnet das Glas seinen eigenen Rand": "З {name} скло малює власний край",
+  "Ohne": "Немає",
+  "Dezent": "Тонкий",
+  "Schatten der Leiste": "Тінь панелі",
+  "Weich": "М'яка",
+  "Bereiche im Design der Leiste": "Панелі в оформленні панелі завдань",
+  "Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas": "Швидкі налаштування, годинник і сповіщення, віджети, область сповіщень, пошук та інструменти над панеллю отримують її фон, прозорість, контур і скло",
+  "Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen": "Виріз і його сповіщення беруть скло й прозорість панелі; вікно налаштувань стане напівпрозорим під час наступного відкриття",
+  "Die Notch folgt gerade dem Glas und der Transparenz der Taskleiste (Design der Leiste)": "Зараз виріз слідує склу й прозорості панелі завдань (Оформлення панелі)"
 }
