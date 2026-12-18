@@ -14,7 +14,7 @@ import { activeTheme, darkInk } from "../../features/themes/store";
 import { GLASS_EDGE, glassVeilAt } from "../../features/themes/themes";
 import type { GlassZone } from "../../platform/native";
 import { settings } from "../../settings/store";
-import { notchThemes } from "../../features/themes/followBar";
+import { notchFollowsBar, notchThemes } from "../../features/themes/followBar";
 import { DOCK_HEIGHT, HEADER_HEIGHT, type NotchGeometry } from "../geometry";
 import { viewMetrics, viewZoom } from "../viewZoom";
 import { barBox, barRide, drop } from "./bar";
@@ -202,7 +202,12 @@ function startGlass(canvas: HTMLCanvasElement, shape: Shape, live: { current: Li
     const hud = closed && live.current.hud;
     gl.uniform1f(u.uMaxShift, ((reduced ? GLASS.maxShiftReduced : GLASS.maxShift) * look.glassRefraction) / 100);
     gl.uniform2f(u.uLod, ...lodFor(scale, hud ? 0 : look.glassFrost));
-    const inside = hud ? (covering ? 1 : barVeil()) : veil(t.tint[3], t.clear);
+    // Following the taskbar's design, an alert's veil is the bar's: its Transparency over the bar's veils (look.ts barVeil), not the
+    // tool bar's fixed one, so a notice arrives as clear as the bar it belongs to.
+    const bar = settings.get().taskbar;
+    const barLike = hud && notchFollowsBar(bar) && tokens;
+    const alertPlus = !!barLike && bar.glass && bar.glassLook === "plus" && !covering;
+    const inside = hud ? (covering ? 1 : barLike ? glassVeilAt(barLike.plus.safe, look.glassTransparency, barLike.plus.clearest) : barVeil()) : veil(t.tint[3], t.clear);
     gl.uniform4f(u.uVeil, t.tint[0], t.tint[1], t.tint[2], inside);
     // The closed shapes keep one veil all over: their row runs up to the sides, so no clearer side bands.
     gl.uniform1f(u.uVeilEdge, closed ? inside : veil(t.edge));
@@ -236,43 +241,53 @@ function startGlass(canvas: HTMLCanvasElement, shape: Shape, live: { current: Li
     gl.uniform2f(u.uLens, ...dropLens(look.glassRefraction));
     gl.uniform1f(u.uHair, t.dark ? GLASS.hairDark : GLASS.hairLight);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (plusBar) {
-      // Linked here when the look was chosen with the layer up. One that does not link turns the glass off (draw): never white ink over
-      // the panel's veil with no bar under it.
-      if (gpu.plus === undefined) gpu.plus = program(gl, BAR_PLUS_FS);
-      if (!gpu.plus) throw new Error("Liquid Glass + did not link");
-      const { u, p } = gpu.plus, copy = dockCopy(plusBar), s = plusSliders(look, scale), plus = tokens!.plus;
-      const map = textureMap(rect, viewZoom(), devicePixelRatio, copy.meta!, shape.top.get() - topAt);
-      gl.useProgram(p);
-      gl.bindTexture(gl.TEXTURE_2D, copy.tex);
-      gl.uniform2f(u.uRes, canvas.width, canvas.height);
-      gl.uniform1f(u.uDpr, scale);
-      gl.uniform2f(u.uTexScale, ...map.scale);
-      gl.uniform2f(u.uTexOffset, ...map.offset);
-      gl.uniform4fv(u["uRects[0]"], plusBar);
-      gl.uniform1i(u.uCount, 1);
-      gl.uniform1f(u.uRadius, plusBar[3] / 2);
-      gl.uniform1f(u.uDocked, 0);
-      gl.uniform2f(u.uLens, s.strength, reduced ? GLASS.maxShiftReduced : 1e4);
-      gl.uniform2f(u.uLod, ...s.lod);
-      gl.uniform1f(u.uVeilLod, Math.log2(scale) + GLASS_PLUS.veilLevel);
-      gl.uniform3f(u.uTint, plus.tint[0], plus.tint[1], plus.tint[2]);
-      // Over white no lighter than the panel's own glass would be at this Transparency with Dark's veils, as on the taskbar.
-      gl.uniform1f(u.uTarget, plusTarget(plus.tint, glassVeilAt(plus.safe, look.glassTransparency, plus.clearest)));
-      gl.uniform1f(u.uSpec, s.spec);
-      // Cut to the panel as it springs: MAIN_FS left its cover in alpha, so the bar goes over the panel in it and alpha stays the
-      // panel's. Only its box (and a device px) is drawn again.
-      const [x0, y0] = [Math.floor(plusBar[0] * scale) - 1, Math.floor(plusBar[1] * scale) - 1];
-      const [x1, y1] = [Math.ceil((plusBar[0] + plusBar[2]) * scale) + 1, Math.ceil((plusBar[1] + plusBar[3]) * scale) + 1];
-      gl.enable(gl.BLEND);
-      gl.blendFuncSeparate(gl.DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-      gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(x0, canvas.height - y1, x1 - x0, y1 - y0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      // Off at once: the copies' blur pyramid (copy.ts) draws through this same context.
-      gl.disable(gl.BLEND);
-      gl.disable(gl.SCISSOR_TEST);
+    if (plusBar) drawPlus(plusBar, dockCopy(plusBar), plusBar[3] / 2, 0, look);
+    // Following the taskbar under Liquid Glass +, an alert on the closed shape is that glass too (a veil over a dark screen reads
+    // black): the shape's box, its lower corners bent, cut to the shape (ears and all) by the cover MAIN_FS left in alpha.
+    else if (alertPlus && src.meta) {
+      const [left, right, h] = shapeUniform(box.w, shape.w.get(), shape.h.get(), shape.ear.get());
+      drawPlus([left, 0, right - left, h], liveCopy, Math.min(shape.r.get(), h / 2), -1, look);
     }
+  };
+  /** Liquid Glass + over `area` (x, y, w, h in the canvas) from `copy`, blended into what the main pass drew. */
+  const drawPlus = (area: [number, number, number, number], copy: Copy, radius: number, docked: number, look: Parameters<typeof plusSliders>[0] & { glassTransparency: number }) => {
+    if (!gpu || !rect) return;
+    const scale = box.scale, reduced = live.current.reduced;
+    // Linked here when the look was chosen with the layer up. One that does not link turns the glass off (draw): never white ink over
+    // the panel's veil with no bar under it.
+    if (gpu.plus === undefined) gpu.plus = program(gl, BAR_PLUS_FS);
+    if (!gpu.plus) throw new Error("Liquid Glass + did not link");
+    const { u, p } = gpu.plus, s = plusSliders(look, scale), plus = tokens!.plus;
+    const map = textureMap(rect, viewZoom(), devicePixelRatio, copy.meta!, shape.top.get() - topAt);
+    gl.useProgram(p);
+    gl.bindTexture(gl.TEXTURE_2D, copy.tex);
+    gl.uniform2f(u.uRes, canvas.width, canvas.height);
+    gl.uniform1f(u.uDpr, scale);
+    gl.uniform2f(u.uTexScale, ...map.scale);
+    gl.uniform2f(u.uTexOffset, ...map.offset);
+    gl.uniform4fv(u["uRects[0]"], area);
+    gl.uniform1i(u.uCount, 1);
+    gl.uniform1f(u.uRadius, radius);
+    gl.uniform1f(u.uDocked, docked);
+    gl.uniform2f(u.uLens, s.strength, reduced ? GLASS.maxShiftReduced : 1e4);
+    gl.uniform2f(u.uLod, ...s.lod);
+    gl.uniform1f(u.uVeilLod, Math.log2(scale) + GLASS_PLUS.veilLevel);
+    gl.uniform3f(u.uTint, plus.tint[0], plus.tint[1], plus.tint[2]);
+    // Over white no lighter than the panel's own glass would be at this Transparency with Dark's veils, as on the taskbar.
+    gl.uniform1f(u.uTarget, plusTarget(plus.tint, glassVeilAt(plus.safe, look.glassTransparency, plus.clearest)));
+    gl.uniform1f(u.uSpec, s.spec);
+    // Cut to the shape as it springs: MAIN_FS left its cover in alpha, so the glass goes over the shape in it and alpha stays the
+    // shape's. Only its box (and a device px) is drawn again.
+    const [x0, y0] = [Math.floor(area[0] * scale) - 1, Math.floor(area[1] * scale) - 1];
+    const [x1, y1] = [Math.ceil((area[0] + area[2]) * scale) + 1, Math.ceil((area[1] + area[3]) * scale) + 1];
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(x0, canvas.height - y1, x1 - x0, y1 - y0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Off at once: the copies' blur pyramid (copy.ts) draws through this same context.
+    gl.disable(gl.BLEND);
+    gl.disable(gl.SCISSOR_TEST);
   };
   // A throw in a frame's callback stops Motion's whole frame loop, and with it every animation of the notch: the glass gives
   // up instead, and the notch goes on opaque.

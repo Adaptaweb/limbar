@@ -30,12 +30,13 @@ test("every uniform Liquid Glass + declares is set by the bar's paint with the c
     assert.ok(own.includes(`gl.${call}`), call);
 });
 
-test("every uniform Liquid Glass + declares is set by the notch's tool bar pass, which turns blending and the scissor off again", () => {
+test("every uniform Liquid Glass + declares is set by the notch's pass (the tool bar's and an alert's), which turns blending and the scissor off again", () => {
   const notch = readFileSync(new URL("../../../notch/glass/GlassLayer.tsx", import.meta.url), "utf8");
-  // From the pass's own block, after the panel's draw: the panel's part of paint sets uRes, uLod and others of its own.
-  const at = notch.indexOf("if (plusBar) {"), end = notch.indexOf("const draw = () =>", at);
-  assert.ok(at > 0 && end > at, "no if (plusBar) { ... } before draw in GlassLayer.tsx");
-  assert.ok(notch.lastIndexOf("gl.drawArrays(", at) > 0, "the plus pass comes after the panel's draw");
+  // The pass's own function, called after the panel's draw: the panel's part of paint sets uRes, uLod and others of its own.
+  const call = notch.indexOf("if (plusBar) drawPlus(");
+  assert.ok(call > 0 && notch.lastIndexOf("gl.drawArrays(", call) > 0, "the plus pass comes after the panel's draw");
+  const at = notch.indexOf("const drawPlus = ("), end = notch.indexOf("const draw = () =>", at);
+  assert.ok(at > 0 && end > at, "no drawPlus before draw in GlassLayer.tsx");
   const pass = notch.slice(at, end);
   for (const call of [
     "uniform2f(u.uRes,", "uniform1f(u.uDpr,", "uniform2f(u.uTexScale,", "uniform2f(u.uTexOffset,", 'uniform4fv(u["uRects[0]"],', "uniform1i(u.uCount,", "uniform1f(u.uRadius,",

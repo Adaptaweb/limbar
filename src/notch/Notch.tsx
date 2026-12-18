@@ -254,7 +254,10 @@ export function Notch() {
   // which runs for it also with "Also the closed notch and capsule" off, and HUD_LIVE_LINGER_MS longer, so a run of keys keeps one session. With that
   // switch off it takes the closed notch's colour, also where the closed notch is glass.
   const [noticeSize, setNoticeSize] = useState<{ width: number; height: number; exact: boolean } | null>(null);
-  const hud = !side && status !== "open" && noticeSize?.exact === true;
+  // Following the taskbar's design (followBar.ts), every notice is a glass alert, not only a status one: the bar's notifications arrive
+  // in its glass. Only a status alert's content turns monochrome (NoticeLayer `mono`).
+  const statusNotice = noticeSize?.exact === true;
+  const hud = !side && status !== "open" && (statusNotice || (notchFollowsBar(taskbar) && noticeSize !== null));
   const [hudLive, setHudLive] = useState(false);
   useEffect(() => {
     if (hud) {
@@ -699,7 +702,7 @@ export function Notch() {
                   : showRow && <CompactRow key="row" room={rowRoom(surface, scale, span)} scale={scale} covered={notice !== null} onWidth={setRowWidth} />}
               </AnimatePresence>
               {/* The notch's insets are the larger ones, so a notice fits either surface. */}
-              <AnimatePresence>{showNotices && <NoticeLayer key="notices" max={rowRoom("notch", scale, span)} scale={scale} onSize={setNoticeSize} urgentOnly={!showRow} breakAnyway={breakOut} mono={hud && hudGlass && liveAllowed} />}</AnimatePresence>
+              <AnimatePresence>{showNotices && <NoticeLayer key="notices" max={rowRoom("notch", scale, span)} scale={scale} onSize={setNoticeSize} urgentOnly={!showRow} breakAnyway={breakOut} mono={hud && statusNotice && hudGlass && liveAllowed} />}</AnimatePresence>
               {/* Closed, the dots are the row's last part; dimmed for focus there is no row, and under a notice the row is faded out, so they stand on their own (beside the notice, in the shape's inset). */}
               {(focus || (showRow && notice)) && status !== "open" && !line && (
                 <PrivacyDots centered={side} beside={!focus && notice ? (notice.width / 2 + (surface === "capsule" ? ROW.insetCapsule : ROW.insetNotch) / 2) / (exact ? scale : 1) : undefined} />
