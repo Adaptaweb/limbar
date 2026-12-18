@@ -333,10 +333,10 @@ export function openFile(path: string): Promise<void> {
   return Promise.resolve();
 }
 
-/** GitHub Sponsors in the default browser. */
+/** Limbar's repository on GitHub (Adaptaweb/limbar) in the default browser. */
 export function openSponsors() {
   if (isNative) void invoke("open_sponsors");
-  else window.open("https://github.com/sponsors/andrealo20", "_blank", "noopener");
+  else window.open("https://github.com/Adaptaweb/limbar", "_blank", "noopener");
 }
 
 /** Overview's search line: the results in the default browser (lib.rs `web_search`, which builds the address). Not in the browser demo. */
@@ -352,7 +352,7 @@ export function webSearchBrowser(query: string, fallback: string): Promise<void>
 /** GitHub's bug report form, with Crest's version filled in (src-tauri lib.rs). */
 export function openBugReport() {
   if (isNative) void invoke("open_bug_report");
-  else window.open("https://github.com/andrealo20/crest/issues/new?template=bug_report.yml", "_blank", "noopener");
+  else window.open("https://github.com/Adaptaweb/limbar/issues/new?template=bug_report.yml", "_blank", "noopener");
 }
 
 /** Crest's rating page in the Microsoft Store app (Store build only). */
@@ -424,9 +424,9 @@ export interface ChangelogEntry {
   date: string;
   /**
    * `highlight`: shown in bold and bright (e.g. an announcement). `section`: the line links to that settings section
-   * (a key of `sectionPage`). Older versions ignore both.
+   * (a key of `sectionPage`). Older versions ignore both. `es` and other language codes: the text in that language, English otherwise.
    */
-  items: { en: string; highlight?: boolean; section?: string }[];
+  items: { en: string; es?: string; highlight?: boolean; section?: string }[];
 }
 
 /** In the browser, `?update` in the URL fakes an update for testing. */

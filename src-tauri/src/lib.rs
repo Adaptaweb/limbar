@@ -1369,16 +1369,17 @@ fn native_machine() -> Option<&'static str> {
     None
 }
 
-/// Opens the GitHub Sponsors page in the default browser. The address is fixed here, so the interface cannot open anything else.
+/// Opens Limbar's repository on GitHub (Adaptaweb/limbar) in the default browser, where it can be starred or followed. The address
+/// is fixed here, so the interface cannot open anything else.
 #[tauri::command]
 fn open_sponsors() -> Result<(), String> {
-    open_url("https://github.com/sponsors/andrealo20")
+    open_url("https://github.com/Adaptaweb/limbar")
 }
 
 /// The bug report form on GitHub, with this version already filled in (issue forms take field ids as query parameters).
 #[tauri::command]
 fn open_bug_report() -> Result<(), String> {
-    let url = concat!("https://github.com/andrealo20/crest/issues/new?template=bug_report.yml&version=", env!("CARGO_PKG_VERSION"));
+    let url = concat!("https://github.com/Adaptaweb/limbar/issues/new?template=bug_report.yml&version=", env!("CARGO_PKG_VERSION"));
     open_url(url)
 }
 

@@ -1,12 +1,16 @@
 import { motion } from "motion/react";
 import { content } from "../../design/motion";
-import { locale, t } from "../../i18n";
+import { language, locale, t } from "../../i18n";
+import { branded } from "../../lib/brand";
 import { navigate } from "../../notch/nav";
 import type { ChangelogEntry } from "../../platform/services";
 
 /** Versions with their date and items, newest first; `fresh` marks the ones not seen before. Settings and What's new. */
 export function ChangelogList({ entries, fresh }: { entries: ChangelogEntry[]; fresh?: Set<string> }) {
   const date = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric" });
+  // An item's text in the interface's language where the changelog has it (Limbar writes Spanish too), else its English.
+  const lang = language.use();
+  const text = (item: ChangelogEntry["items"][number]) => branded((item as Record<string, unknown>)[lang] as string | undefined ?? item.en);
   return (
     <div className="flex flex-col gap-3 px-3 pt-1.5 pb-3">
       {entries.map((e, i) => (
@@ -30,10 +34,10 @@ export function ChangelogList({ entries, fresh }: { entries: ChangelogEntry[]; f
                     className="rounded-[4px] text-start text-link outline-none hover:underline focus-visible:ring-1 focus-visible:ring-label-3"
                     onClick={() => navigate("settings", item.section)}
                   >
-                    {item.en}
+                    {text(item)}
                   </button>
                 ) : (
-                  <span>{item.en}</span>
+                  <span>{text(item)}</span>
                 )}
               </li>
             ))}

@@ -11,12 +11,8 @@ export const CREST_SERVICES: boolean = false;
 /** Updates come from this fork's own GitHub releases, signed with its own key (scripts/release.mjs). */
 export const OWN_UPDATES: boolean = true;
 
-/** Texts about Crest's own author and funding, which stay Crest's. */
-const ABOUT_CREST = new Set([
-  "Crest unterstützen",
-  "Crest ist kostenlos, ohne Werbung, und wird von einer Person entwickelt. Wenn es dir gefällt, kannst du es unterstützen.",
-  "Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0",
-]);
+/** Texts about Crest's own author, which stay Crest's. The support texts are Limbar's: their button opens Limbar's repository (openSponsors). */
+const ABOUT_CREST = new Set(["Basiert auf Crest von Andrea Loroni, quelloffen unter der GPL-3.0"]);
 
 /** `text` under this build's name; `id` is the translation id it belongs to. */
 export const branded = (text: string, id: string = text): string => (ABOUT_CREST.has(id) ? text : text.replaceAll("Crest", APP_NAME));
