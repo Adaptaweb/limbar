@@ -2621,5 +2621,18 @@
   "Ohne Namen erscheint er, wenn der Zeiger auf dem Symbol ruht": "بدون الأسماء، يظهر الاسم عند توقف المؤشر على الأيقونة",
   "Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen": "أعلى مما تسمح به الشاشة: مرّر للوصول إلى بقية الصفوف",
   "Deinstallieren": "إلغاء التثبيت",
-  "Wirklich deinstallieren?": "هل تريد إلغاء التثبيت حقًا؟"
+  "Wirklich deinstallieren?": "هل تريد إلغاء التثبيت حقًا؟",
+  "Dock-Effekt": "تأثير Dock",
+  "Wie auf dem Mac: Die Symbole daneben rücken zur Seite, und die Leiste wächst mit. Am besten mit der Form Kapsel": "كما في Mac: تبتعد الأيقونات المجاورة ويتسع الشريط معها. الأفضل مع شكل الكبسولة",
+  "Symbol hüpft beim Öffnen": "ارتداد الأيقونة عند الفتح",
+  "Das Symbol einer App hüpft, bis ihr Fenster erscheint": "ترتد أيقونة التطبيق حتى تظهر نافذته",
+  "Crest-Einstellungen …": "إعدادات Crest …",
+  "Eigene Uhr": "ساعة مخصصة",
+  "Digitale Segmente": "مقاطع رقمية",
+  "Wie die App": "مثل التطبيق",
+  "Unbeleuchtete Segmente zeigen": "إظهار المقاطع المطفأة",
+  "Strichstärke": "السماكة",
+  "Dünn": "رفيع",
+  "Fett": "عريض",
+  "Datum neben der Uhrzeit": "التاريخ بجانب الوقت"
 }

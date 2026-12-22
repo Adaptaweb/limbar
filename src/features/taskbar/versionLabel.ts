@@ -39,7 +39,7 @@ const VARIANT_LABEL: Record<string, string> = {
   mic: "Nur Mikrofon",
   both: "Mikrofon und Ton",
   flip: "Klappzahlen",
-  segment: "Segmentanzeige",
+  segment: "Eigene Uhr",
   weather: "Uhrzeit und Wetter",
   fulldate: "Wochentag und Datum",
   sheet: "Kalenderblatt",

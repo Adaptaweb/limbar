@@ -11,6 +11,7 @@ import { followWhite, startTray, trayFolded, trayPictures, trayState, trayWhite 
 import { demote, placeHidden, promote, shownSlot, splitTray } from "../trayModel";
 import { beyond } from "../position";
 import { barEdgeNow, useBarEdge } from "./barEdge";
+import { restBox } from "./dock";
 import { holdBriefly } from "./hold";
 import { Item, type ItemProps } from "./Item";
 import { startPress, pressDragged } from "./press";
@@ -126,8 +127,8 @@ export function Tray({
   useEffect(() => trayLeave, []);
   const open = panel.use();
   const toggle: MouseEventHandler<HTMLButtonElement> = (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    togglePanel({ kind: "tray" }, { x: r.x, w: r.width });
+    const r = restBox(e.currentTarget);
+    togglePanel({ kind: "tray" }, { x: r.x, w: r.w });
   };
   const more = t("Ausgeblendete Symbole anzeigen");
   const glyph = trayIcon(size);

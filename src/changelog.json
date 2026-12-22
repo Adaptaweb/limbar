@@ -1,5 +1,27 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-12-22",
+    "items": [
+      {
+        "en": "Dock effect, as on a Mac: the icons beside the pointer make way and the bar grows with them (Taskbar, Appearance; off by default)",
+        "es": "Efecto dock, como en Mac: los iconos vecinos se apartan y la barra crece con ellos (Barra de tareas, Apariencia; desactivado por defecto)"
+      },
+      {
+        "en": "An app's icon bounces while it opens, until its window appears",
+        "es": "El icono de una app rebota al abrirla, hasta que aparece su ventana"
+      },
+      {
+        "en": "Custom clock in place of the segment one: font, thickness, size, colour and the date beside the time; now the default clock",
+        "es": "Reloj personalizable en lugar del de segmentos: fuente, grosor, tamaño, color y fecha junto a la hora; ahora es el reloj predeterminado"
+      },
+      {
+        "en": "Limbar's settings are always at hand: in the right click menu of every app and widget on the bar, and on a gear in Start",
+        "es": "La configuración de Limbar, siempre a mano: en el clic derecho de cada app y widget de la barra, y en un engranaje del menú Inicio"
+      }
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-12-22",
     "items": [

@@ -97,6 +97,10 @@ test("any saved value becomes valid bar settings", () => {
   assert.equal(normalizeTaskbar({}).magnify, true);
   assert.equal(normalizeTaskbar({ magnify: false }).magnify, false);
   assert.equal(normalizeTaskbar({ magnify: "no" }).magnify, true);
+  assert.equal(normalizeTaskbar({}).dockEffect, false);
+  assert.equal(normalizeTaskbar({}).launchBounce, true);
+  assert.equal(normalizeTaskbar({ launchBounce: false }).launchBounce, false);
+  assert.equal(normalizeTaskbar({ dockEffect: true }).dockEffect, true);
   assert.equal(normalizeTaskbar({}).hideMotion, "slide");
   assert.equal(normalizeTaskbar({ hideMotion: "fade" }).hideMotion, "fade");
   assert.equal(normalizeTaskbar({ hideMotion: "spin" }).hideMotion, "slide");
@@ -191,7 +195,7 @@ test("the bar's clock has its own date and seconds", () => {
 
 test("each widget with versions starts on today's look", () => {
   assert.deepEqual(Object.fromEntries(Object.entries(WIDGET_VARIANTS).map(([id, v]) => [id, v[0]])), { weather: "temp", github: "today", clock: "digital", readings: "dials", timer: "countdown", disk: "system", title: "text", processes: "cpu", battery: "ring", mic: "mic", progress: "day", date: "fulldate", world: "world", temps: "history", bluetooth: "lowest", keepawake: "icon", unread: "badge", screentime: "total", timeline: "fullday", wallpaper: "thumb", crypto: "coin", revenue: "today", cloudflare: "visits" });
-  assert.deepEqual(TASKBAR_DEFAULTS.variants, {});
+  assert.deepEqual(TASKBAR_DEFAULTS.variants, { clock: "segment" });
 });
 
 test("the crypto widget shows a coin, a stock by its Yahoo Finance symbol or the Depot, and keeps only a symbol Yahoo could know", () => {
@@ -234,7 +238,7 @@ test("folders hold pinned apps only, and none before any app is pinned", () => {
 
 test("a saved version is kept only for a widget that has it, and anything else is dropped", () => {
   assert.deepEqual(normalizeTaskbar({ variants: { weather: "hours", clock: "nope", readings: 3, title: "x", bogus: "line", timer: "ring" } }).variants, { weather: "hours", timer: "ring" });
-  for (const v of [undefined, null, "x", [], 1]) assert.deepEqual(normalizeTaskbar({ variants: v }).variants, {});
+  for (const v of [undefined, null, "x", [], 1]) assert.deepEqual(normalizeTaskbar({ variants: v }).variants, TASKBAR_DEFAULTS.variants);
   assert.deepEqual(normalizeTaskbar({ variants: { clock: "analog" }, clock: { date: false } }).clock, { date: false, seconds: false });
   const all = { readings: "net", title: "disc", processes: "ram", battery: "gauge", mic: "both", progress: "year", clock: "segment", weather: "sun", date: "week", world: "cities" };
   assert.deepEqual(normalizeTaskbar({ variants: all }).variants, all);

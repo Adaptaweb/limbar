@@ -2621,5 +2621,18 @@
   "Ohne Namen erscheint er, wenn der Zeiger auf dem Symbol ruht": "Без названий имя появляется, когда указатель задерживается на значке",
   "Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen": "Выше, чем позволяет экран: остальные строки доступны при прокрутке",
   "Deinstallieren": "Удалить",
-  "Wirklich deinstallieren?": "Точно удалить?"
+  "Wirklich deinstallieren?": "Точно удалить?",
+  "Dock-Effekt": "Эффект Dock",
+  "Wie auf dem Mac: Die Symbole daneben rücken zur Seite, und die Leiste wächst mit. Am besten mit der Form Kapsel": "Как на Mac: соседние значки сдвигаются, и панель растёт вместе с ними. Лучше всего с формой «Капсула»",
+  "Symbol hüpft beim Öffnen": "Значок подпрыгивает при открытии",
+  "Das Symbol einer App hüpft, bis ihr Fenster erscheint": "Значок приложения подпрыгивает, пока не появится его окно",
+  "Crest-Einstellungen …": "Настройки Crest …",
+  "Eigene Uhr": "Свои часы",
+  "Digitale Segmente": "Цифровые сегменты",
+  "Wie die App": "Как в приложении",
+  "Unbeleuchtete Segmente zeigen": "Показывать погасшие сегменты",
+  "Strichstärke": "Толщина",
+  "Dünn": "Тонкая",
+  "Fett": "Жирная",
+  "Datum neben der Uhrzeit": "Дата рядом со временем"
 }

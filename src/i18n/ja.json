@@ -2621,5 +2621,18 @@
   "Ohne Namen erscheint er, wenn der Zeiger auf dem Symbol ruht": "名前を表示しない場合、アイコンにポインターを合わせると名前が出ます",
   "Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen": "画面に収まらない高さです。残りの行はスクロールで表示できます",
   "Deinstallieren": "アンインストール",
-  "Wirklich deinstallieren?": "本当にアンインストールしますか?"
+  "Wirklich deinstallieren?": "本当にアンインストールしますか?",
+  "Dock-Effekt": "Dock エフェクト",
+  "Wie auf dem Mac: Die Symbole daneben rücken zur Seite, und die Leiste wächst mit. Am besten mit der Form Kapsel": "Mac のように、隣のアイコンがよけてバーも広がります。カプセル形に最適です",
+  "Symbol hüpft beim Öffnen": "開くときにアイコンが跳ねる",
+  "Das Symbol einer App hüpft, bis ihr Fenster erscheint": "ウィンドウが表示されるまでアプリのアイコンが跳ねます",
+  "Crest-Einstellungen …": "Crest の設定…",
+  "Eigene Uhr": "カスタム時計",
+  "Digitale Segmente": "デジタルセグメント",
+  "Wie die App": "アプリと同じ",
+  "Unbeleuchtete Segmente zeigen": "消灯セグメントを表示",
+  "Strichstärke": "太さ",
+  "Dünn": "細い",
+  "Fett": "太い",
+  "Datum neben der Uhrzeit": "時刻の横に日付"
 }

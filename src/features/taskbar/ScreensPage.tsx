@@ -12,13 +12,14 @@ import { WallpapersView } from "../wallpapers/WallpapersView";
 import { BatteryPicks } from "./BatteryPicks";
 import { BarStage, ItemFace } from "./BarStage";
 import { itemName } from "./itemName";
-import { moveItem, stepAcross, SYS_IDS, TOOL_BUTTONS, type BarItem, type Zone } from "./model";
+import { variantOf, moveItem, stepAcross, SYS_IDS, TOOL_BUTTONS, type BarItem, type Zone } from "./model";
 import { monitorName, useMonitors } from "./ScreenMap";
 import { AppsPick } from "./ScreenPick";
 import { screenOn, withMoved, withScreen, zonesFor } from "./screens";
 import { barPick, barScreen, setBarZones, setTaskbar, useBarZones } from "./store";
 import { BarDesign, StatusOptions, TaskbarSize } from "./TaskbarSettings";
 import { UnreadPicks } from "./UnreadPicks";
+import { ClockFaceOptions } from "./ClockFaceOptions";
 import { WidgetOptions, widgetNeeds } from "./WidgetRows";
 import { addWidget, isSys, isTool, isWidget, removeWidget, shownZones, sysOf, toolOf, toolShown, type Removable } from "./widgets";
 import { SYMBOL, SYS_SYMBOL, usePreviewSurface, Versions } from "./WidgetsPage";
@@ -179,6 +180,7 @@ function ItemPanel({ id }: { id: BarItem }) {
       </Row>
       {isWidget(id) && <Versions id={id} s={s} zones={valid} />}
       {isWidget(id) && <WidgetOptions id={id} />}
+      {id === "clock" && variantOf(s.taskbar.variants, "clock") === "segment" && <ClockFaceOptions />}
       {id === "unread" && <UnreadPicks />}
       {id === "bluetooth" && <BatteryPicks />}
       {id === "sys:searchbox" && (

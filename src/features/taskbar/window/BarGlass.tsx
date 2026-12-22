@@ -21,7 +21,9 @@ import { useMica } from "../../themes/mica";
 import { activeTheme, darkInk, forcedColors, useClosedInk } from "../../themes/store";
 import { GLASS_PLUS, plusPanelRim, plusSliders, plusTarget } from "../glassPlus";
 import { barDecor, barLook, barNeed, barRadius, barVeil, glassArea, glassShapes, plusShapes, themeVeils, type BarLook, type Box } from "../look";
+import { dockReach } from "../dockSpread";
 import { useBarEdge } from "./barEdge";
+import { dockMoved, movedBoxes } from "./dock";
 import type { BarEdge, BarShape } from "../model";
 import { barShown, useBarSettings } from "../store";
 import { panelGlass, type PanelSurface } from "./BarPanel";
@@ -97,7 +99,10 @@ export function useBarSurface(
   const own = supported && !reduced ? acrylicVeil(themes) : null;
   const veil = own ?? barVeil({ transparency, glass: glass && supported, reduced, ...veils });
   const on = glass && supported && !reduced && page && bar && !slid && !saving;
-  const need = on ? barNeed(panel ? [...boxes, panel.box] : boxes, dpr) : null;
+  // With the Dock effect the copy reaches as far as the bar can grow, so it never starts anew under the pointer.
+  const grows = taskbar.magnify && taskbar.dockEffect && (shape === "capsule" || shape === "tiles") ? dockReach(taskbar.iconSize) : 0;
+  const reach = grows ? boxes.map((b) => ({ ...b, x: b.x - grows, w: b.w + 2 * grows })) : boxes;
+  const need = on ? barNeed(panel ? [...reach, panel.box] : reach, dpr) : null;
   const needKey = JSON.stringify(need);
   useEffect(() => wantLive(need), [needKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const color = surface === "notch" ? "var(--notch-closed)" : "var(--color-notch)";
@@ -190,7 +195,8 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
       tokens = tint && rim ? { tint, rim } : null;
       stale = false;
     }
-    const { shape, boxes, radius, veil, dark, reduced, look, edge, panel } = now.current;
+    const { shape, radius, veil, dark, reduced, look, edge, panel } = now.current;
+    const boxes = movedBoxes(shape, now.current.boxes);
     const plus = look === "plus";
     const drawn = plus ? plusShapes(shape, boxes, edge) : { rects: glassShapes(shape, boxes, edge).rects, dock: 0 };
     const shapes = drawn.rects.slice(0, MAX_RECTS);
@@ -313,6 +319,7 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
   const loop = () => (panelGlass.get() ? frame.render(follow, true) : (cancelFrame(follow), frame.render(draw)));
   const offPanel = panelGlass.subscribe(loop);
   loop();
+  const offDock = dockMoved.subscribe(() => frame.render(draw));
   const offTheme = activeTheme.subscribe(redraw);
   // The glass's look, Settings › Themes: Refraction, Frost and Rim light.
   const lookKey = () => {
@@ -335,6 +342,7 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
   setLiveRenderer(renderer);
 
   const stop = () => {
+    offDock();
     offTheme();
     offLook();
     document.documentElement.removeEventListener("transitionend", onFaded);

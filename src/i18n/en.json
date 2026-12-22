@@ -2621,5 +2621,18 @@
   "Ohne Namen erscheint er, wenn der Zeiger auf dem Symbol ruht": "Without names, the name shows when the pointer rests on the icon",
   "Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen": "Taller than the screen allows: scroll to reach the other rows",
   "Deinstallieren": "Uninstall",
-  "Wirklich deinstallieren?": "Really uninstall?"
+  "Wirklich deinstallieren?": "Really uninstall?",
+  "Dock-Effekt": "Dock effect",
+  "Wie auf dem Mac: Die Symbole daneben rücken zur Seite, und die Leiste wächst mit. Am besten mit der Form Kapsel": "As on a Mac: the icons beside it move aside and the bar grows with them. Best with the Capsule shape",
+  "Symbol hüpft beim Öffnen": "Icon bounces on opening",
+  "Das Symbol einer App hüpft, bis ihr Fenster erscheint": "An app's icon bounces until its window appears",
+  "Crest-Einstellungen …": "Crest settings …",
+  "Eigene Uhr": "Custom clock",
+  "Digitale Segmente": "Digital segments",
+  "Wie die App": "Same as the app",
+  "Unbeleuchtete Segmente zeigen": "Show unlit segments",
+  "Strichstärke": "Thickness",
+  "Dünn": "Thin",
+  "Fett": "Bold",
+  "Datum neben der Uhrzeit": "Date beside the time"
 }

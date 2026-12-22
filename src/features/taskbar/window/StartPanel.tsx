@@ -231,7 +231,8 @@ export default function StartPanel({ onFail }: { onFail: (text: string) => void 
           <span className="truncate">{error ?? done}</span>
         </p>
         <div className="flex shrink-0 gap-1">
-          <Customize />
+          <SettingsButton label={t("Startmenü anpassen")} page="taskbar-start" icon={SlidersHorizontal} />
+          <SettingsButton label={t("Crest-Einstellungen …")} page="taskbar-items" icon={GearSix} />
           {POWER.map((id) => (
             <PowerButton key={id} action={id} {...powerButtonInfo(id)} onError={() => setError(t("Das hat nicht geklappt"))} />
           ))}
@@ -523,9 +524,8 @@ function RowIcon({ icon, src }: { icon: HitIcon; src: string | null | undefined 
   );
 }
 
-/** To the menu's own page in the settings: its size, its icons and the rest of its look. */
-function Customize() {
-  const label = t("Startmenü anpassen");
+/** To a page of Crest's settings: the menu's own, with its size, its icons and the rest of its look, or the bar's. */
+function SettingsButton({ label, page, icon: I }: { label: string; page: Parameters<typeof openBarSettings>[0]; icon: Icon }) {
   return (
     <button
       type="button"
@@ -533,11 +533,11 @@ function Customize() {
       title={label}
       onClick={() => {
         closePanel();
-        void openBarSettings("taskbar-start").catch(() => {});
+        void openBarSettings(page).catch(() => {});
       }}
       className="pressable flex size-8 shrink-0 items-center justify-center rounded-full text-label-2 hover:bg-fill-2 hover:text-label"
     >
-      <SlidersHorizontal size={15} weight="bold" />
+      <I size={15} weight="bold" />
     </button>
   );
 }

@@ -2621,5 +2621,18 @@
   "Ohne Namen erscheint er, wenn der Zeiger auf dem Symbol ruht": "Sin nombres, el nombre aparece al dejar el puntero sobre el icono",
   "Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen": "Más alto de lo que permite la pantalla: desplázate para llegar a las demás filas",
   "Deinstallieren": "Desinstalar",
-  "Wirklich deinstallieren?": "¿Desinstalar de verdad?"
+  "Wirklich deinstallieren?": "¿Desinstalar de verdad?",
+  "Dock-Effekt": "Efecto dock",
+  "Wie auf dem Mac: Die Symbole daneben rücken zur Seite, und die Leiste wächst mit. Am besten mit der Form Kapsel": "Como en Mac: los iconos vecinos se apartan y la barra crece con ellos. Se ve mejor con la forma Cápsula",
+  "Symbol hüpft beim Öffnen": "El icono rebota al abrir",
+  "Das Symbol einer App hüpft, bis ihr Fenster erscheint": "El icono de una app rebota hasta que aparece su ventana",
+  "Crest-Einstellungen …": "Configuración de Crest …",
+  "Eigene Uhr": "Reloj personalizable",
+  "Digitale Segmente": "Segmentos digitales",
+  "Wie die App": "Como la app",
+  "Unbeleuchtete Segmente zeigen": "Mostrar segmentos apagados",
+  "Strichstärke": "Grosor",
+  "Dünn": "Fino",
+  "Fett": "Negrita",
+  "Datum neben der Uhrzeit": "Fecha junto a la hora"
 }

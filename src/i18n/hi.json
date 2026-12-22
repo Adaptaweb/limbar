@@ -2621,5 +2621,18 @@
   "Ohne Namen erscheint er, wenn der Zeiger auf dem Symbol ruht": "नाम न दिखाने पर, आइकन पर पॉइंटर रुकने से नाम दिखता है",
   "Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen": "स्क्रीन की सीमा से ऊँचा: बाकी पंक्तियों के लिए स्क्रॉल करें",
   "Deinstallieren": "अनइंस्टॉल करें",
-  "Wirklich deinstallieren?": "वाकई अनइंस्टॉल करें?"
+  "Wirklich deinstallieren?": "वाकई अनइंस्टॉल करें?",
+  "Dock-Effekt": "डॉक प्रभाव",
+  "Wie auf dem Mac: Die Symbole daneben rücken zur Seite, und die Leiste wächst mit. Am besten mit der Form Kapsel": "Mac की तरह: पास के आइकन हट जाते हैं और बार भी चौड़ा होता है। कैप्सूल आकार के साथ सबसे अच्छा",
+  "Symbol hüpft beim Öffnen": "खुलते समय आइकन उछले",
+  "Das Symbol einer App hüpft, bis ihr Fenster erscheint": "ऐप का आइकन उसकी विंडो दिखने तक उछलता है",
+  "Crest-Einstellungen …": "Crest सेटिंग्स …",
+  "Eigene Uhr": "कस्टम घड़ी",
+  "Digitale Segmente": "डिजिटल सेगमेंट",
+  "Wie die App": "ऐप जैसा",
+  "Unbeleuchtete Segmente zeigen": "बुझे सेगमेंट दिखाएँ",
+  "Strichstärke": "मोटाई",
+  "Dünn": "पतला",
+  "Fett": "मोटा",
+  "Datum neben der Uhrzeit": "समय के पास तारीख"
 }

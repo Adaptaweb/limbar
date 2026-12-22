@@ -503,7 +503,7 @@ export function TaskbarSize() {
  * of is on the Theme page (BarSurface).
  */
 function TaskbarLook() {
-  const { shape, position, marks, markColor, markHex, keepClear, magnify, spacing } = settings.use().taskbar;
+  const { shape, position, marks, markColor, markHex, keepClear, magnify, dockEffect, launchBounce, spacing } = settings.use().taskbar;
   const [picking, setPicking] = useState(false);
   const appDesign = design.use();
   return (
@@ -583,6 +583,14 @@ function TaskbarLook() {
       )}
       <Row icon="zoom_in" label={t("Symbole unter dem Zeiger vergrößern")} hint={t("Ausgeschaltet heben sich die Symbole nur ein wenig an, wie wenn das System Animationen ausschaltet")}>
         <Switch label={t("Symbole unter dem Zeiger vergrößern")} checked={magnify} onChange={(on) => setTaskbar({ magnify: on })} />
+      </Row>
+      {magnify && (
+        <Row icon="arrow_range" label={t("Dock-Effekt")} hint={t("Wie auf dem Mac: Die Symbole daneben rücken zur Seite, und die Leiste wächst mit. Am besten mit der Form Kapsel")}>
+          <Switch label={t("Dock-Effekt")} checked={dockEffect} onChange={(on) => setTaskbar({ dockEffect: on })} />
+        </Row>
+      )}
+      <Row icon="touch_app" label={t("Symbol hüpft beim Öffnen")} hint={t("Das Symbol einer App hüpft, bis ihr Fenster erscheint")}>
+        <Switch label={t("Symbol hüpft beim Öffnen")} checked={launchBounce} onChange={(on) => setTaskbar({ launchBounce: on })} />
       </Row>
       <Row icon="padding" label={t("Abstand der Symbole")}>
         <Segmented<BarSpacing>
@@ -739,7 +747,7 @@ export function BarSurface() {
 }
 
 /** The swatches beside the marks' own colour: white, the label's grey and Crest's accents. */
-const MARK_SWATCHES = ["#ffffff", "#9e9e9e", "#0a84ff", "#30d158", "#ff9f0a", "#ff375f", "#bf5af2", "#64d2ff"];
+export const MARK_SWATCHES = ["#ffffff", "#9e9e9e", "#0a84ff", "#30d158", "#ff9f0a", "#ff375f", "#bf5af2", "#64d2ff"];
 
 /**
  * Taskbar → Bar design: the look every bar shares (place, shape, marks, spacing) and how it hides and animates, under the picked

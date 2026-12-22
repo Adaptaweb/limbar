@@ -1,9 +1,10 @@
 // The clock's versions past the digital one, Analog and Two time zones, and the bar's Time progress, Date and World time widgets.
 
 import { AnimatePresence, motion } from "motion/react";
+import { design } from "../../../design/design";
 import { springs } from "../../../design/motion";
 import { locale } from "../../../i18n";
-import { CAPTION_FONT, TITLE_FONT, measureTabular, measureText } from "../../../notch/row/measure";
+import { CAPTION_FONT, TITLE_FONT, measureTabular, measureTabularInPage, measureText } from "../../../notch/row/measure";
 import { clockFormat, useMinuteTick, widest } from "../../../notch/row/parts/Clock";
 import { WeatherPart, useWeatherNow, weatherWidth } from "../../../notch/row/parts/WeatherPart";
 import { CloudSun } from "../../../ui/iconset";
@@ -12,7 +13,8 @@ import { cityName, formatDiff, formatClock as zoneClock, wallTime } from "../../
 import { clockText } from "../../timer/looks";
 import { SegmentDigits, segmentsWidth } from "../../timer/Look";
 import type { Forecast } from "../../weather/store";
-import { variantOf, type WidgetVariants } from "../model";
+import { CLOCK_WEIGHT, CLOCK_WIDEST, clockStack } from "../clockFace";
+import { variantOf, type ClockFace, type WidgetVariants } from "../model";
 import { percentOf, shareOf, type Span } from "../progress";
 import { BarAnalog, BarClock, LINE, barClockWidth, zoneDiff } from "./BarClock";
 import type { Body, WidgetContext } from "./Widget";
@@ -244,19 +246,39 @@ function BarFlip({ h12, paused, at }: { h12: boolean; paused: boolean; at?: numb
   );
 }
 
-/** The timer's seven segments, 18 px tall: "88:88" is 51.3 px. */
-const SEGMENTS_H = 18, SEGMENTS_W = Math.ceil(segmentsWidth("88:88", SEGMENTS_H));
-const segmentWidth = (h12: boolean) => SEGMENTS_W + periodRoom(h12);
+/** The seven segments `height` px tall, the timer's own. */
+const segmentsRoom = (height: number) => Math.ceil(segmentsWidth("88:88", height));
+const faceFont = (face: ClockFace) => `${CLOCK_WEIGHT[face.weight]} ${face.size}px ${clockStack(face.font, design.get())}`;
+/** Measured in the page: these fonts' tabular figures, where they have them, are unknown to the canvas. */
+const faceTime = (face: ClockFace) => (face.font === "segments" ? segmentsRoom(face.size) : Math.max(...CLOCK_WIDEST.map((s) => measureTabularInPage(s, faceFont(face)))));
+const FACE_GAP = 8, WEEKDAY_SHORT: Intl.DateTimeFormatOptions = { weekday: "short" }, DAY_MONTH: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
+const faceDate = () => Math.max(widest(shaped(fmt(WEEKDAY_SHORT), cap), WEEK, CAPTION_FONT), widest(fmt(DAY_MONTH), MONTHS, CAPTION_FONT));
+const faceWidth = (h12: boolean, face: ClockFace) => faceTime(face) + periodRoom(h12) + (face.date ? FACE_GAP + faceDate() : 0);
 
-/** The time in seven segments with their unlit ghosts, still: nothing blinks on the bar. */
-function BarSegment({ h12, paused, at }: { h12: boolean; paused: boolean; at?: number }) {
-  const now = useNow(paused, at), d = new Date(now);
+/** The time in the font, the strength, the size and the colour picked in the settings, still: nothing blinks on the bar. With `date`, the weekday over the day beside it. */
+function BarFace({ h12, face, paused, at }: { h12: boolean; face: ClockFace; paused: boolean; at?: number }) {
+  const now = useNow(paused, at), d = new Date(now), text = clockText(d.getHours(), d.getMinutes(), h12);
+  const color = face.color === "accent" ? "var(--color-accent)" : face.color === "custom" ? face.hex : undefined;
   return (
-    <span className="flex items-center text-label material:text-primary" style={{ gap: PERIOD_GAP }}>
-      <span className="flex justify-end" style={{ width: SEGMENTS_W }}>
-        <SegmentDigits text={clockText(d.getHours(), d.getMinutes(), h12)} height={SEGMENTS_H} running={false} ink="currentColor" ghost={0.12} glow={false} />
+    <span className="flex items-center" style={{ gap: FACE_GAP }}>
+      <span className="flex items-center text-label material:text-primary" style={{ gap: PERIOD_GAP, color }}>
+        <span className="flex justify-end" style={{ width: faceTime(face) }}>
+          {face.font === "segments" ? (
+            <SegmentDigits text={text} height={face.size} running={false} ink="currentColor" ghost={face.ghosts ? 0.12 : 0} glow={false} />
+          ) : (
+            <span className="whitespace-nowrap" style={{ fontFamily: clockStack(face.font, design.get()), fontSize: face.size, fontWeight: CLOCK_WEIGHT[face.weight], lineHeight: 1, letterSpacing: 0, fontVariantNumeric: "tabular-nums" }}>
+              {text}
+            </span>
+          )}
+        </span>
+        {h12 && <span className="whitespace-nowrap text-caption font-medium text-label-2">{period(now)}</span>}
       </span>
-      {h12 && <span className="whitespace-nowrap text-caption font-medium text-label-2">{period(now)}</span>}
+      {face.date && (
+        <span className="flex flex-col text-caption font-medium" style={{ width: faceDate() }}>
+          <span className="whitespace-nowrap text-label-2">{cap(fmt(WEEKDAY_SHORT).format(now))}</span>
+          <span className="tabular whitespace-nowrap text-label">{fmt(DAY_MONTH).format(now)}</span>
+        </span>
+      )}
     </span>
   );
 }
@@ -268,7 +290,7 @@ export function clockPart(variant: Exclude<WidgetVariants["clock"], "digital" | 
     case "flip":
       return { node: <BarFlip h12={h12} paused={paused} at={at} />, width: flipWidth(h12) };
     case "segment":
-      return { node: <BarSegment h12={h12} paused={paused} at={at} />, width: segmentWidth(h12) };
+      return { node: <BarFace h12={h12} face={ctx.clockFace} paused={paused} at={at} />, width: faceWidth(h12, ctx.clockFace) };
     case "weather":
       return { node: <BarClockWeather h12={h12} paused={paused} at={at} weather={sampleWeather(ctx)} />, width: clockWeatherWidth(h12), weatherFrom: barClockWidth(false, h12, true) + CLOCK_WEATHER_GAP / 2 };
   }

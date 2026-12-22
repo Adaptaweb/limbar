@@ -2620,5 +2620,18 @@
   "Ohne Namen erscheint er, wenn der Zeiger auf dem Symbol ruht": "Без назв ім'я з'являється, коли вказівник затримується на значку",
   "Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen": "Вище, ніж дозволяє екран: решта рядків доступна через прокручування",
   "Deinstallieren": "Видалити",
-  "Wirklich deinstallieren?": "Справді видалити?"
+  "Wirklich deinstallieren?": "Справді видалити?",
+  "Dock-Effekt": "Ефект Dock",
+  "Wie auf dem Mac: Die Symbole daneben rücken zur Seite, und die Leiste wächst mit. Am besten mit der Form Kapsel": "Як на Mac: сусідні значки відсуваються, і панель росте разом із ними. Найкраще з формою «Капсула»",
+  "Symbol hüpft beim Öffnen": "Значок підстрибує під час відкриття",
+  "Das Symbol einer App hüpft, bis ihr Fenster erscheint": "Значок програми підстрибує, доки не з’явиться її вікно",
+  "Crest-Einstellungen …": "Налаштування Crest …",
+  "Eigene Uhr": "Власний годинник",
+  "Digitale Segmente": "Цифрові сегменти",
+  "Wie die App": "Як у програмі",
+  "Unbeleuchtete Segmente zeigen": "Показувати згаслі сегменти",
+  "Strichstärke": "Товщина",
+  "Dünn": "Тонка",
+  "Fett": "Жирна",
+  "Datum neben der Uhrzeit": "Дата поруч із часом"
 }

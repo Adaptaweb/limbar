@@ -24,6 +24,7 @@ import { stepWallpaper } from "../../wallpapers/store";
 import { stopwatchActions, timerTab } from "../../timer/store";
 import { PREVIEW_CLOSE, PREVIEW_DELAY, bridge, zones as hitZones, type Rect } from "../autoHide";
 import { COMPACT_PAD, DRAG_REST, buttonBoxes, shiftMenu, WHEEL_STEP, appKey, appState, barArrow, buttonAt, clickAction, cycleKey, numberKey, shownAppButtons, compactIcon, fitIcon, indicator, insertPinned, labelSpan, launchId, trayIcon, wheelSteps, windowBadge, windowButtons, type BarButton, type BarEdge, type BarItem, type BarKey, type BarShape, type Click, type ClickMods, type Zone } from "../model";
+import { DOCK_MAGNIFY, dockReach } from "../dockSpread";
 import { barGap, cornerButtons, groupBoxes, hitBoxes, itemGap, labelRise, tilePlaces, type Box } from "../look";
 import { barMargin, slideBy, toEdge } from "../position";
 import { BarEdgeContext, barEdgeNow } from "./barEdge";
@@ -46,8 +47,10 @@ import { useHue } from "../../themes/hues";
 import { BarGlass, useBarSurface } from "./BarGlass";
 import { Capsule } from "./Capsule";
 import { AppsPanel, FolderIcon } from "./AppsPanel";
-import { AppMenu, BarMenu, BarSpotMenu, CrestMenu, Line, FolderMenu, GroupMenu, MoveMenu, RecycleMenu, WindowList, WindowMenu, closeWindows, type HitRect } from "./BarMenu";
+import { AppMenu, BarMenu, BarSpotMenu, CrestMenu, Line, FolderMenu, GroupMenu, MoveMenu, RecycleMenu, SettingsRow, WindowList, WindowMenu, closeWindows, type HitRect } from "./BarMenu";
 import { BarPanel } from "./BarPanel";
+import { launchFailed, launching, useLaunchBounce } from "./bounce";
+import { restBox, useDock } from "./dock";
 import { dropStaleScan } from "./DisksPanel";
 import { EjectMenu } from "./EjectMenu";
 import { FolderPanel } from "./FolderPanel";
@@ -280,7 +283,10 @@ export function TaskbarWindow() {
   const sentBoxes = useRef("");
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      const boxes = s.taskbar.windowAnimation === "off" ? [] : buttonBoxes(shownButtons, (key) => appButtons.current.get(key)?.getBoundingClientRect() ?? null);
+      const boxes = s.taskbar.windowAnimation === "off" ? [] : buttonBoxes(shownButtons, (key) => {
+        const el = appButtons.current.get(key), r = el && restBox(el);
+        return r ? new DOMRect(r.x, r.y, r.w, r.h) : null;
+      });
       const json = JSON.stringify(boxes);
       if (json === sentBoxes.current) return;
       sentBoxes.current = json;
@@ -288,6 +294,7 @@ export function TaskbarWindow() {
     });
     return () => cancelAnimationFrame(frame);
   });
+  useLaunchBounce({ on: !reduced && s.taskbar.launchBounce, buttons, shown: shownButtons, active, elements: appButtons, size, edge });
   const hiddenButtons = laid.filter((b) => !shown.has(b.key));
   // The card's app as it is now; its last window closed, or its button gone behind "…", the card goes.
   const cardButton = preview ? shownButtons.find((b) => b.key === preview.key && b.windows.length) : undefined;
@@ -323,7 +330,11 @@ export function TaskbarWindow() {
   }, [folderGone]);
   // Start, the apps, "…", Crest and Windows' buttons grow as a dock's icons, by the pitch of the apps in use; widgets and tray icons only lift.
   // Switched off in the settings, they lift as they do with reduced motion (#110).
-  const mag = reduced || !s.taskbar.magnify ? undefined : { pointer, unit: (narrow ? compactIcon(size) + COMPACT_PAD : size + 16) + between, rise: labelRise(size, height) };
+  // With the Dock effect they move aside for each other and the bar widens (dock.ts).
+  const dock = !reduced && s.taskbar.magnify && s.taskbar.dockEffect && !titled;
+  const mag = reduced || !s.taskbar.magnify ? undefined : { dock, pointer, unit: (narrow ? compactIcon(size) + COMPACT_PAD : size + 16) + between, rise: labelRise(size, height, dock ? DOCK_MAGNIFY : undefined) };
+  const [spreading, setSpreading] = useState(false);
+  useDock(bar, { on: dock, pointer, unit: mag?.unit ?? 0, gap: between, shape, onSpread: setSpreading });
   // The tiles' boxes move without the bar resizing when a button comes or goes, or the icons change size (a tile is size + 16 wide).
   // An open menu or panel holds the bar up, and so does an app asking for attention.
   const layout = `${laid.map((b) => b.key)}|${JSON.stringify(zones)}|${size}|${trayVisible.map((i) => i.key)}|${fit.mode}:${fit.visible}:${fit.trayBack}:${fit.hide}|${glyphs}`;
@@ -331,6 +342,7 @@ export function TaskbarWindow() {
     open: menu !== null || open !== null || preview !== null || focusIn,
     attention: buttons.some((b) => indicator(b, active, flashing) === "attention"),
     dragging,
+    reach: spreading && (tiles || shape === "capsule") ? dockReach(size) : 0,
   });
   useCorners(bar, shape);
   // Down, Rust tells this bar, and the notch, that it is hidden (bar.rs taskbar_slid): the widgets and their sources
@@ -340,7 +352,7 @@ export function TaskbarWindow() {
   const placeCard = useCallback(
     (box: HitRect | null) => {
       const button = card.current && appButtons.current.get(card.current.key);
-      placePreview(box && button ? bridge(box, boxOf(button)) : box);
+      placePreview(box && button ? bridge(box, restBox(button)) : box);
     },
     [placePreview],
   );
@@ -372,17 +384,18 @@ export function TaskbarWindow() {
 
   /** Opens a menu over its button, or closes it on a second click there; another button's menu takes the place of an open one. */
   const toggle = (next: Menu, anchor: HTMLElement) => {
-    const r = anchor.getBoundingClientRect();
-    setMenu(menu?.kind === next.kind && menu.anchor === anchor ? null : { ...next, anchor, x: r.x, w: r.width });
+    const r = restBox(anchor);
+    setMenu(menu?.kind === next.kind && menu.anchor === anchor ? null : { ...next, anchor, x: r.x, w: r.w });
   };
   const openCrestMenu: MouseEventHandler<HTMLButtonElement> = (e) => toggle({ kind: "crest" }, e.currentTarget);
 
   /** Opens the card over an app's button at once, by a rest on it or a click: its previews, its button's centre holding the icons still. */
   const openCard = (b: BarButton, by: Card["by"]) => {
-    const r = appButtons.current.get(b.key)?.getBoundingClientRect();
-    if (!r) return;
-    pointer.set(r.x + r.width / 2);
-    setCard({ key: b.key, x: r.x, w: r.width, by });
+    const el = appButtons.current.get(b.key);
+    if (!el) return;
+    const r = restBox(el);
+    pointer.set(r.x + r.w / 2);
+    setCard({ key: b.key, x: r.x, w: r.w, by });
   };
   /** The pointer onto an app with windows: its card after a rest, or at once in place of another app's; nothing over a menu, the panel or a drag. */
   const showPreview = (b: BarButton) => {
@@ -418,9 +431,12 @@ export function TaskbarWindow() {
     setCard(null);
     setMenu(null);
     // A declined administrator prompt is no error; "not-found" from a window means only that it closed meanwhile.
+    const app = launchId(b) ?? b.key;
     const failed = (code: unknown) => {
+      launchFailed(app);
       if (code !== "cancelled") setError({ key: b.key, text: t(c.kind === "launch" && code === "not-found" ? "{name} ist nicht mehr installiert" : "{name} startet nicht", { name: b.name }) });
     };
+    if (c.kind === "launch" || c.kind === "spawn") launching(app);
     if (c.kind === "launch") launcher.open(c.id, c.admin === true).catch(failed);
     else if (c.kind === "spawn") taskbar.launchWindow(c.id, c.admin === true).catch(failed);
     else if (c.kind === "toggle" || c.kind === "activate") taskbar.window(c.id, c.kind).catch(refusedOn(b));
@@ -485,8 +501,8 @@ export function TaskbarWindow() {
     const over = appButtons.current.get(folderKey(id)) ?? appsMore.current;
     if (!over) return;
     setError(null);
-    const r = over.getBoundingClientRect();
-    togglePanel({ kind: "folder", id, ...(focus && { focus }) }, { x: r.x, w: r.width });
+    const r = restBox(over);
+    togglePanel({ kind: "folder", id, ...(focus && { focus }) }, { x: r.x, w: r.w });
   };
   // A folder made from Move to folder opens once it is drawn, with its name ready to type.
   const fresh = useRef<string | null>(null);
@@ -557,8 +573,8 @@ export function TaskbarWindow() {
    */
   const spanOf = (button: HTMLElement) => {
     const on = bar.current?.contains(button) ? button : (bar.current?.querySelector<HTMLElement>('[data-kind="widgets-more"]') ?? button);
-    const r = on.getBoundingClientRect();
-    return { x: r.x, w: r.width };
+    const r = restBox(on);
+    return { x: r.x, w: r.w };
   };
 
   /** Opens `tool` over its button, or closes it on a second click there: in the panel, or in the notch for a tool the panel does not show (openPanel). */
@@ -676,8 +692,7 @@ export function TaskbarWindow() {
         onClick={(e) => {
           setError(null);
           setMenu(null);
-          const r = e.currentTarget.getBoundingClientRect();
-          togglePanel({ kind: "widgets" }, { x: r.x, w: r.width });
+          togglePanel({ kind: "widgets" }, spanOf(e.currentTarget));
         }}
         // No menu of its own, as "…": the bar's over the pointer.
         onContextMenu={(e) => setMenu({ kind: "bar", anchor: null, x: e.clientX, w: 0 })}
@@ -857,8 +872,7 @@ export function TaskbarWindow() {
           expanded={open?.content.kind === "apps"}
           onClick={(e) => {
             setError(null);
-            const r = e.currentTarget.getBoundingClientRect();
-            togglePanel({ kind: "apps" }, { x: r.x, w: r.width });
+            togglePanel({ kind: "apps" }, spanOf(e.currentTarget));
           }}
           // No menu of its own: the bar's over the pointer.
           onContextMenu={(e) => setMenu({ kind: "bar", anchor: null, x: e.clientX, w: 0 })}
@@ -973,7 +987,7 @@ export function TaskbarWindow() {
             if (afterDrag(e)) return;
             setError(null);
             setMenu(null);
-            const r = e.currentTarget.getBoundingClientRect(), anchor = { x: r.x, w: r.width };
+            const anchor = spanOf(e.currentTarget);
             // Moved over from Device batteries, the panel turns back to its main page.
             if (!closesPanel({ kind: "quick" }, anchor)) quickPage.set(null);
             togglePanel({ kind: "quick" }, anchor);
@@ -1111,7 +1125,7 @@ export function TaskbarWindow() {
           {/* Positioned, so it draws over the glass's canvas. The capsule puts the three zones in a row, as close as its buttons. */}
           {shape === "capsule" ? (
             <motion.div {...slide}>
-              <Capsule style={{ height, borderRadius: look.radius, background: look.background, boxShadow: look.decor }} gap={between}>
+              <Capsule height={height} style={{ borderRadius: look.radius, background: look.background, boxShadow: look.decor }} gap={between}>
                 {ZONES.map(([zone]) => zones[zone].map(place))}
               </Capsule>
             </motion.div>
@@ -1198,6 +1212,7 @@ export function TaskbarWindow() {
               ) : (
                 <WindowList b={menu.b} close={closeMenu} onRefused={refusedOn(menu.b)} />
               )}
+              {(menu.kind === "app" || menu.kind === "folder" || menu.kind === "item" || menu.kind === "recycle" || menu.kind === "hotspot") && <SettingsRow close={closeMenu} />}
             </BarMenu>
           )}
         </AnimatePresence>
@@ -1210,7 +1225,8 @@ export function TaskbarWindow() {
               icon={cardIcon}
               x={preview.x}
               w={preview.w}
-              off={gap + height + MENU_GAP}
+              // Clear of the icon under it, which stays grown while the card is open.
+              off={gap + height + MENU_GAP + (dock ? (mag?.rise ?? 0) : 0)}
               by={preview.by}
               anchor={appButtons.current.get(preview.key) ?? null}
               onPlace={placeCard}
@@ -1360,7 +1376,7 @@ function useHitZone(
   edge: BarEdge,
   setBoxes: Dispatch<SetStateAction<Box[]>>,
   layout: string,
-  hold: { open: boolean; attention: boolean; dragging: boolean },
+  hold: { open: boolean; attention: boolean; dragging: boolean; reach: number },
 ) {
   const on = settings.use().taskbar.autoHide;
   const [band, setBand] = useState<Rect | null>(null);
@@ -1373,6 +1389,8 @@ function useHitZone(
   const drag = useRef(false);
   // As of the last render, for the reports the observers make.
   const now = useRef({ on, down, aside });
+  // How far past its ends the bar can stand while the Dock effect widens it.
+  const reach = useRef(0);
   const report = useCallback(() => {
     const el = ref.current;
     if (!el || el.offsetWidth <= 0 || el.offsetHeight <= 0) return;
@@ -1383,11 +1401,11 @@ function useHitZone(
     const layer = el.firstElementChild;
     const dy = layer ? layer.getBoundingClientRect().y - rest.y : 0;
     const tile = (t: Element) => {
-      const b = boxOf(t);
+      const b = restBox(t);
       return { ...b, y: b.y - dy };
     };
     const groups = shape === "tiles" && layer ? [...layer.children].map((zone) => [...zone.querySelectorAll("[data-tile]")].map(tile)) : [[rest]];
-    const bands = hitBoxes(groupBoxes(groups), window.innerHeight, edge);
+    const bands = hitBoxes(groupBoxes(groups), window.innerHeight, edge).map((b) => ({ ...b, x: b.x - reach.current, w: b.w + 2 * reach.current }));
     const open = [...(menu.current ? [menu.current] : []), ...(preview.current ? [preview.current] : []), ...(drag.current ? [{ x: 0, y: 0, w: window.innerWidth, h: window.innerHeight }] : [])];
     void taskbar.hitRects(hitZones({ bands, open, ...now.current, edge, width: window.innerWidth, height: window.innerHeight }));
     const next = groups.flat();
@@ -1417,6 +1435,11 @@ function useHitZone(
     drag.current = hold.dragging;
     report();
   }, [hold.dragging, report]);
+  useLayoutEffect(() => {
+    if (reach.current === hold.reach) return;
+    reach.current = hold.reach;
+    report();
+  }, [hold.reach, report]);
   const place = useCallback(
     (box: HitRect | null) => {
       menu.current = box;

@@ -13,6 +13,7 @@ import { barSize, setBarSize, setBarZones, setTaskbar } from "../store";
 import { addWidget, removeWidget } from "../widgets";
 import type { SearchAction, SettingId, SettingValue } from "./model";
 import { SETTINGS, clampSetting, nudged, type SettingSpec } from "./settingsTable";
+import { launchFailed, launching } from "../window/bounce";
 
 export interface RunOutcome {
   /** What changed, for the line under the field. */
@@ -125,7 +126,11 @@ export async function runAction(action: SearchAction, engine: SearchEngine): Pro
         return { done: t("Kopiert") };
       case "app":
         // An app with a window already open comes forward instead (launcher.rs `reuse`).
-        await launcher.open(action.id, false, true);
+        launching(action.id, true);
+        await launcher.open(action.id, false, true).catch((code) => {
+          launchFailed(action.id);
+          throw code;
+        });
         return { close: true };
       case "tool": {
         // Over the same item: in the panel, or in the notch for a tool the panel does not show (openPanel).

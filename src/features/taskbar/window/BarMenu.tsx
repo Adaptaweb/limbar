@@ -333,6 +333,22 @@ export function WindowList({ b, close, onRefused }: { b: BarButton; close: () =>
 /** The line between two groups of a menu's rows. */
 export const Line = () => <div className="h-px bg-separator my-1" />;
 
+/** Crest's settings, last in the menu of whatever is on the bar: a full bar leaves no free spot to right-click for the bar's own. */
+export function SettingsRow({ close }: { close: () => void }) {
+  return (
+    <>
+      <Line />
+      <Row
+        label={t("Crest-Einstellungen …")}
+        onClick={() => {
+          close();
+          void openBarSettings("taskbar-items").catch(() => {});
+        }}
+      />
+    </>
+  );
+}
+
 /**
  * The menu of the bar itself, over a free spot of it or a button without one: what goes on this bar, how big it is and its monitor's wallpaper, then
  * what every bar does, then Crest. On a monitor other than the main one, also whether it has a bar.

@@ -15,8 +15,8 @@ import { barShown } from "../store";
 /** Thickness of the mark under an app, CSS px. */
 export const MARK = 3;
 
-/** The bar's pointer (clientX, Infinity off the bar), the pitch from one button to the next and how far the name rises over the grown icon. */
-export type Magnify = { pointer: MotionValue<number>; unit: number; rise: number };
+/** The bar's pointer (clientX, Infinity off the bar), the pitch from one button to the next and how far the name rises over the grown icon; `dock`: the Dock effect grows the icon (dock.ts). */
+export type Magnify = { pointer: MotionValue<number>; unit: number; rise: number; dock?: boolean };
 
 /**
  * The key of the button under the pointer, kept out of the bar's state: a hover draws again only the button it leaves and the one it
@@ -117,12 +117,21 @@ export function Item(props: {
     >
       {material && props.mark && <motion.span aria-hidden data-front-pill className="absolute bg-secondary-container" style={shape} initial={false} animate={{ opacity: pill ? 1 : 0, transform: `scaleX(${pill ? 1 : 0.6})` }} transition={springs.snappy} />}
       {!inPill && layer}
-      {props.magnify ? (
+      {props.magnify?.dock ? (
+        // Sized by dock.ts, which writes their `scale`: the click's area, down to the screen's edge, and the icon over it.
+        <>
+          <span aria-hidden data-dock-hit className={`absolute inset-x-0 ${edge === "top" ? "-top-1 bottom-0" : "top-0 -bottom-1"}`} />
+          <span data-dock-icon className={`relative flex ${edge === "top" ? "origin-top" : "origin-bottom"}`}>
+            <span data-bounce className="flex transition-[scale] duration-140 ease-out motion-safe:group-active:scale-94">{props.children}</span>
+          </span>
+        </>
+      ) : props.magnify ? (
         <Magnified {...props.magnify} top={edge === "top"}>
           {props.children}
         </Magnified>
       ) : (
         <motion.span
+          data-bounce
           className={`relative flex transition-[scale] duration-140 ease-out motion-safe:group-active:scale-94${props.labelled ? " min-w-0" : ""}`}
           initial={false}
           animate={{ transform: `translateY(${lifted ? -nudge(edge) : 0}px)` }}
@@ -164,7 +173,7 @@ function Magnified({ pointer, unit, top, children }: Magnify & { top: boolean; c
   return (
     // The press keeps a span of its own, so its scale and the magnify's never write the same property.
     <motion.span ref={ref} className={`relative flex ${top ? "origin-top" : "origin-bottom"}`} style={{ scale }}>
-      <span className="flex transition-[scale] duration-140 ease-out motion-safe:group-active:scale-94">{children}</span>
+      <span data-bounce className="flex transition-[scale] duration-140 ease-out motion-safe:group-active:scale-94">{children}</span>
     </motion.span>
   );
 }

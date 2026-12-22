@@ -2621,5 +2621,18 @@
   "Ohne Namen erscheint er, wenn der Zeiger auf dem Symbol ruht": "不显示名称时，指针停在图标上会显示名称",
   "Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen": "超出屏幕允许的高度：滚动即可查看其余行",
   "Deinstallieren": "卸载",
-  "Wirklich deinstallieren?": "确定要卸载吗？"
+  "Wirklich deinstallieren?": "确定要卸载吗？",
+  "Dock-Effekt": "程序坞效果",
+  "Wie auf dem Mac: Die Symbole daneben rücken zur Seite, und die Leiste wächst mit. Am besten mit der Form Kapsel": "与 Mac 一样：旁边的图标会让开，任务栏随之变宽。搭配胶囊形状效果最佳",
+  "Symbol hüpft beim Öffnen": "打开时图标弹跳",
+  "Das Symbol einer App hüpft, bis ihr Fenster erscheint": "应用图标会一直弹跳，直到其窗口出现",
+  "Crest-Einstellungen …": "Crest 设置…",
+  "Eigene Uhr": "自定义时钟",
+  "Digitale Segmente": "数码管",
+  "Wie die App": "与应用相同",
+  "Unbeleuchtete Segmente zeigen": "显示未点亮的笔段",
+  "Strichstärke": "粗细",
+  "Dünn": "细",
+  "Fett": "粗",
+  "Datum neben der Uhrzeit": "时间旁显示日期"
 }

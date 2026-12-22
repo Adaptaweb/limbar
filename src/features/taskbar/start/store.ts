@@ -8,6 +8,7 @@ import type { Favorite, LauncherApp } from "../../launcher/apps";
 import { launcherApps, launcherIcons, loadApps } from "../../launcher/store";
 import { setTaskbar } from "../store";
 import { normalizeFolders, type Pins } from "../folderModel";
+import { launchFailed, launching } from "../window/bounce";
 import { countUse, firstPins, readUses, type Uses } from "./model";
 
 const USES_KEY = "crest.start.uses";
@@ -37,7 +38,12 @@ function used(id: string): void {
 
 /** Starts an app, or brings it forward when it is open unless `fresh`; rejects with Rust's code (launcher.rs `launcher_open`). */
 export async function startApp(id: string, how: { admin?: boolean; fresh?: boolean } = {}): Promise<void> {
-  await launcher.open(id, how.admin === true, !how.admin && !how.fresh);
+  const reuse = !how.admin && !how.fresh;
+  launching(id, reuse);
+  await launcher.open(id, how.admin === true, reuse).catch((code) => {
+    launchFailed(id);
+    throw code;
+  });
   used(id);
 }
 

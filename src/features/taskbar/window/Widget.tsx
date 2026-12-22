@@ -60,6 +60,7 @@ export interface WidgetContext {
   paused: boolean;
   hovered: boolean;
   clock: TaskbarSettings["clock"];
+  clockFace: TaskbarSettings["clockFace"];
   h12: boolean;
   titleLoop: boolean;
   timerRunning: boolean;
@@ -330,6 +331,7 @@ export function WidgetItem({ id, item, paused, onClick, onContextMenu, onPointer
     paused,
     hovered: lifted,
     clock: taskbar.clock,
+    clockFace: taskbar.clockFace,
     h12: units.clock === "12",
     titleLoop: music.titleLoop,
     timerRunning: endsAt !== null,

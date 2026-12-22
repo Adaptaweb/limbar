@@ -272,6 +272,7 @@ export function SampleFace({ id, choice, s, zones, idle }: Sample) {
     paused: true,
     hovered: false,
     clock: { ...taskbar.clock, date: choice.date ?? taskbar.clock.date },
+    clockFace: taskbar.clockFace,
     h12: units.clock === "12",
     titleLoop: music.titleLoop,
     timerRunning: true,

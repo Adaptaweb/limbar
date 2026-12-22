@@ -9,6 +9,7 @@ import { folderKey, normalizeFolders, type Folder } from "./folderModel.ts";
 import { dropSlot } from "./panelModel.ts";
 import { normalizeBatteries, type BatteryPick } from "./batteries.ts";
 import { WHATSAPP, normalizeUnread } from "./unread.ts";
+import { FONT_NAMES, type FontId } from "../themes/themes.ts";
 
 /** The bar's zones. Physical, as the closed row's: left stays left in a right-to-left language. */
 export type Zone = "left" | "center" | "right";
@@ -71,6 +72,10 @@ export interface TaskbarSettings {
   windowAnimation: "off" | "genie";
   /** Start, the apps and Windows' buttons grow as a dock's icons under the pointer; off, they only lift, as with reduced motion (#110). */
   magnify: boolean;
+  /** While they grow, their neighbours move aside and the bar widens, as macOS's Dock (dockSpread.ts); nothing with `magnify` off. */
+  dockEffect: boolean;
+  /** An app's icon bounces as it opens, until its window shows (launchBounce.ts); never with reduced motion. */
+  launchBounce: boolean;
   zones: Record<Zone, BarItem[]>;
   height: number;
   iconSize: number;
@@ -87,6 +92,8 @@ export interface TaskbarSettings {
   /** Under Liquid Glass +, the open notch's tool bar takes it too (look.ts dockLook); off, it keeps the notch's glass, drop and lens (#195). */
   plusDock: boolean;
   clock: { date: boolean; seconds: boolean };
+  /** How the clock's own version (variant `segment`) looks. */
+  clockFace: ClockFace;
   /** The version of each widget that has more than one, by widget; the clock's date stays in `clock`, the only source for the notch and older copies. */
   variants: Partial<WidgetVariants>;
   widgetsSeeded: boolean;
@@ -229,6 +236,8 @@ export const TASKBAR_DEFAULTS: TaskbarSettings = {
   hideMotion: "slide",
   windowAnimation: "off",
   magnify: true,
+  dockEffect: false,
+  launchBounce: true,
   zones: { left: [], center: ["start", "apps"], right: ["weather", "tray", "status", "clock", "crest"] },
   height: 44,
   iconSize: 24,
@@ -242,7 +251,8 @@ export const TASKBAR_DEFAULTS: TaskbarSettings = {
   glassLook: "crest",
   plusDock: false,
   clock: { date: true, seconds: false },
-  variants: {},
+  clockFace: { font: "auto", weight: "normal", size: 22, color: "auto", hex: "#ffffff", date: true, ghosts: true },
+  variants: { clock: "segment" },
   widgetsSeeded: true,
   traySeeded: true,
   statusSeeded: true,
@@ -324,6 +334,32 @@ const styleOf = (v: unknown): StatusStyle | null => (STATUS_STYLES.includes(v as
 function statusIcons(v: unknown, legacy: unknown): StatusIcons {
   const o = (isObj(v) ? v : {}) as Record<string, unknown>, base = styleOf(legacy) ?? "apple";
   return { net: styleOf(o.net) ?? base, sound: styleOf(o.sound) ?? base, battery: styleOf(o.battery) ?? base };
+}
+
+/** The clock's own version: `font` is the seven segments, the app's font, the round one, or one of Themes' list (clockFace.ts); `size` px; `ghosts`: the segments' unlit ones show. */
+export interface ClockFace {
+  font: "segments" | "rounded" | FontId;
+  weight: "light" | "normal" | "bold";
+  size: number;
+  color: "auto" | "accent" | "custom";
+  hex: string;
+  date: boolean;
+  ghosts: boolean;
+}
+/** The clock face's sizes, px: a widget's room is 30 px tall. */
+export const CLOCK_SIZE = [12, 26] as const;
+function clockFaceOf(v: unknown): ClockFace {
+  const o = isObj(v) ? v : {}, d = TASKBAR_DEFAULTS.clockFace;
+  const known = typeof o.font === "string" && (o.font === "segments" || o.font === "rounded" || Object.hasOwn(FONT_NAMES, o.font));
+  return {
+    font: known ? (o.font as ClockFace["font"]) : d.font,
+    weight: o.weight === "light" || o.weight === "bold" ? o.weight : "normal",
+    size: within(o.size, CLOCK_SIZE, d.size),
+    color: o.color === "accent" || o.color === "custom" ? o.color : "auto",
+    hex: typeof o.hex === "string" && /^#[0-9a-f]{6}$/i.test(o.hex) ? o.hex.toLowerCase() : d.hex,
+    date: o.date !== false,
+    ghosts: o.ghosts !== false,
+  };
 }
 
 /** The versions a widget offers on the bar, today's first; the id stays bare in the zones, so the fit, the sources and `barParts` do not change. */
@@ -408,6 +444,8 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     // Scale was tried and dropped (1/12): a saved Scale is Genie.
     windowAnimation: s.windowAnimation === "genie" || s.windowAnimation === "scale" ? "genie" : "off",
     magnify: s.magnify !== false,
+    dockEffect: s.dockEffect === true,
+    launchBounce: s.launchBounce !== false,
     zones,
     ...normalizeSize(s, d),
     surface: s.surface === "theme" ? "theme" : "notch",
@@ -419,10 +457,12 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     glassLook: s.glassLook === "plus" ? "plus" : "crest",
     plusDock: s.plusDock === true,
     clock: { date: clock.date !== false, seconds: clock.seconds === true },
+    clockFace: clockFaceOf(s.clockFace),
     // A copy older than this rebuilds the settings field by field and drops `variants` at its first save (design 6D): accepted.
-    variants: Object.fromEntries(
-      (Object.keys(WIDGET_VARIANTS) as (keyof WidgetVariants)[]).filter((id) => isVariant(s.variants, id)).map((id) => [id, (s.variants as Record<string, unknown>)[id]]),
-    ),
+    // The default clock is for a bar without saved versions: saved ones without a clock mean the digital one (applyChoice).
+    variants: isObj(s.variants)
+      ? Object.fromEntries((Object.keys(WIDGET_VARIANTS) as (keyof WidgetVariants)[]).filter((id) => isVariant(s.variants, id)).map((id) => [id, (s.variants as Record<string, unknown>)[id]]))
+      : { ...d.variants },
     widgetsSeeded: true,
     traySeeded: true,
     statusSeeded: true,
