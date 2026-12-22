@@ -103,11 +103,12 @@ export function textureMap(rect: { left: number; top: number }, zoom: number, dp
 
 /**
  * Blur levels at the rim and in the middle for device pixels per CSS px `scale`: the same blur in CSS px at every scale. `frost` (%)
- * scales the middle's blur radius; at 0 the middle is as sharp as the rim.
+ * scales the middle's blur radius; at 0 the middle is as sharp as the rim. Past the slider's 200 (Acrylic, followBar.ts) the rim blurs as the middle.
  */
 export function lodFor(scale: number, frost = 100): [number, number] {
   const s = Math.log2(scale), rim = Math.max(0, s + GLASS.lodRim);
-  return [rim, Math.max(rim, s + GLASS.lodMid + Math.log2(Math.max(frost, 1) / 100))];
+  const mid = Math.max(rim, s + GLASS.lodMid + Math.log2(Math.max(frost, 1) / 100));
+  return [frost > 200 ? mid : rim, mid];
 }
 
 /**

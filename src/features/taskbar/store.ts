@@ -7,8 +7,9 @@ import { display, status, taskbar, type RecycleBin } from "../../platform/servic
 import { islandOff } from "../window/model";
 import { settings, updateSettings } from "../../settings/store";
 import { normalizeFavorites } from "../launcher/apps";
+import { backdropBar } from "../themes/followBar";
 import { feedStores, panelStores } from "./barStores";
-import { applyWindowsPins, keptPinIds, everyZones, keysWanted, micWanted, statusWanted, trayOnBar, type BarItem, type BarSize, type TaskbarSettings, type WindowList, type Zone } from "./model";
+import { applyWindowsPins, keptPinIds, everyZones, keysWanted, micWanted, startKeyWanted, statusWanted, trayOnBar, type BarItem, type BarSize, type TaskbarSettings, type WindowList, type Zone } from "./model";
 import { ownHeights, ownSize, screensOff, sizeFor, withSize, withZones, zonesFor } from "./screens";
 
 /** In the bar's window: the open windows grouped by app, as Rust last sent them. */
@@ -41,10 +42,17 @@ export const barZones = () => zonesFor(settings.get().taskbar, barScreen.get());
 /** A change to the items of the bar this window works on (barScreen). */
 export const setBarZones = (change: (zones: Record<Zone, BarItem[]>) => Record<Zone, BarItem[]>) => setTaskbar((cur) => withZones(cur, barScreen.get(), change));
 
-/** The settings with the size of the bar this window works on (barScreen) in place of the main bar's; the same object while nothing changes. */
+/**
+ * The settings with the size of the bar this window works on (barScreen) in place of the main bar's, under the app's surface
+ * (followBar.ts backdropBar); the same object while nothing changes.
+ */
 export function useBarSettings(): TaskbarSettings {
-  const { taskbar } = settings.use(), screen = barScreen.use();
-  return useMemo(() => (screen === null || !ownSize(taskbar, screen) ? taskbar : { ...taskbar, ...sizeFor(taskbar, screen) }), [taskbar, screen]);
+  const { taskbar: own, themes } = settings.use(), screen = barScreen.use();
+  const { backdrop, backdropClear } = themes;
+  return useMemo(() => {
+    const taskbar = backdropBar(own, { backdrop, backdropClear });
+    return screen === null || !ownSize(taskbar, screen) ? taskbar : { ...taskbar, ...sizeFor(taskbar, screen) };
+  }, [own, backdrop, backdropClear, screen]);
 }
 export const barSize = (): BarSize => sizeFor(settings.get().taskbar, barScreen.get());
 
@@ -107,6 +115,7 @@ export function startTaskbar() {
   let micOn: boolean | null = null;
   let spread: string | null = null;
   let keys: boolean | null = null;
+  let startKey: boolean | null = null;
   let desktops: boolean | null = null;
   let ends: boolean | null = null;
   let keysQueue = Promise.resolve();
@@ -186,11 +195,11 @@ export function startTaskbar() {
         if (settings.get().taskbar.pinned === null) updateSettings((s) => ({ taskbar: { ...s.taskbar, pinned: normalizeFavorites(apps) } }));
       }, () => {});
     }
-    // Once per start: Rust forgets the own pins taken off the bar and the Launcher. Never again, as a later call could come between
+    // Once per start: Rust forgets the own pins taken off the bar, the Launcher and the Start menu. Never again, as a later call could come between
     // a pin Rust just saved and the settings change that names it.
     if (enabled && pinned !== null && !kept) {
       kept = true;
-      void taskbar.keepPins(keptPinIds(pinned, settings.get().launcher.favorites)).catch(() => {});
+      void taskbar.keepPins(keptPinIds(pinned, settings.get().launcher.favorites, settings.get().taskbar.startPins)).catch(() => {});
     }
     // Once as the bar comes on, for what changed while Crest was closed, then on each change Rust hears.
     if (enabled && !offPins) {
@@ -226,6 +235,13 @@ export function startTaskbar() {
     if (anim !== lastAnim) {
       lastAnim = anim;
       const send = () => taskbar.windowAnimation(anim);
+      queue = queue.then(send, send);
+    }
+    // The Windows key for Crest's Start menu, after the bar's change so there is a bar to open it on.
+    const wantStart = startKeyWanted(settings.get().taskbar);
+    if (wantStart !== startKey) {
+      startKey = wantStart;
+      const send = () => taskbar.startKey(wantStart).catch(() => {});
       queue = queue.then(send, send);
     }
     // The bar's Windows keys, in a queue of their own so two changes never overlap (each may restart Explorer), and each only after

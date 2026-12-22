@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { t } from "../../i18n";
 import { PART_IDS, type PartId } from "../../notch/row/parts";
+import { nav } from "../../notch/nav";
 import { settings } from "../../settings/store";
 import type { RowSymbol } from "../../ui/materialNames";
 import { Button, Group, Row, Select, Switch } from "../../ui/controls";
@@ -16,7 +17,7 @@ import { monitorName, useMonitors } from "./ScreenMap";
 import { AppsPick } from "./ScreenPick";
 import { screenOn, withMoved, withScreen, zonesFor } from "./screens";
 import { barPick, barScreen, setBarZones, setTaskbar, useBarZones } from "./store";
-import { BarDesign, StartIconPick, StatusOptions, TaskbarSize } from "./TaskbarSettings";
+import { BarDesign, StatusOptions, TaskbarSize } from "./TaskbarSettings";
 import { UnreadPicks } from "./UnreadPicks";
 import { WidgetOptions, widgetNeeds } from "./WidgetRows";
 import { addWidget, isSys, isTool, isWidget, removeWidget, shownZones, sysOf, toolOf, toolShown, type Removable } from "./widgets";
@@ -185,7 +186,11 @@ function ItemPanel({ id }: { id: BarItem }) {
           <Switch label={t("Farbige Pixel im Suchfeld")} checked={s.taskbar.searchGlow} onChange={(on) => setTaskbar({ searchGlow: on })} />
         </Row>
       )}
-      {id === "start" && <StartIconPick />}
+      {id === "start" && (
+        <Row icon="grid_view" label={t("Menü Start")} hint={t("Menü, angeheftete Apps und Symbol der Start-Schaltfläche")}>
+          <Button onClick={() => nav.set({ tabId: "settings", section: "taskbar-start" })}>{t("Öffnen")}</Button>
+        </Row>
+      )}
       {id === "apps" && <AppsPick />}
       {id === "status" && <StatusOptions />}
       {zone && !fixed && (

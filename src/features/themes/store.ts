@@ -4,7 +4,6 @@ import { createStore } from "../../lib/store";
 import { isNotchWindow } from "../../lib/windowKind";
 import { systemAccent, themeFiles, type SystemAccent } from "../../platform/services";
 import { noWinApis, settingsWindow } from "../../platform/native";
-import { notchFollowsBar } from "./followBar";
 import { settings, updateSettings } from "../../settings/store";
 import { design, type Design } from "../../design/design";
 import { setMotionDesign } from "../../design/motion";
@@ -130,18 +129,9 @@ function apply() {
   }
 }
 
-// The notch alone tells Rust whether the next settings window wears the acrylic backdrop: with the bar's design on the panels (followBar.ts).
-if (isNotchWindow && !noWinApis) {
-  let sent: boolean | null = null;
-  const sendGlass = () => {
-    const on = notchFollowsBar(settings.get().taskbar);
-    if (on === sent) return;
-    sent = on;
-    void settingsWindow.glass(on);
-  };
-  settings.subscribe(sendGlass);
-  sendGlass();
-}
+// The notch alone tells Rust that the settings window is built over Windows' acrylic backdrop. Always: a window cannot turn see-through
+// later, and its page paints itself opaque while no surface asks for the backdrop (SettingsWindow.tsx), so a change shows at once.
+if (isNotchWindow && !noWinApis) void settingsWindow.glass(true);
 
 let timer = 0;
 let lastSchedule = "";

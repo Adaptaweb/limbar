@@ -108,7 +108,7 @@ export function TaskbarWindow() {
   // With this bar's own size, if it has one, so nothing below asks which bar it draws.
   const all = settings.use(), own = useBarSettings();
   const s = { ...all, taskbar: own };
-  const { height, iconSize, pinned, shape, trayShown, combine, flashing, middleClick, windowCount, wheelVolume, marks, startIcon, spacing } = s.taskbar;
+  const { height, iconSize, pinned, shape, trayShown, combine, flashing, middleClick, windowCount, wheelVolume, marks, startIcon, startMenu, spacing } = s.taskbar;
   // The site's demo lays the bar over its own page and keeps the bottom.
   const edge = barEdgeNow();
   const screen = barScreen.use();
@@ -509,6 +509,17 @@ export function TaskbarWindow() {
       const box = bar.current?.querySelector<HTMLElement>('[data-kind="sys:searchbox"]');
       return openPanel({ kind: "search" }, box ? spanOf(box) : { x: innerWidth / 2 - 1, w: 2 });
     }
+    if (k.kind === "start") {
+      if (panel.get()?.content.kind === "start") {
+        closePanel();
+        return void taskbar.release();
+      }
+      setError(null);
+      setMenu(null);
+      await taskbar.focus().catch(() => {});
+      const button = bar.current?.querySelector<HTMLElement>('[data-kind="start"]');
+      return openPanel({ kind: "start" }, button ? spanOf(button) : { x: innerWidth / 2 - 1, w: 2 });
+    }
     keyNav.current = true;
     if (k.kind === "number") {
       const b = buttonAt(laid, k.n);
@@ -687,13 +698,21 @@ export function TaskbarWindow() {
           kind="start"
           magnify={mag}
           tile={tile()}
-          // Windows' own Start and its Win+X menu, the bar held up while they come to the front; Windows may refuse, and nothing changes then.
-          onClick={() => {
+          expanded={startMenu ? open?.content.kind === "start" : undefined}
+          // Crest's Start menu, or Windows' own; a right click always opens Windows' Win+X menu. The bar is held up while Windows' come to
+          // the front; Windows may refuse, and nothing changes then.
+          onClick={(e) => {
+            if (startMenu) {
+              setError(null);
+              setMenu(null);
+              return togglePanel({ kind: "start" }, spanOf(e.currentTarget));
+            }
             holdBriefly();
             void taskbar.shell("start").catch(() => {});
           }}
           onContextMenu={(e) => {
             e.preventDefault();
+            closePanel();
             holdBriefly();
             void taskbar.shell("winx").catch(() => {});
           }}
@@ -1209,6 +1228,7 @@ export function TaskbarWindow() {
         bar={bar}
         surface={look.panel}
         onPlace={placeMenuZone}
+        onStartFail={(text) => setError({ key: "start", text })}
         widgets={{
           widths: hidden.map((id) => fit.hideW[fit.hide.indexOf(id)]),
           // Left to right as the bar's zones, as tall as the bar; a click does what it does on the bar, and a panel it opens takes this one's place.

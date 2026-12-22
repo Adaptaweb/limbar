@@ -26,11 +26,11 @@ export const SETTINGS: readonly SettingSpec[] = [
   { id: "height", names: ["Höhe", BAR], section: "taskbar-size", kind: "number", min: HEIGHT[0], max: HEIGHT[1], step: 2, unit: "px" },
   { id: "iconSize", names: ["Symbolgröße", BAR], section: "taskbar-size", kind: "number", min: ICON[0], max: ICON[1], step: 2, unit: "px" },
   { id: "widgetSize", names: ["Widgetgröße", BAR], section: "taskbar-size", kind: "number", min: WIDGET_SIZE[0], max: WIDGET_SIZE[1], step: 5, unit: "%" },
-  { id: "transparency", names: ["Transparenz", BAR], section: "taskbar-look", kind: "number", min: TRANSPARENCY[0], max: TRANSPARENCY[1], step: 5, unit: "%" },
+  { id: "transparency", names: ["Transparenz", BAR], section: "taskbar-surface", kind: "number", min: TRANSPARENCY[0], max: TRANSPARENCY[1], step: 5, unit: "%" },
   {
     id: "glass",
     names: ["Glas", BAR],
-    section: "taskbar-look",
+    section: "taskbar-surface",
     kind: "choice",
     options: [
       { value: "off", label: "Aus" },

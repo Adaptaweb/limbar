@@ -8,7 +8,7 @@
 //! value it writes a record, `taskbar-keys` beside `taskbar-hidden` (explorer.rs): whether the value existed and which characters
 //! Crest added, so only those go again. Then it registers the keys with `RegisterHotKey` through the global-shortcut plugin
 //! (shell.rs), and while Explorer still holds Win+1 it restarts Explorer through the Restart Manager, as installers do. No keyboard
-//! hook.
+//! hook; only the Windows key alone has one (winkey.rs).
 //!
 //! Never while Crest starts (#104): an Explorer closed for that restart crashed in its taskbar on a 22631 PC, and as the restart
 //! failed the value went back, so every start, at sign-in too, restarted Explorer again. Then, and after any restart that fails,
@@ -32,8 +32,8 @@ use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, FILETIME, HWND, WAI
 use windows::Win32::System::Registry::{RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ};
 use windows::Win32::System::RestartManager::{RmEndSession, RmForceShutdown, RmRegisterResources, RmRestart, RmShutdown, RmStartSession, CCH_RM_SESSION_KEY, RM_UNIQUE_PROCESS};
 use windows::Win32::System::Threading::{GetProcessTimes, OpenProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE};
-use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_NOREPEAT, MOD_WIN};
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetSystemMetrics, IsWindowVisible, SM_SHUTTINGDOWN};
+use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, SendInput, UnregisterHotKey, INPUT, INPUT_MOUSE, MOD_NOREPEAT, MOD_WIN};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetSystemMetrics, IsWindowVisible, SetForegroundWindow, SM_SHUTTINGDOWN};
 
 use super::{explorer, screens, tasks};
 
@@ -62,6 +62,8 @@ enum Key {
     Tray,
     /// Crest's own search key (shell.rs), not a Windows key: the bar opens its search panel.
     Search,
+    /// The Windows key alone (winkey.rs): the bar opens or closes Crest's Start menu.
+    Start,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize)]
@@ -135,6 +137,7 @@ fn parse_name(name: &str) -> Option<Key> {
         ("apps", Some(by @ ("1" | "-1")), None) => Key::Apps { by: by.parse().ok()? },
         ("tray", None, None) => Key::Tray,
         ("search", None, None) => Key::Search,
+        ("start", None, None) => Key::Start,
         _ => return None,
     };
     parts.next().is_none().then_some(key)
@@ -430,18 +433,28 @@ pub fn taskbar_keys_status() -> String {
 }
 
 /// A bar key was pressed (shell::on_shortcut): to the bar on the monitor of the window in front. Win+T and Win+B do nothing while
-/// that bar is hidden.
-pub(crate) fn pressed(app: &AppHandle, name: &str) {
-    let Some(key) = parse_name(name) else { return };
+/// that bar is hidden. False when no bar got it.
+pub(crate) fn pressed(app: &AppHandle, name: &str) -> bool {
+    let Some(key) = parse_name(name) else { return false };
     let all = screens::all();
     let bars: Vec<(String, isize)> = all.iter().map(|(l, h)| (l.clone(), tasks::monitor_of(HWND(*h as _)))).collect();
-    let Some(label) = target(tasks::monitor_of(unsafe { GetForegroundWindow() }), &bars) else { return };
+    let Some(label) = target(tasks::monitor_of(unsafe { GetForegroundWindow() }), &bars) else { return false };
     let hidden = all.iter().any(|(l, h)| *l == label && !unsafe { IsWindowVisible(HWND(*h as _)) }.as_bool());
     // A bar hidden over a full-screen app takes no search either: the panel would open unseen, over the game.
     if hidden && !matches!(key, Key::Number { .. }) {
-        return;
+        return false;
     }
-    let _ = app.emit_to(label.as_str(), "taskbar://key", key);
+    if key == Key::Start {
+        // No hotkey of Crest's brought this one, so Windows lets Crest take the front only as the sender of the last input: a mouse
+        // move of nothing.
+        if let Some(&(_, bar)) = all.iter().find(|(l, _)| *l == label) {
+            unsafe {
+                SendInput(&[INPUT { r#type: INPUT_MOUSE, ..Default::default() }], size_of::<INPUT>() as i32);
+                let _ = SetForegroundWindow(HWND(bar as _));
+            }
+        }
+    }
+    app.emit_to(label.as_str(), "taskbar://key", key).is_ok()
 }
 
 /// RunEvent::Exit, after taskbar::shutdown. At sign-out the value stays while Crest starts with Windows, else it goes (no

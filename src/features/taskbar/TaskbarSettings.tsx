@@ -18,9 +18,11 @@ import { GlassFps, GlassSlider, WindowsBlockNote, useWindowsBlock } from "../the
 import { ColorPicker } from "../themes/ColorPicker";
 import { parseColor, toHex, WHITE } from "../themes/color";
 import { barLook, barVeil, themeVeils } from "./look";
+import { normalizeFolders } from "./folderModel";
 import { fitIcon, HEIGHT, ICON, START_ICONS, taskbarShown, TRANSPARENCY, WIDGET_SIZE, STATUS_STYLES, type BarSize, type AppsOn, type BarEdge, type BarShape, type Combine, type EmptyDouble, type MarkStyle, type MarkColor, type BarBorder, type BarShadow, type BarSpacing, type StartIcon, type StatusIcons, type StatusStyle } from "./model";
 import { ownSize, sizeFor, withScreen, withSize } from "./screens";
 import { barScreen, demoBarOffered, setTaskbar } from "./store";
+import { StartLookSettings } from "./StartLookSettings";
 import { StartMark } from "./window/StartMark";
 
 /*
@@ -350,7 +352,7 @@ function TaskbarApps() {
 }
 
 /** Windows' Start button: its icon, the same on every bar. */
-export function StartIconPick() {
+function StartIconPick() {
   const { startIcon } = settings.use().taskbar;
   // Brand names stay as they are, as the Style row's button writes them.
   const startLabel: Record<StartIcon, string> = { windows: "Windows", "windows-round": t("Windows, abgerundet"), crest: APP_NAME, dots: t("Punkte"), rocket: t("Rakete"), sparkle: t("Funkeln"), star: t("Stern") };
@@ -363,6 +365,83 @@ export function StartIconPick() {
         options={START_ICONS.map((v) => ({ value: v, label: startLabel[v], preview: <StartMark icon={v} size={18} className="self-center" /> }))}
       />
     </div>
+  );
+}
+
+/** What the Start button opens, on every bar: Crest's Start menu or Windows'. */
+function StartMenuRows() {
+  const { startMenu, startRecent, startPins } = settings.use().taskbar;
+  const [reading, setReading] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [outcome, setOutcome] = useState<string | null>(null);
+  useEffect(() => {
+    if (!confirm) return;
+    const id = window.setTimeout(() => setConfirm(false), 3000);
+    return () => window.clearTimeout(id);
+  }, [confirm]);
+  const importPins = () => {
+    setOutcome(null);
+    // Only pins of the user's own are lost.
+    if (startPins?.length && !confirm) return setConfirm(true);
+    setConfirm(false);
+    setReading(true);
+    void taskbar
+      .startImport()
+      .then(
+        ({ pins, folders }) => {
+          const next = normalizeFavorites(pins);
+          if (!next?.length) return setOutcome(t("Die Apps von Windows lassen sich gerade nicht lesen"));
+          const startFolders = normalizeFolders(folders.map((f) => ({ ...f, id: crypto.randomUUID() })), next);
+          setTaskbar({ startPins: next, startFolders });
+          setOutcome(t("Übernommen: {n} Apps, {m} Ordner", { n: next.length, m: startFolders.length }));
+        },
+        () => setOutcome(t("Die Apps von Windows lassen sich gerade nicht lesen")),
+      )
+      .finally(() => setReading(false));
+  };
+  return (
+    <>
+      <Row icon="grid_view" label={t("Crest-Startmenü")} hint={t("Die Start-Schaltfläche und die Windows-Taste öffnen das Startmenü von Crest statt das von Windows")}>
+        <Switch label={t("Crest-Startmenü")} checked={startMenu} onChange={(on) => setTaskbar({ startMenu: on })} />
+      </Row>
+      {startMenu && (
+        <Row icon="schedule" label={t("Zuletzt geöffnet")} hint={t("Dateien, die Windows sich merkt, sonst die zuletzt im Startmenü geöffneten Apps")}>
+          <Switch label={t("Zuletzt geöffnet")} checked={startRecent} onChange={(on) => setTaskbar({ startRecent: on })} />
+        </Row>
+      )}
+      {startMenu && (
+        <Row
+          icon="file_open"
+          label={<span className="whitespace-normal">{t("Apps des Windows-Startmenüs")}</span>}
+          hint={<span role="status">{outcome ?? t("Ersetzt die angehefteten Apps durch die des Windows-Startmenüs, mit ihren Ordnern")}</span>}
+        >
+          <Button onClick={importPins} disabled={reading}>
+            {t(confirm ? "Wirklich ersetzen?" : "Von Windows übernehmen")}
+          </Button>
+        </Row>
+      )}
+      {startMenu && startPins !== null && (
+        <Row icon="keep" label={t("Angeheftete Apps")} hint={t("Wieder die Apps der Leiste und des Launchers zeigen")}>
+          <Button onClick={() => setTaskbar({ startPins: null, startFolders: [] })}>{t("Zurücksetzen")}</Button>
+        </Row>
+      )}
+    </>
+  );
+}
+
+/** The Start menu page: what the Start button and the Windows key open, the menu's apps, and the button's icon; the same on every bar. */
+export function StartPage() {
+  const { startMenu } = settings.use().taskbar;
+  return (
+    <>
+      <Group id="settings-taskbar-start">
+        <StartMenuRows />
+      </Group>
+      {startMenu && <StartLookSettings />}
+      <Group id="settings-taskbar-start-icon" title={t("Startsymbol")}>
+        <StartIconPick />
+      </Group>
+    </>
   );
 }
 
@@ -420,31 +499,13 @@ export function TaskbarSize() {
 }
 
 /**
- * Taskbar → Appearance, the same on every monitor: the bar's shape, its background, its transparency and its glass.
- * Colours, theme and the glass's sliders are the ones of Notch → Themes.
+ * Taskbar → Appearance, the same on every monitor: the bar's place, its shape, the marks of its open apps and its icons. What it is made
+ * of is on the Theme page (BarSurface).
  */
 function TaskbarLook() {
-  const { shape, surface, transparency, glass, glassLook, plusDock, position, marks, markColor, markHex, keepClear, magnify, border, shadow, spacing, panelsFollow } = settings.use().taskbar;
+  const { shape, position, marks, markColor, markHex, keepClear, magnify, spacing } = settings.use().taskbar;
   const [picking, setPicking] = useState(false);
-  const fps = settings.use().themes.glassFps;
-  const theme = activeTheme.use();
   const appDesign = design.use();
-  // The glass's switch only where the live glass can run (src/notch/glass/live.ts), as in Notch → Themes.
-  const support = liveSupport.use(), live = !noWinApis && support?.supported === true;
-  const plus = barLook({ glass, glassLook }, live) === "plus";
-  // A name in Latin letters, isolated left to right, so in Arabic its plus stays after it.
-  const name = "\u2066" + t("Liquid Glass +") + "\u2069";
-  const looks = [
-    { value: "off", label: t("Aus") },
-    { value: "crest", label: t("Glas") },
-    { value: "plus", label: name },
-  ] as const;
-  const picked = glass ? glassLook : "off";
-  // How much of the screen behind shows, as the notch's Transparency says it: the surface's veil (look.ts barVeil) on the Notch
-  // surface's Dark tokens, unless the theme colours the closed notch too, and always under Liquid Glass + (useBarSurface).
-  const veils = themeVeils((surface === "notch" && !theme.closedNotch) || plus ? darkInk() : theme.vars);
-  const seen = Math.round((1 - barVeil({ transparency, glass: glass && live, reduced: false, ...veils })) * 100);
-  const blocked = useWindowsBlock() !== null;
   return (
     <Group id="settings-taskbar-look" title={t("Aussehen")}>
       <Row icon="style" label={t("Stil")} hint={t("Gilt für die ganze App; ändern unter Themen")}>
@@ -536,6 +597,36 @@ function TaskbarLook() {
           ]}
         />
       </Row>
+    </Group>
+  );
+}
+
+/**
+ * Theme → Taskbar, the same on every monitor: the bar's background, its outline and shadow, its transparency and its glass, and whether
+ * its panels, the notch and the settings window follow them. The glass's sliders are the notch's too.
+ */
+export function BarSurface() {
+  const { surface, transparency, glass, glassLook, plusDock, border, shadow, panelsFollow } = settings.use().taskbar;
+  const { glassFps: fps, backdrop } = settings.use().themes;
+  const theme = activeTheme.use();
+  // The glass's switch only where the live glass can run (src/notch/glass/live.ts), as in Notch → Themes.
+  const support = liveSupport.use(), live = !noWinApis && support?.supported === true;
+  const plus = backdrop === "none" && barLook({ glass, glassLook }, live) === "plus";
+  // A name in Latin letters, isolated left to right, so in Arabic its plus stays after it.
+  const name = "\u2066" + t("Liquid Glass +") + "\u2069";
+  const looks = [
+    { value: "off", label: t("Aus") },
+    { value: "crest", label: t("Glas") },
+    { value: "plus", label: name },
+  ] as const;
+  const picked = glass ? glassLook : "off";
+  // How much of the screen behind shows, as the notch's Transparency says it: the surface's veil (look.ts barVeil) on the Notch
+  // surface's Dark tokens, unless the theme colours the closed notch too, and always under Liquid Glass + (useBarSurface).
+  const veils = themeVeils((surface === "notch" && !theme.closedNotch) || plus ? darkInk() : theme.vars);
+  const seen = Math.round((1 - barVeil({ transparency, glass: glass && live, reduced: false, ...veils })) * 100);
+  const blocked = useWindowsBlock() !== null;
+  return (
+    <Group id="settings-taskbar-surface" title={t("Taskleiste")}>
       <Row icon="format_color_fill" label={t("Hintergrund")} hint={t("Notch: wie die geschlossene Notch. Theme: die Hintergrundfarbe des Themes")}>
         <Segmented
           id="taskbar-surface"
@@ -574,73 +665,75 @@ function TaskbarLook() {
           ]}
         />
       </Row>
-      <Row icon="opacity" label={t("Transparenz")} hint={blocked ? <WindowsBlockNote /> : undefined}>
-        <div className="flex w-52 items-center gap-2">
-          <Slider label={t("Transparenz")} value={transparency} min={TRANSPARENCY[0]} max={TRANSPARENCY[1]} step={5} valueText={`${seen} %`} onChange={(transparency) => setTaskbar({ transparency })} />
-          <span className="tabular w-14 shrink-0 text-end text-caption text-label-2">{seen} %</span>
-        </div>
-      </Row>
-      {live && (
-        <Row
-          label={t("Glas")}
-          hint={
-            <>
-              {t("Zeigt live, was hinter der Taskleiste liegt, bis zu {n}-mal pro Sekunde. Solange das an ist, fehlt die Taskleiste in Screenshots, Aufnahmen und Bildschirmfreigaben.", { n: fps })}
-              <WindowsBlockNote />
-              {plus && <span className="mt-1 block">{t("Mit {name} ist der Inhalt der Taskleiste immer weiß, und der Hintergrund gilt nicht", { name })}</span>}
-              <span className="mt-1 block">{t("NVIDIA Instant Replay schaltet sich aus, sobald Crest sich aus Aufnahmen heraushält, und bleibt aus, bis du es in der NVIDIA-App wieder einschaltest")}</span>
-              <span className="mt-1 flex items-start gap-1 text-caution">
-                <WarningCircle aria-hidden size={12} weight="fill" className="mt-px shrink-0" />
-                {t("Braucht mehr Akku: Windows hat bei jeder Änderung auf dem Bildschirm mehr Arbeit")}
-              </span>
-            </>
-          }
-        >
-          <Segmented
-            id="taskbar-glass"
-            size="sm"
-            label={t("Glas")}
-            value={picked}
-            onChange={(v) => setTaskbar(v === "off" ? { glass: false } : { glass: true, glassLook: v })}
-            options={[...looks]}
-          />
-        </Row>
-      )}
-      {/* Off, the open notch's tool bar keeps the notch's own glass, with its drop and lens (look.ts dockLook, #195). */}
-      {plus && (
-        <Row
-          icon="dock_to_bottom"
-          label={t("Auch die Werkzeugleiste der Notch")}
-          hint={t("Die Werkzeugleiste der offenen Notch bekommt {name} auch, ohne den elastischen Tropfen, wenn Glas der Notch an ist; solange die Notch dann offen ist, fehlt sie in Screenshots, Aufnahmen und Bildschirmfreigaben", { name })}
-        >
-          <Switch label={t("Auch die Werkzeugleiste der Notch")} checked={plusDock} onChange={(on) => setTaskbar({ plusDock: on })} />
-        </Row>
-      )}
-      {/* The notch's glass sliders (Notch → Themes shows them only with the notch's glass on); both of the bar's looks read them. */}
-      {live && glass && (
+      {/* Under Mica or Acrylic (SurfaceSettings) these are the surface's, and the ones here wait for it to go off. */}
+      {backdrop === "none" && (
         <>
-          <Row label={<span className="whitespace-normal">{t("Lichtbrechung, Mattierung und Licht am Rand gelten auch für die Notch")}</span>} />
-          <GlassSlider label={t("Lichtbrechung")} hint={t("Wie stark der Rand den Hintergrund biegt")} icon="ripples" field="glassRefraction" step={10} />
-          <GlassSlider label={t("Mattierung")} hint={t("Wie stark der Hintergrund in der Mitte verschwimmt")} icon="lens_blur" field="glassFrost" step={10} />
-          <GlassSlider label={t("Licht am Rand")} hint={t("Wie hell der Rand des Glases leuchtet")} icon="flare" field="glassRim" step={10} />
-          <GlassFps note={t("Gilt auch für die Notch")} />
+          <Row icon="opacity" label={t("Transparenz")} hint={blocked ? <WindowsBlockNote /> : undefined}>
+            <div className="flex w-52 items-center gap-2">
+              <Slider label={t("Transparenz")} value={transparency} min={TRANSPARENCY[0]} max={TRANSPARENCY[1]} step={5} valueText={`${seen} %`} onChange={(transparency) => setTaskbar({ transparency })} />
+              <span className="tabular w-14 shrink-0 text-end text-caption text-label-2">{seen} %</span>
+            </div>
+          </Row>
+          {live && (
+            <Row
+              label={t("Glas")}
+              hint={
+                <>
+                  {t("Zeigt live, was hinter der Taskleiste liegt, bis zu {n}-mal pro Sekunde. Solange das an ist, fehlt die Taskleiste in Screenshots, Aufnahmen und Bildschirmfreigaben.", { n: fps })}
+                  <WindowsBlockNote />
+                  {plus && <span className="mt-1 block">{t("Mit {name} ist der Inhalt der Taskleiste immer weiß, und der Hintergrund gilt nicht", { name })}</span>}
+                  <span className="mt-1 block">{t("NVIDIA Instant Replay schaltet sich aus, sobald Crest sich aus Aufnahmen heraushält, und bleibt aus, bis du es in der NVIDIA-App wieder einschaltest")}</span>
+                  <span className="mt-1 flex items-start gap-1 text-caution">
+                    <WarningCircle aria-hidden size={12} weight="fill" className="mt-px shrink-0" />
+                    {t("Braucht mehr Akku: Windows hat bei jeder Änderung auf dem Bildschirm mehr Arbeit")}
+                  </span>
+                </>
+              }
+            >
+              <Segmented
+                id="taskbar-glass"
+                size="sm"
+                label={t("Glas")}
+                value={picked}
+                onChange={(v) => setTaskbar(v === "off" ? { glass: false } : { glass: true, glassLook: v })}
+                options={[...looks]}
+              />
+            </Row>
+          )}
+          {/* Off, the open notch's tool bar keeps the notch's own glass, with its drop and lens (look.ts dockLook, #195). */}
+          {plus && (
+            <Row
+              icon="dock_to_bottom"
+              label={t("Auch die Werkzeugleiste der Notch")}
+              hint={t("Die Werkzeugleiste der offenen Notch bekommt {name} auch, ohne den elastischen Tropfen, wenn Glas der Notch an ist; solange die Notch dann offen ist, fehlt sie in Screenshots, Aufnahmen und Bildschirmfreigaben", { name })}
+            >
+              <Switch label={t("Auch die Werkzeugleiste der Notch")} checked={plusDock} onChange={(on) => setTaskbar({ plusDock: on })} />
+            </Row>
+          )}
+          {/* The notch's glass sliders (Notch → Themes shows them only with the notch's glass on); both of the bar's looks read them. */}
+          {live && glass && (
+            <>
+              <Row label={<span className="whitespace-normal">{t("Lichtbrechung, Mattierung und Licht am Rand gelten auch für die Notch")}</span>} />
+              <GlassSlider label={t("Lichtbrechung")} hint={t("Wie stark der Rand den Hintergrund biegt")} icon="ripples" field="glassRefraction" step={10} />
+              <GlassSlider label={t("Mattierung")} hint={t("Wie stark der Hintergrund in der Mitte verschwimmt")} icon="lens_blur" field="glassFrost" step={10} />
+              <GlassSlider label={t("Licht am Rand")} hint={t("Wie hell der Rand des Glases leuchtet")} icon="flare" field="glassRim" step={10} />
+              <GlassFps note={t("Gilt auch für die Notch")} />
+            </>
+          )}
+          <Row
+            icon="web_asset"
+            label={t("Bereiche im Design der Leiste")}
+            hint={
+              <>
+                {t("Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas")}
+                <span className="mt-1 block">{t("Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend")}</span>
+              </>
+            }
+          >
+            <Switch label={t("Bereiche im Design der Leiste")} checked={panelsFollow} onChange={(on) => setTaskbar({ panelsFollow: on })} />
+          </Row>
         </>
       )}
-      <Row
-        icon="web_asset"
-        label={t("Bereiche im Design der Leiste")}
-        hint={
-          <>
-            {t("Schnelleinstellungen, Uhr und Mitteilungen, Widgets, Infobereich, Suche und Tools über der Leiste bekommen ihren Hintergrund, ihre Transparenz, ihren Rand und ihr Glas")}
-            <span className="mt-1 block">{t("Die Notch und ihre Hinweise nehmen das Glas und die Transparenz der Leiste; das Einstellungsfenster wird durchscheinend, ab dem nächsten Öffnen")}</span>
-          </>
-        }
-      >
-        <Switch label={t("Bereiche im Design der Leiste")} checked={panelsFollow} onChange={(on) => setTaskbar({ panelsFollow: on })} />
-      </Row>
-      <Row icon="palette" label={<span className="whitespace-normal">{t("Farben und Thema gelten auch für die Taskleiste")}</span>}>
-        <Button onClick={() => nav.set({ tabId: "settings", section: "themes" })}>{t("Themen")}</Button>
-      </Row>
     </Group>
   );
 }
@@ -649,8 +742,8 @@ function TaskbarLook() {
 const MARK_SWATCHES = ["#ffffff", "#9e9e9e", "#0a84ff", "#30d158", "#ff9f0a", "#ff375f", "#bf5af2", "#64d2ff"];
 
 /**
- * Taskbar → Bar design: the look every bar shares (shape, marks, spacing, background, outline, shadow, transparency, glass), how
- * it hides and animates, and the Start icon, under the picked monitor's items. The same on every monitor.
+ * Taskbar → Bar design: the look every bar shares (place, shape, marks, spacing) and how it hides and animates, under the picked
+ * monitor's items. The same on every monitor. Its surface is on the Theme page (BarSurface).
  */
 export function BarDesign() {
   return (
@@ -660,12 +753,7 @@ export function BarDesign() {
       </h2>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] items-start gap-4">
         <TaskbarLook />
-        <div className="flex min-w-0 flex-col gap-4">
-          <TaskbarHiding />
-          <Group id="settings-taskbar-start" title={t("Startsymbol")}>
-            <StartIconPick />
-          </Group>
-        </div>
+        <TaskbarHiding />
       </div>
     </section>
   );
@@ -675,7 +763,7 @@ export function BarDesign() {
  * A slider with its value in CSS px, in even steps: the icon then sits in the bar's middle on whole pixels. Not `live`, it shows the
  * dragged value and calls `onChange` once, on release.
  */
-function PxRow({ label, value, min, max, onChange, live = true }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; live?: boolean }) {
+export function PxRow({ label, value, min, max, onChange, live = true }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; live?: boolean }) {
   const dragged = useRef<number | undefined>(undefined);
   const [shown, setShown] = useState<number>();
   const hold = (v: number) => {
@@ -696,7 +784,7 @@ function PxRow({ label, value, min, max, onChange, live = true }: { label: strin
 }
 
 /** A name and its value over the slider's full width, for the page's narrow column. */
-function SizeRow({ label, value, children }: { label: string; value: string; children: ReactNode }) {
+export function SizeRow({ label, value, children }: { label: string; value: string; children: ReactNode }) {
   return (
     <div data-row className="flex flex-col gap-1 px-3 py-2 roomy:px-[14px]">
       <div className="flex items-baseline justify-between gap-2">

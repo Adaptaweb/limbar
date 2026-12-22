@@ -29,6 +29,7 @@ pub(crate) mod reserve;
 pub(crate) mod screens;
 pub(crate) mod search;
 pub(crate) mod start;
+pub(crate) mod startpins;
 pub(crate) mod taskband;
 pub(crate) mod tasks;
 pub(crate) mod toggles;
@@ -36,6 +37,7 @@ pub(crate) mod tray;
 pub(crate) mod traywire;
 mod usb_batteries;
 pub(crate) mod widgets;
+pub(crate) mod winkey;
 pub(crate) mod wifi;
 
 use std::cell::RefCell;

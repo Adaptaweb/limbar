@@ -181,11 +181,11 @@ const SETTINGS_DENIED: &[&str] = &[
     "notices_banners", "notices_sounds", "discord_configure", "downloads_configure", "sharing_hide", "keep_awake_set",
     "mirror_picture_set", "glass_backdrop", "glass_live_start", "glass_live_stop", "glass_live_exclude", "display_alert",
     "timer_window_open", "taskbar_apply", "taskbar_hit_rects", "taskbar_window", "taskbar_release", "taskbar_panel", "taskbar_ask",
-    "taskbar_auto_hide", "taskbar_slid", "taskbar_shell", "taskbar_windows_pins", "taskbar_tray_on", "taskbar_tray_click",
+    "taskbar_auto_hide", "taskbar_slid", "taskbar_shell", "taskbar_user", "taskbar_windows_pins", "taskbar_tray_on", "taskbar_tray_click",
     "taskbar_settings", "taskbar_wifi_scan", "taskbar_wifi_allow", "taskbar_wifi_focus", "taskbar_wifi_connect", "taskbar_wifi_disconnect", "taskbar_wifi_cancel",
     "taskbar_bt_devices", "taskbar_preview", "taskbar_buttons", "taskbar_pin_window", "taskbar_launch_window", "taskbar_reveal", "taskbar_own_pins_keep",
     "display_rescale", "taskbar_input", "taskbar_app_volume", "taskbar_spread", "taskbar_screens", "taskbar_jump_list", "taskbar_jump_open", "taskbar_recent",
-    "taskbar_keys", "taskbar_focus", "taskbar_recycle", "taskbar_recycle_do", "taskbar_all_desktops", "taskbar_window_menu", "taskbar_arrange",
+    "taskbar_keys", "taskbar_start_key", "taskbar_focus", "taskbar_recycle", "taskbar_recycle_do", "taskbar_all_desktops", "taskbar_window_menu", "taskbar_arrange",
     "taskbar_window_order", "taskbar_end_task", "taskbar_decor", "taskbar_decor_images", "taskbar_badges", "taskbar_disks", "taskbar_disk_open",
     "taskbar_disk_scan", "taskbar_disk_scan_stop", "screentime_set", "wallpaper_live_apply", "taskbar_desktop_icons", "taskbar_desktop_icons_set", "taskbar_eject", "taskbar_hotspot",
     "taskbar_hotspot_set", "taskbar_toggles", "taskbar_airplane_set", "taskbar_night_set", "taskbar_dnd_set", "quick_night_light",
@@ -196,7 +196,7 @@ const SETTINGS_DENIED: &[&str] = &[
 /// glass with the power state that stops it in Energy saver (`status_seed`, read-only), its
 /// two ways to reach the notch (taskbar/panel.rs), its widgets' hello and calendar (taskbar/widgets.rs), its slide off the screen
 /// (`taskbar_slid`), Windows' Start, its Win+X menu, its quick settings, Task Manager, Search, Task view, its widgets, its
-/// input language switcher, Show desktop and the On-Screen Keyboard (`taskbar_shell`), the input language it shows (taskbar/input.rs), an app's volume from its button, some of its
+/// input language switcher, Show desktop, the On-Screen Keyboard and the account page (`taskbar_shell`), the name in Crest's Start menu (`taskbar_user`), the input language it shows (taskbar/input.rs), an app's volume from its button, some of its
 /// settings pages (`taskbar_settings`), the tray's icons with their pictures and clicks, the badges and progress apps report
 /// (taskbar/taskband.rs) and the badges Store apps send (taskbar/badges.rs), the quick panel's Wi-Fi page (taskbar/wifi.rs) and its
 /// Bluetooth and batteries pages (taskbar/bluetooth.rs), the window previews over an app's button (taskbar/preview.rs), the jump list of an
@@ -209,11 +209,11 @@ const SETTINGS_DENIED: &[&str] = &[
 /// pictures, folder and download (wallpaper.rs). Its settings reach Rust only through the notch (`taskbar_apply`, `taskbar_auto_hide`,
 /// `taskbar_tray_on`, `taskbar_spread`, `taskbar_all_desktops`, `taskbar_end_task`).
 const TASKBAR_ALLOWED: &[&str] = &[
-    "taskbar_hit_rects", "taskbar_windows", "taskbar_window", "taskbar_icons", "taskbar_release", "launcher_open", "launcher_icons",
+    "taskbar_hit_rects", "taskbar_windows", "taskbar_window", "taskbar_icons", "taskbar_release", "launcher_open", "launcher_actions", "launcher_action", "launcher_icons",
     "taskbar_tray", "taskbar_tray_images", "taskbar_tray_click", "taskbar_decor", "taskbar_decor_images", "taskbar_badges",
     "notch_open", "settings_window_open", "autostart_get", "autostart_set", "app_quit", "build_info", "crash_log", "taskbar_front",
     "taskbar_slid", "memory_low", "glass_live_supported", "glass_live_exclude", "glass_live_start", "glass_live_stop", "status_seed",
-    "taskbar_panel", "taskbar_ask", "taskbar_hello", "taskbar_screens", "display_monitors", "taskbar_calendar", "translate_status", "taskbar_shell", "taskbar_settings",
+    "taskbar_panel", "taskbar_ask", "taskbar_hello", "taskbar_screens", "display_monitors", "taskbar_calendar", "translate_status", "taskbar_shell", "taskbar_user", "taskbar_settings",
     "calendar_open_link", "github_open_profile", "leetcode_open_profile", "discord_action", "usage_tokens",
     "stripe_open_dashboard", "cloudflare_open_dashboard", "map_tile",
     "notices_open_app", "notices_copy_code", "notices_icon",
@@ -235,7 +235,7 @@ const TASKBAR_ALLOWED: &[&str] = &[
     "clipboard_read", "clipboard_open_qr",
     "ai_chat", "ai_cancel", "launcher_apps", "launcher_add_file",
     "capture_list", "capture_details", "capture_start", "capture_stop", "capture_pause", "capture_state", "capture_delete",
-    "screentime_days", "wallpaper_current", "wallpaper_list", "wallpaper_set", "wallpaper_step", "wallpaper_fit", "wallpaper_folder",
+    "screentime_days", "wallpaper_backdrop", "wallpaper_current", "wallpaper_list", "wallpaper_set", "wallpaper_step", "wallpaper_fit", "wallpaper_folder",
     "wallpaper_pack_download", "wallpaper_pack_remove", "wallpaper_live_failed",
 ];
 
@@ -360,6 +360,9 @@ pub fn restore_banners() {
 
 pub fn run() {
     let builder = tauri::Builder::default()
+        // No raw input, which Crest never reads: while one of its windows has the keyboard, Windows would send the keys there and not to
+        // the hook of the Windows key (taskbar/winkey.rs).
+        .device_event_filter(tauri::DeviceEventFilter::Always)
         // A second launch doesn't open a second notch; it opens the settings of this one, or hands over its crest:// link.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _| {
             #[cfg(windows)]
@@ -782,6 +785,10 @@ pub fn run() {
             #[cfg(windows)]
             launcher::launcher_open,
             #[cfg(windows)]
+            launcher::launcher_actions,
+            #[cfg(windows)]
+            launcher::launcher_action,
+            #[cfg(windows)]
             launcher::launcher_shortcuts,
             #[cfg(windows)]
             taskbar::bar::taskbar_apply,
@@ -847,10 +854,13 @@ pub fn run() {
             taskbar::bar::taskbar_focus,
             #[cfg(windows)]
             taskbar::keys::taskbar_keys,
+            taskbar::winkey::taskbar_start_key,
+            taskbar::startpins::taskbar_start_import,
             #[cfg(windows)]
             taskbar::keys::taskbar_keys_status,
             #[cfg(windows)]
             taskbar::start::taskbar_shell,
+            taskbar::start::taskbar_user,
             #[cfg(windows)]
             taskbar::preview::taskbar_preview,
             #[cfg(windows)]
@@ -1024,6 +1034,7 @@ pub fn run() {
             native::glass_live_stop,
             #[cfg(target_os = "macos")]
             macos::colour::colour_pick,
+            wallpaper::wallpaper_backdrop,
             wallpaper::wallpaper_current,
             wallpaper::wallpaper_list,
             wallpaper::wallpaper_set,
@@ -1169,6 +1180,7 @@ fn on_exit(app: &AppHandle) {
     taskbar::shutdown();
     notch_strip::shutdown();
     taskbar::keys::on_exit(app);
+    taskbar::winkey::end();
     // A recording still running when Crest quits is finished, so the file is complete.
     capture::finish_on_exit(app);
     osd::set(false, false);
@@ -1576,7 +1588,7 @@ mod tests {
         assert!(!ok("settings", "display_apply") && !ok("settings", "keyboard_focus") && !ok("settings", "hotkeys_apply"));
         // Focus mode makes the notch ignore the mouse: only the notch may turn that on.
         assert!(!ok("settings", "set_passthrough"));
-        assert!(ok("taskbar", "taskbar_hit_rects") && ok("taskbar", "launcher_open") && ok("taskbar", "app_quit") && ok("taskbar-2", "notch_open"));
+        assert!(ok("taskbar", "taskbar_hit_rects") && ok("taskbar", "launcher_open") && ok("taskbar", "launcher_actions") && ok("taskbar", "launcher_action") && ok("taskbar", "app_quit") && ok("taskbar-2", "notch_open"));
         assert!(!ok("taskbar", "taskbar_apply") && !ok("taskbar", "vault_reveal") && !ok("taskbar", "launcher_shortcuts") && !ok("taskbar", "set_hit_rect"));
         assert!(!ok("settings", "taskbar_apply") && !ok("settings", "taskbar_hit_rects") && ok("notch", "taskbar_apply"));
         // Only the notch follows Windows' pins and remembers them.
@@ -1696,6 +1708,8 @@ mod tests {
         // The bar's Windows keys: set by the notch, read by the settings; the keyboard taken by a bar after one of them.
         assert!(ok("notch", "taskbar_keys") && !ok("settings", "taskbar_keys") && !ok("taskbar", "taskbar_keys"));
         assert!(ok("settings", "taskbar_keys_status") && !ok("taskbar", "taskbar_keys_status"));
+        assert!(ok("notch", "taskbar_start_key") && !ok("settings", "taskbar_start_key") && !ok("taskbar", "taskbar_start_key"));
+        assert!(ok("settings", "taskbar_start_import") && !ok("taskbar", "taskbar_start_import"));
         assert!(ok("taskbar", "taskbar_focus") && ok("taskbar-1", "taskbar_focus") && !ok("settings", "taskbar_focus"));
         // The Recycle Bin, the window and group menus, the previews' order and the disk widget's drives: the bars' own, never the settings window's.
         for c in ["taskbar_recycle", "taskbar_recycle_do", "taskbar_window_menu", "taskbar_arrange", "taskbar_window_order", "taskbar_disks", "taskbar_disk_open", "taskbar_disk_scan", "taskbar_disk_scan_stop"] {
@@ -1722,6 +1736,7 @@ mod tests {
         assert!(ok("settings", "taskbar_reserve_reachable") && !ok("taskbar", "taskbar_reserve_reachable"));
         // The Start button opens Windows' Start and its Win+X menu, the Windows buttons Search, Task view, the widgets, Show desktop
         // and the On-Screen Keyboard; no other window has them.
+        assert!(ok("taskbar", "taskbar_user") && ok("taskbar-1", "taskbar_user") && !ok("settings", "taskbar_user"));
         assert!(ok("taskbar", "taskbar_shell") && ok("taskbar-1", "taskbar_shell") && !ok("settings", "taskbar_shell"));
         // The quick panel's Wi-Fi and Bluetooth pages, on every bar, never in the settings window; the commands refuse any window but a bar's,
         // the notch too.
@@ -1737,6 +1752,7 @@ mod tests {
         assert!(!ok("taskbar", "screentime_set") && !ok("settings", "screentime_set") && ok("notch", "screentime_set"));
         assert!(!ok("taskbar", "screentime_clear") && ok("settings", "screentime_clear"));
         // Wallpapers runs whole in the bar's panel and as a page of the settings window.
+        assert!(ok("taskbar", "wallpaper_backdrop") && ok("taskbar-1", "wallpaper_backdrop") && ok("settings", "wallpaper_backdrop") && !ok("timer", "wallpaper_backdrop"));
         assert!(ok("taskbar", "wallpaper_current") && ok("taskbar", "wallpaper_list") && ok("settings", "wallpaper_current") && ok("settings", "wallpaper_list"));
         for c in ["wallpaper_set", "wallpaper_step", "wallpaper_fit", "wallpaper_folder", "wallpaper_pack_download", "wallpaper_pack_remove"] {
             assert!(ok("taskbar", c) && ok("taskbar-1", c) && ok("notch", c) && ok("settings", c) && !ok("timer", c), "{c}");

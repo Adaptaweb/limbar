@@ -5,6 +5,7 @@ import "../../../styles/global.css";
 import { settings } from "../../../settings/store";
 import { language, startLanguage } from "../../../i18n";
 import { startThemes } from "../../themes/store";
+import { startMica } from "../../themes/mica";
 import { startCrashLog } from "../../window/store";
 import { nav, settingsQuery } from "../../../notch/nav";
 import { settingsWindow } from "../../../platform/native";
@@ -22,6 +23,7 @@ import { SettingsWindow } from "./SettingsWindow";
 
 // The colours and the font come from the theme variables.
 startThemes();
+startMica();
 startCrashLog();
 
 // A window, not a web page: no browser menu, except in text fields (to paste a key), and no reload or print.

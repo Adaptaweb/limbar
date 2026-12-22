@@ -39,7 +39,7 @@ const MAX_HEIGHT: f64 = 64.0;
 /// at its bottom.
 const WINDOW_BAND: f64 = MAX_HEIGHT + 2.0 * GAP;
 /// Above the bar, for its menus and labels: the tallest panel and a margin, CSS px.
-const ROOM: f64 = 560.0;
+const ROOM: f64 = 720.0;
 /// How long `take_down` waits for a window to go: 300 steps of 10 ms, 3 s in all.
 const GONE_STEP: Duration = Duration::from_millis(10);
 const GONE_STEPS: usize = 300;
@@ -594,11 +594,11 @@ mod tests {
 
     #[test]
     fn the_bar_window_sits_on_the_work_area_bottom() {
-        assert_eq!(bar_rect((0, 0, 1920, 1080), 1.0, false), (0, 448, 1920, 632));
-        assert_eq!(bar_rect((0, 0, 2560, 1440), 1.5, false), (0, 492, 2560, 948));
-        assert_eq!(bar_rect((0, 0, 3840, 2160), 2.0, false), (0, 896, 3840, 1264));
-        assert_eq!(bar_rect((0, 0, 1920, 1032), 1.0, false), (0, 400, 1920, 632)); // Windows' taskbar still reserving its band
-        assert_eq!(bar_rect((64, 0, 1856, 1080), 1.0, false), (64, 448, 1856, 632)); // an appbar on the left
+        assert_eq!(bar_rect((0, 0, 1920, 1080), 1.0, false), (0, 288, 1920, 792));
+        assert_eq!(bar_rect((0, 0, 2560, 1440), 1.5, false), (0, 360, 2560, 1080)); // capped at three quarters
+        assert_eq!(bar_rect((0, 0, 3840, 2160), 2.0, false), (0, 576, 3840, 1584));
+        assert_eq!(bar_rect((0, 0, 1920, 1032), 1.0, false), (0, 258, 1920, 774)); // Windows' taskbar still reserving its band
+        assert_eq!(bar_rect((64, 0, 1856, 1080), 1.0, false), (64, 288, 1856, 792)); // an appbar on the left
     }
 
     #[test]
@@ -612,19 +612,19 @@ mod tests {
         assert_eq!(ground((0, 0, 1920, 1080), None, false), (0, 0, 1920, 1080));
         assert_eq!(ground((0, 0, 1920, 1036), Some(s(0, 1036, 1920, 1080)), false), (0, 0, 1920, 1080));
         // The window's bottom on the screen's edge, not one band above it.
-        assert_eq!(bar_rect(ground((0, 0, 1920, 1036), Some(s(0, 1036, 1920, 1080)), false), 1.0, false), (0, 448, 1920, 632));
+        assert_eq!(bar_rect(ground((0, 0, 1920, 1036), Some(s(0, 1036, 1920, 1080)), false), 1.0, false), (0, 288, 1920, 792));
         assert_eq!(ground((64, 0, 1856, 1036), Some(s(64, 1036, 1920, 1080)), false), (64, 0, 1856, 1080)); // a side appbar narrows both
     }
 
     #[test]
     fn a_top_bar_hangs_from_the_work_area_top_or_its_strip() {
         let s = |left, top, right, bottom| RECT { left, top, right, bottom };
-        assert_eq!(bar_rect((0, 0, 1920, 1080), 1.0, true), (0, 0, 1920, 632));
-        assert_eq!(bar_rect((0, 48, 1920, 1032), 1.0, true), (0, 48, 1920, 632)); // another appbar on top
+        assert_eq!(bar_rect((0, 0, 1920, 1080), 1.0, true), (0, 0, 1920, 792));
+        assert_eq!(bar_rect((0, 48, 1920, 1032), 1.0, true), (0, 48, 1920, 774)); // another appbar on top
         assert_eq!(bar_rect((0, 0, 1366, 768), 1.0, true), (0, 0, 1366, 576));
         // Windows took the strip off the work area's top: the window starts on the screen's edge again.
         assert_eq!(ground((0, 44, 1920, 1036), Some(s(0, 0, 1920, 44)), true), (0, 0, 1920, 1080));
-        assert_eq!(bar_rect(ground((0, 44, 1920, 1036), Some(s(0, 0, 1920, 44)), true), 1.0, true), (0, 0, 1920, 632));
+        assert_eq!(bar_rect(ground((0, 44, 1920, 1036), Some(s(0, 0, 1920, 44)), true), 1.0, true), (0, 0, 1920, 792));
         assert_eq!(ground((64, 44, 1856, 1036), Some(s(64, 0, 1920, 44)), true), (64, 0, 1856, 1080)); // a side appbar narrows both
     }
 

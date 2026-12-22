@@ -19,7 +19,7 @@ use base64::Engine;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
-use windows::core::{Interface, GUID, HSTRING, PCWSTR, PWSTR};
+use windows::core::{Interface, GUID, HSTRING, PCSTR, PCWSTR, PSTR, PWSTR};
 use windows::Win32::Foundation::{GetLastError, ERROR_CANCELLED, ERROR_MORE_DATA, ERROR_SUCCESS, HANDLE, PROPERTYKEY, SIZE};
 use windows::Win32::Graphics::Gdi::{
     CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, MonitorFromWindow, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS,
@@ -30,11 +30,11 @@ use windows::Win32::System::Registry::{
     RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
 };
 use windows::Win32::UI::Shell::{
-    BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, IShellItem2, IShellItemImageFactory, SHCreateItemFromParsingName,
+    BHID_EnumItems, BHID_SFUIObject, FOLDERID_AppsFolder, IContextMenu, IEnumShellItems, IShellItem, IShellItem2, IShellItemImageFactory, SHCreateItemFromParsingName,
     SHGetKnownFolderItem, ShellExecuteExW, ShellExecuteW, KF_FLAG_DEFAULT, SEE_MASK_HMONITOR, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, SHELLEXECUTEINFOW_0,
-    SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING, SIIGBF_ICONONLY,
+    CMF_NORMAL, CMINVOKECOMMANDINFO, GCS_VERBW, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING, SIIGBF_ICONONLY,
 };
-use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY, SW_SHOWNORMAL};
+use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, CreatePopupMenu, DestroyMenu, GetMenuItemCount, GetMenuItemID, ASFW_ANY, HMENU, SW_SHOWNORMAL};
 
 pub(crate) const APPS_PREFIX: &str = r"shell:AppsFolder\";
 /// Icon edge in device pixels: 32 CSS px tiles on a 200 % screen.
@@ -373,6 +373,115 @@ pub(crate) fn execute(file: &str, params: Option<&str>, verb: Option<&str>, moni
     })
     .unwrap_or(Err(false));
     ok.map_err(|cancelled| if cancelled { "cancelled" } else { "failed" }.into())
+}
+
+/// What Windows itself offers for a Start entry, by the verb's own name, which no language changes.
+const VERB_LOCATION: &str = "OpenFileLocation";
+const VERB_UNINSTALL: &str = "Uninstall";
+
+/// Calls `f` with the shell's menu of entry `id` and its verbs, each with its command. Needs COM: run it through `on_sta`.
+fn with_verbs<T>(id: &str, f: impl FnOnce(&IContextMenu, &[(String, u32)]) -> T) -> Option<T> {
+    struct Menu(HMENU);
+    impl Drop for Menu {
+        fn drop(&mut self) {
+            let _ = unsafe { DestroyMenu(self.0) };
+        }
+    }
+    unsafe {
+        let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(id), None).ok()?;
+        let shell: IContextMenu = item.BindToHandler(None, &BHID_SFUIObject).ok()?;
+        let menu = Menu(CreatePopupMenu().ok()?);
+        // Commands count from 1 here, and from 0 for the menu itself.
+        shell.QueryContextMenu(menu.0, 0, 1, 0x7fff, CMF_NORMAL).ok().ok()?;
+        let verbs: Vec<(String, u32)> = (0..GetMenuItemCount(Some(menu.0)))
+            .map(|i| GetMenuItemID(menu.0, i))
+            .filter(|c| (1..=0x7fff).contains(c))
+            .filter_map(|c| {
+                let mut name = [0u16; 128];
+                shell.GetCommandString((c - 1) as usize, GCS_VERBW, None, PSTR(name.as_mut_ptr().cast()), name.len() as u32 - 1).ok()?;
+                let len = name.iter().position(|&x| x == 0).unwrap_or(0);
+                (len > 0).then(|| (String::from_utf16_lossy(&name[..len]), c - 1))
+            })
+            .collect();
+        Some(f(&shell, &verbs))
+    }
+}
+
+/// Runs one of Windows' own verbs of entry `id`, as a click on it in Windows' menu.
+fn run_verb(id: String, verb: &'static str) -> Result<(), String> {
+    on_sta(move || {
+        with_verbs(&id, |shell, verbs| {
+            let (_, command) = verbs.iter().find(|(v, _)| v.eq_ignore_ascii_case(verb)).ok_or("unknown")?;
+            let info = CMINVOKECOMMANDINFO {
+                cbSize: std::mem::size_of::<CMINVOKECOMMANDINFO>() as u32,
+                // Without ASYNCOK the verb is done before this thread ends.
+                fMask: 0,
+                // A command by its number, as MAKEINTRESOURCE writes it.
+                lpVerb: PCSTR(*command as usize as *const u8),
+                nShow: SW_SHOWNORMAL.0,
+                ..Default::default()
+            };
+            unsafe {
+                let _ = AllowSetForegroundWindow(ASFW_ANY);
+                shell.InvokeCommand(&info).map_err(|_| "failed")
+            }
+        })
+    })
+    .flatten()
+    .unwrap_or(Err("failed"))
+    .map_err(Into::into)
+}
+
+/// The file an app starts, for File Explorer: an own pin's, else the exe its Start entry names.
+fn file_of(state: &LauncherState, id: &str) -> Option<String> {
+    crate::taskbar::ownpins::icon_source(id)
+        .or_else(|| cached(state, |apps| apps.iter().find(|a| a.id == id).and_then(|a| a.exe.clone())))
+        .filter(|f| std::path::Path::new(f).is_file())
+}
+
+/// Which of "location" and "uninstall" app `id` has, for Crest's Start menu: a Store app has no folder to show, one of Windows' own no
+/// uninstall. None for an id that is not listed.
+#[tauri::command]
+pub async fn launcher_actions(id: String, app: AppHandle) -> Result<Vec<&'static str>, String> {
+    blocking(app, move |state| {
+        if !is_known(state, &id) {
+            return vec![];
+        }
+        let file = file_of(state, &id).is_some();
+        let own = listed(state, &id).then(|| on_sta(move || with_verbs(&id, |_, verbs| verbs.iter().map(|(v, _)| v.clone()).collect::<Vec<_>>())).flatten()).flatten().unwrap_or_default();
+        let has = |verb: &str| own.iter().any(|v| v.eq_ignore_ascii_case(verb));
+        let mut out = vec![];
+        if file || has(VERB_LOCATION) {
+            out.push("location");
+        }
+        if has(VERB_UNINSTALL) {
+            out.push("uninstall");
+        }
+        out
+    })
+    .await
+}
+
+/// "location": File Explorer with the app's file selected, or its shortcut where the entry names no file. "uninstall": what Uninstall in
+/// Windows' Start does, a Store app removed, any other's own uninstaller left to Windows' list of programs. Only for listed ids.
+/// Errors: not-found, unknown (Windows offers no such thing for it), failed.
+#[tauri::command]
+pub async fn launcher_action(id: String, action: String, app: AppHandle) -> Result<(), String> {
+    blocking(app, move |state| {
+        if !is_known(state, &id) {
+            return Err("not-found".into());
+        }
+        match action.as_str() {
+            "location" => match file_of(state, &id) {
+                Some(file) => crate::convert::reveal_file(file),
+                None if listed(state, &id) => run_verb(id, VERB_LOCATION),
+                None => Err("unknown".into()),
+            },
+            "uninstall" if listed(state, &id) => run_verb(id, VERB_UNINSTALL),
+            _ => Err("unknown".into()),
+        }
+    })
+    .await?
 }
 
 /// Registers Alt+1.. for these ids (slot = index, at most six) through the shell's shortcut registry,

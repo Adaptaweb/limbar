@@ -24,7 +24,7 @@ import {
   barButtons,
   buttonAt,
   cycleKey,
-  keysWanted,
+  keysWanted, startKeyWanted,
   numberKey,
   clickAction,
   compactIcon,
@@ -850,6 +850,17 @@ test("the bar stands on the bottom unless the top is saved", () => {
   assert.equal(normalizeTaskbar({ allDesktops: true }).allDesktops, true);
   assert.deepEqual([...START_ICONS], ["windows", "windows-round", "crest", "dots", "rocket", "sparkle", "star"]);
   assert.equal(TASKBAR_DEFAULTS.startIcon, "windows");
+  // Crest's Start menu is on unless it was turned off, its pins the first ones until changed.
+  assert.equal(normalizeTaskbar({}).startMenu, true);
+  assert.equal(normalizeTaskbar({ startMenu: false }).startMenu, false);
+  assert.equal(normalizeTaskbar({}).startPins, null);
+  assert.deepEqual(normalizeTaskbar({ startPins: [] }).startPins, []);
+  // The menu's folders name its own pins only.
+  assert.deepEqual(normalizeTaskbar({ startPins: [{ id: "a", name: "A" }], startFolders: [{ id: "f", name: "F", apps: ["a", "b"] }] }).startFolders, [{ id: "f", name: "F", apps: ["a"] }]);
+  assert.deepEqual(normalizeTaskbar({ startFolders: [{ id: "f", name: "F", apps: ["a"] }] }).startFolders, []);
+  assert.deepEqual([{}, { enabled: true }, { enabled: true, startMenu: false }].map((v) => startKeyWanted(normalizeTaskbar(v))), [false, true, false]);
+  assert.deepEqual(normalizeTaskbar({ startPins: [{ id: "a", name: "A" }, 1, { id: "a", name: "A" }] }).startPins, [{ id: "a", name: "A" }]);
+  assert.equal(normalizeTaskbar({}).startRecent, true);
   assert.equal(normalizeTaskbar({}).startIcon, "windows");
   for (const v of START_ICONS) assert.equal(normalizeTaskbar({ startIcon: v }).startIcon, v);
   for (const v of ["orb", "Windows", "logo", 1, null, {}]) assert.equal(normalizeTaskbar({ startIcon: v }).startIcon, "windows");

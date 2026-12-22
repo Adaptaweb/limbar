@@ -1445,6 +1445,10 @@ export const launcher = {
   /** As administrator with `admin`, after Windows asks. With `reuse`, an app already open comes forward instead of a new copy.
    * Errors: not-found (no longer installed), cancelled (the prompt was declined), failed. */
   open: (id: string, admin = false, reuse = false): Promise<void> => (isNative ? invoke("launcher_open", { id, admin, reuse }) : Promise.resolve()),
+  /** What Windows offers for an app beyond starting it: a Store app has no file location, Windows' own apps no uninstall. */
+  actions: (id: string): Promise<("location" | "uninstall")[]> => (isNative ? invoke("launcher_actions", { id }) : Promise.resolve(["location", "uninstall"])),
+  /** File Explorer with the app's file selected, or Windows' own uninstall of it. Errors: not-found, unknown, failed. */
+  action: (id: string, action: "location" | "uninstall"): Promise<void> => (isNative ? invoke("launcher_action", { id, action }) : Promise.resolve()),
   /** Registers Alt+1.. for these ids; per slot whether Windows gave the key. */
   shortcuts: (ids: string[]): Promise<boolean[]> => (isNative ? invoke<boolean[]>("launcher_shortcuts", { ids }) : Promise.resolve(ids.map((_, i) => i !== 2))),
   /** The system's picker for an exe, a shortcut or an internet shortcut, which Rust pins as its own (taskbar/ownpins.rs): the entry to pin, null when cancelled. Errors: unknown (no app on this PC). The notch only. */
@@ -1577,6 +1581,11 @@ export const taskbar = {
   preview: (slots: { id: number; x: number; y: number; w: number; h: number }[]): Promise<({ x: number; y: number; w: number; h: number } | null)[]> => (isNative ? invoke("taskbar_preview", { slots }) : Promise.resolve(slots.map(() => null))),
   /** The bar's Windows keys wanted or not (keysWanted), `start` for the saved state Crest starts with; Rust writes Explorer's value, restarts Explorer when needed (never at a start) and answers the status. The notch only. */
   keys: (on: boolean, start: boolean): Promise<KeysStatus> => (isNative ? invoke<KeysStatus>("taskbar_keys", { on, start }) : Promise.resolve("off")),
+  /** The Windows key alone opens Crest's Start menu, or Windows' again (startKeyWanted). The notch only. */
+  startKey: (on: boolean): Promise<void> => (isNative ? invoke("taskbar_start_key", { on }) : Promise.resolve()),
+  /** Windows' Start pins in their order and the folders made there. The settings only. Errors: unsupported (Windows 10). */
+  startImport: (): Promise<{ pins: Favorite[]; folders: { name: string; apps: string[] }[] }> =>
+    isNative ? invoke("taskbar_start_import") : Promise.resolve({ pins: [], folders: [] }),
   /** Where the keys stand: "busy" while Explorer restarts. The settings only. */
   keysStatus: (): Promise<KeysStatus> => (isNative ? invoke<KeysStatus>("taskbar_keys_status") : Promise.resolve("off")),
   /** The keys' status each time it changes; Rust sends it to every window. */
@@ -1596,7 +1605,7 @@ export const taskbar = {
   /** Gives the keyboard back to the app in front, or the last one if only Start came after it (none after the desktop or a Crest window), after a menu or panel closed from the bar. */
   release: (): Promise<void> => (isNative ? invoke("taskbar_release") : Promise.resolve()),
   /** The Start button: "start" opens Windows' Start (a click that closed it leaves it closed and gives the keyboard back, as `release`), "winx" its Win+X menu, "quick" its quick settings (Win+A), "taskmgr" Task Manager; the Windows buttons: "search" Search, "taskview" Task view, "widgets" Windows' widgets, "input" Windows' input language switcher (Win+Space), "desktop" shows or hides the desktop, "keyboard" Windows' On-Screen Keyboard; the quick panel's "cast" Windows' Cast panel (Win+K). */
-  shell: (action: "start" | "winx" | "quick" | "taskmgr" | "search" | "taskview" | "widgets" | "input" | "desktop" | "keyboard" | "cast"): Promise<void> => (isNative ? invoke("taskbar_shell", { action }) : Promise.resolve()),
+  shell: (action: "start" | "winx" | "quick" | "taskmgr" | "search" | "taskview" | "widgets" | "input" | "desktop" | "keyboard" | "cast" | "account"): Promise<void> => (isNative ? invoke("taskbar_shell", { action }) : Promise.resolve()),
   /** The keyboard language of the window in front, as Windows' indicator writes it; null with one layout installed. */
   input: (): Promise<InputLang | null> => (isNative ? invoke<InputLang | null>("taskbar_input") : Promise.resolve(null)),
   /** The input language each time it changes; Rust sends it to every bar. */
@@ -1698,6 +1707,8 @@ export const taskbar = {
   },
   /** Ends Crest (the Crest menu's Quit). */
   quit: (): Promise<void> => (isNative ? invoke("app_quit") : Promise.resolve()),
+  /** The name of who is signed in to Windows, for the Start menu. */
+  user: (): Promise<string> => (isNative ? invoke<string>("taskbar_user") : Promise.resolve("Alex")),
   /** Has the notch send this bar the widgets' data (`bar://hello`, `bar://here` from another monitor's); call it once the page listens. Whether this bar shows now, so the page starts paused or not. */
   hello: (): Promise<boolean> => (isNative ? invoke<boolean>("taskbar_hello") : Promise.resolve(true)),
   /** The click on a clock on the other monitors' bars and on the Notification centre button: Windows' notification centre, with the calendar (the main bar's clock opens Crest's own). */
@@ -2313,8 +2324,12 @@ export interface WallScreen { id: string; monitor: string; primary: boolean; pat
 /** The screens' wallpapers and the main screen's as a small PNG data URL (null without one). */
 export interface WallNow { screens: WallScreen[]; thumb: string | null }
 
+/** A sunset over water, for Mica in the browser. */
+const SAMPLE_BACKDROP = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><linearGradient id="a" x2="1" y2="1"><stop stop-color="#1b3a8f"/><stop offset=".45" stop-color="#c2417a"/><stop offset="1" stop-color="#f2a33a"/></linearGradient><rect width="320" height="180" fill="url(#a)"/></svg>')}`;
 /** The desktop's pictures (wallpaper.rs): errors are short codes ("folder", "empty", "busy", "unavailable", "checksum", "unsupported"). Nothing changes in the browser. */
 export const wallpapers = {
+  /** The picture on this window's monitor, small, as a data URL for Mica (mica.ts); null for a plain colour. The browser has a sample. */
+  backdrop: (): Promise<string | null> => (isNative ? invoke<string | null>("wallpaper_backdrop") : Promise.resolve(import.meta.env.DEV ? SAMPLE_BACKDROP : null)),
   current: (): Promise<WallNow> => (isNative ? invoke<WallNow>("wallpaper_current") : Promise.resolve({ screens: [], thumb: null })),
   /** The collection's ids present on the PC, or a folder's pictures or videos ("live") by path; in the browser the whole collection, as if downloaded. */
   list: (source: WallSource | "live", folder: string): Promise<string[]> =>

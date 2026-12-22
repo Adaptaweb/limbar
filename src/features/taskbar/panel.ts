@@ -35,6 +35,22 @@ export const itemDrag = createStore<{ id: BarItem; x: number; y: number; pointer
  */
 export const pinDrag = createStore<{ id: string; x: number; y: number; pointerId: number; from?: "folder" } | null>(null);
 
+/** A box in the window's CSS px. */
+export interface GridBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * A pin or a folder dragged in the Start menu's grid (StartDrag.tsx), by its pin id or the folder's key, the pointer and the ring round what
+ * would take it (a folder, an app to make one with, the open folder's name), in the window's CSS px. Let go, it settles: to its place,
+ * or into what the ring was round. Null while none is. The panel lets the
+ * window take the pointer meanwhile.
+ */
+export const startDrag = createStore<{ id: string; x: number; y: number; ring: GridBox | null; settle?: "place" | "into" } | null>(null);
+
 /** Files from File Explorer over the bar's apps (TaskbarWindow), at the pointer in CSS px; null while none are. PinDrop draws where they would be pinned. */
 export const fileDrag = createStore<{ x: number; y: number } | null>(null);
 
@@ -48,6 +64,9 @@ export const quickPage = createStore<{ page: QuickPage; rows: number; extra: num
 export function sizeQuickPage(page: QuickPage, rows: number, extra: number): void {
   if (quickPage.get()?.page === page) quickPage.set({ page, rows, extra });
 }
+
+/** Whether Crest's Start menu has anything opened last to list (StartPanel.tsx), for its size (start/look.ts startSize); kept from one opening to the next. */
+export const startHasRecent = createStore(true);
 
 /** While Windows' own prompt has the focus, the panel stays open when its window loses it. */
 export const panelHeld = createStore(false);

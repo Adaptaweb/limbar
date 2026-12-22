@@ -1,6 +1,7 @@
 // Settings model of Crest's bar and the rules of its buttons and menus. Pure, so the saved shape can be repaired and the rules
 // tested without the app around them.
 
+import { START_LOOK, normalizeStartLook, type StartLook } from "./start/look.ts";
 import { normalizeFavorites, type Favorite } from "../launcher/apps.ts";
 import { PART_IDS, partTool, type PartId } from "../../notch/row/parts.ts";
 import { TOOL_IDS } from "../../settings/tools.ts";
@@ -146,6 +147,16 @@ export interface TaskbarSettings {
   panelsFollow: boolean;
   /** The Start button's icon on every bar (window/StartMark.tsx). */
   startIcon: StartIcon;
+  /** The Start button and the Windows key open Crest's own Start menu (window/StartPanel.tsx) rather than Windows'. */
+  startMenu: boolean;
+  /** The apps pinned in that menu; null until the user changes them (start/model.ts firstPins). */
+  startPins: Favorite[] | null;
+  /** The folders of that menu, as `folders`: their apps stay in `startPins`. */
+  startFolders: Folder[];
+  /** The menu lists what was opened last. */
+  startRecent: boolean;
+  /** Its grid, its icons and where it opens (start/look.ts). */
+  startLook: StartLook;
   /** The bar lists the windows of every virtual desktop, as Windows' "Show taskbar apps on all desktops". */
   allDesktops: boolean;
   /** The crypto widget's coin, priced in the Depot's base currency. */
@@ -263,6 +274,11 @@ export const TASKBAR_DEFAULTS: TaskbarSettings = {
   spacing: "normal",
   panelsFollow: false,
   startIcon: "windows",
+  startMenu: true,
+  startPins: null,
+  startFolders: [],
+  startRecent: true,
+  startLook: START_LOOK,
   allDesktops: false,
   coin: "BTC",
   stock: "AAPL",
@@ -438,6 +454,11 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     spacing: oneOf(BAR_SPACINGS, s.spacing, d.spacing),
     panelsFollow: s.panelsFollow === true,
     startIcon: START_ICONS.includes(s.startIcon as StartIcon) ? (s.startIcon as StartIcon) : d.startIcon,
+    startMenu: s.startMenu !== false,
+    startPins: normalizeFavorites(s.startPins),
+    startFolders: normalizeFolders(s.startFolders, normalizeFavorites(s.startPins)),
+    startRecent: s.startRecent !== false,
+    startLook: normalizeStartLook(s.startLook),
     allDesktops: s.allDesktops === true,
     coin: CRYPTO_COINS.includes(s.coin as CryptoCoin) ? (s.coin as CryptoCoin) : d.coin,
     stock: stockSymbol(s.stock) ?? d.stock,
@@ -508,6 +529,9 @@ export const trayWanted = (t: TaskbarSettings): boolean => t.enabled && everyZon
 
 /** Whether the bar takes Windows' keys (`taskbar.keys`): while the bar is on and its switch is on. */
 export const keysWanted = (t: TaskbarSettings): boolean => t.enabled && t.winKeys;
+
+/** Whether the Windows key alone opens Crest's Start menu (`taskbar.startKey`): while there is a bar with that menu. */
+export const startKeyWanted = (t: TaskbarSettings): boolean => t.enabled && t.startMenu;
 
 /** Whether Rust follows the network and the volume for the bar (`status.barOn`): while the bar is on and a zone holds Stato. */
 export const statusWanted = (t: TaskbarSettings): boolean => t.enabled && onAnyBar(t, "status");
@@ -678,9 +702,9 @@ export function insertPinned(pinned: Favorite[], add: Favorite[], before: string
   return at < 0 ? [...pinned, ...fresh] : [...pinned.slice(0, at), ...fresh, ...pinned.slice(at)];
 }
 
-/** The ids whose own pins Rust keeps at start (`taskbar.keepPins`): the bar's pinned apps and the Launcher's, which share them. */
-export function keptPinIds(pinned: Favorite[], launcher: Favorite[] | null): string[] {
-  return [...pinned, ...(launcher ?? [])].map((f) => f.id);
+/** The ids whose own pins Rust keeps at start (`taskbar.keepPins`): the bar's pinned apps, the Launcher's and the Start menu's, which share them. */
+export function keptPinIds(pinned: Favorite[], launcher: Favorite[] | null, start: Favorite[] | null = null): string[] {
+  return [...pinned, ...(launcher ?? []), ...(start ?? [])].map((f) => f.id);
 }
 
 /** What changed on Windows' taskbar, on the bar's pinned apps: those pinned there at the end unless already pinned, those unpinned there taken off; the rest keep their order. */
@@ -877,9 +901,9 @@ export function clickAction(b: BarButton, mods: ClickMods = {}, o: { active?: nu
   return id === null ? { kind: "none" } : { kind: "launch", id };
 }
 
-/** A Windows key Rust sends the bar (keys.rs Key): Win+number with its modifiers, Win+T (by 1) and Win+Shift+T (by -1), Win+B. */
+/** A Windows key Rust sends the bar (keys.rs Key): Win+number with its modifiers, Win+T (by 1) and Win+Shift+T (by -1), Win+B, the Windows key alone (winkey.rs). */
 export type BarKeyMods = "plain" | "shift" | "ctrl" | "ctrlShift" | "alt";
-export type BarKey = { kind: "number"; n: number; mods: BarKeyMods } | { kind: "apps"; by: 1 | -1 } | { kind: "tray" } | { kind: "search" };
+export type BarKey = { kind: "number"; n: number; mods: BarKeyMods } | { kind: "apps"; by: 1 | -1 } | { kind: "tray" } | { kind: "search" } | { kind: "start" };
 
 /** The button Win+n acts on, counting every button in the bar's order, those behind "…" too, as Windows counts its own; Win+0 is the tenth. */
 export const buttonAt = (buttons: BarButton[], n: number): BarButton | undefined => buttons[n - 1];

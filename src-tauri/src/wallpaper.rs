@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Emitter, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 const BASE_URL: &str = "https://github.com/andrealo20/crest/releases/download/wallpapers-1/";
 /// The largest picture is 2.4 MB; the cap only guards against a wrong answer.
@@ -262,6 +262,35 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Sen
 #[tauri::command]
 pub async fn wallpaper_current(app: AppHandle) -> Result<Now, String> {
     blocking(move || now(&app)).await
+}
+
+/// Windows' own copy of a screen's picture, for one whose file is gone (an app that made it and cleaned up): Explorer keeps each as
+/// Transcoded_000, _001 and on, in the order it counts the screens, without an extension.
+#[cfg(windows)]
+fn kept_picture(id: &str) -> Option<String> {
+    let at = platform::rects().ok()?.iter().position(|(screen, _)| screen == id)?;
+    let file = Path::new(&std::env::var_os("APPDATA")?).join(format!("Microsoft/Windows/Themes/Transcoded_{at:03}"));
+    let picture = image::ImageReader::open(file).ok()?.with_guessed_format().ok()?.decode().ok()?;
+    crate::clipboard::thumbnail(&picture.to_rgba8())
+}
+
+#[cfg(not(windows))]
+fn kept_picture(_: &str) -> Option<String> {
+    None
+}
+
+/// The picture on the calling window's monitor (the main one's when the monitor is not found), small, for the page's Mica (mica.ts);
+/// None for a plain colour or a picture that cannot be read.
+#[tauri::command]
+pub async fn wallpaper_backdrop(window: WebviewWindow) -> Result<Option<String>, String> {
+    let monitor = window.current_monitor().ok().flatten().and_then(|m| m.name().cloned()).unwrap_or_default();
+    let app = window.app_handle().clone();
+    blocking(move || {
+        let screens = platform::screens(&app)?;
+        let screen = screens.iter().find(|s| !monitor.is_empty() && s.monitor == monitor).or_else(|| screens.iter().find(|s| s.primary));
+        Ok(screen.filter(|s| !s.path.is_empty()).and_then(|s| crate::clipboard::file_thumbnail(Path::new(&s.path)).or_else(|| kept_picture(&s.id))))
+    })
+    .await
 }
 
 /// The collection's ids present on the PC (`source` "crest"), or by path a folder's pictures ("folder") or videos ("live").

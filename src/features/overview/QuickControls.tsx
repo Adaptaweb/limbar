@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { Microphone, MicrophoneSlash, MoonStars, SunDim, type Icon } from "../../ui/iconset";
-import { springs } from "../../design/motion";
-import { systemControls, type PowerAction, type QuickState } from "../../platform/services";
+import { systemControls, type QuickState } from "../../platform/services";
 import type { Hue } from "../themes/hues";
 import { design } from "../../design/design";
 import { discLook } from "./quickDisc";
@@ -10,6 +8,7 @@ import { t } from "../../i18n";
 import { BluetoothGlyph, NetGlyph } from "../../ui/glyphs";
 import { noWinApis } from "../../platform/native";
 import { visibleOverviewPowerButtons, type OverviewPowerButton } from "./powerActions";
+import { PowerButton } from "./PowerButton";
 import { powerButtonInfo } from "./powerButtonInfo";
 
 /*
@@ -19,7 +18,6 @@ import { powerButtonInfo } from "./powerButtonInfo";
 
 /** The row (h-11) and the gap above it (gap-2.5), for Overview's size. */
 export const CONTROLS_ROW = 54;
-const ARM_MS = 3000;
 const NOTE_MS = 4000;
 
 /** What a rejected command says, by the codes of services.ts and quick.rs. */
@@ -144,46 +142,6 @@ function Switch({ icon: I, glyph, hue, label, on, busy, onToggle }: { icon?: Ico
       style={look.style}
     >
       {glyph ?? (I && <I size={15} weight={on ? "fill" : "bold"} />)}
-    </button>
-  );
-}
-
-/** Actions that require confirmation arm on the first click and run on the second, or disarm after ARM_MS. */
-function PowerButton({ icon: I, label, action, confirm, onError }: { icon: Icon; label: string; action: PowerAction; confirm?: boolean; onError: (e: unknown) => void }) {
-  const [armed, setArmed] = useState(false);
-  const disarm = useRef(0);
-  useEffect(() => () => window.clearTimeout(disarm.current), []);
-  const onClick = () => {
-    if (confirm && !armed) {
-      setArmed(true);
-      disarm.current = window.setTimeout(() => setArmed(false), ARM_MS);
-      return;
-    }
-    window.clearTimeout(disarm.current);
-    setArmed(false);
-    void systemControls.power(action).catch(onError);
-  };
-  // Keeps the action's name: two armed buttons must not read alike.
-  const tip = armed ? `${label}: ${t("Zum Bestätigen erneut klicken")}` : label;
-  return (
-    <button
-      aria-label={tip}
-      title={tip}
-      onClick={onClick}
-      className={`pressable relative flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-200 ${armed ? "bg-red/20 text-red" : "text-label-2 hover:bg-fill-2 hover:text-label"}`}
-    >
-      <I size={15} weight="bold" />
-      <AnimatePresence>
-        {armed && (
-          <motion.span
-            aria-hidden
-            className="pointer-events-none absolute inset-0 rounded-full border-2 border-red"
-            initial={{ opacity: 0, transform: "scale(0.7)" }}
-            animate={{ opacity: 1, transform: "scale(1)", transition: springs.snappy }}
-            exit={{ opacity: 0, transition: { duration: 0.15 } }}
-          />
-        )}
-      </AnimatePresence>
     </button>
   );
 }

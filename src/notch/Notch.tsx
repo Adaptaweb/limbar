@@ -49,7 +49,7 @@ import { hoverDelayMs, settings, updateSettings } from "../settings/store";
 import { toolOff } from "../settings/tools";
 import { createStore } from "../lib/store";
 import { dockLook } from "../features/taskbar/look";
-import { notchFollowsBar, notchThemes } from "../features/themes/followBar";
+import { backdropBar, notchFollowsBar, notchThemes } from "../features/themes/followBar";
 import { dragThreshold } from "../features/taskbar/panelModel";
 import { inBox, type Box } from "../features/taskbar/position";
 import { pressDragged, startPress } from "../features/taskbar/window/press";
@@ -69,6 +69,7 @@ import { timer, useSecondTick } from "../features/timer/store";
 import { dueTasks } from "../features/todos/store";
 import { asks, popping } from "../features/notices/store";
 import { activeTheme, forcedColors, refreshTheme, useClosedGlassInk, useClosedInk, useThemedAccent } from "../features/themes/store";
+import { useMica } from "../features/themes/mica";
 import { useHue, useIconColors, type Hue } from "../features/themes/hues";
 import { HUE_PILL, plusInk } from "../features/themes/themes";
 import { recording } from "../features/capture/store";
@@ -94,7 +95,10 @@ const toolDrag = createStore<{ id: string; x: number; y: number; pointerId: numb
 export function Notch() {
   const { status, open, close, dismiss, toggle, onPointerEnter, onPointerLeave } = useNotchState();
   const focus = focusMode.use();
-  const { tools: toolSettings, display: displaySettings, behavior, closedSize: savedSizes, themes: ownThemes, closed: closedSettings, taskbar } = settings.use();
+  const { tools: toolSettings, display: displaySettings, behavior, closedSize: savedSizes, themes: ownThemes, closed: closedSettings, taskbar: ownBar } = settings.use();
+  // Under the app's surface (Mica or Acrylic) the bar's glass is the surface's.
+  const taskbar = backdropBar(ownBar, ownThemes);
+  const mica = useMica();
   // Following the taskbar's design, the notch's glass is the bar's (followBar.ts).
   const themes = notchThemes(ownThemes, taskbar);
   // Resize mode (ClosedResize.tsx): the closed shape shows grips instead of its parts and neither opens nor moves; a grip's drag draws at once.
@@ -691,6 +695,8 @@ export function Notch() {
           hangs={bridged}
           hud={hud && themes.glassAlerts}
           plus={plusDock}
+          // The line keeps its own colour.
+          mica={lineShape ? null : mica}
         >
           {/* The closed parts keep the dark tokens on the black notch whatever the theme (src/features/themes), and their order on screen in any language. */}
           <div data-theme-ink dir="ltr" className="contents" style={{ ...closedInk, ...closedGlass, ...(inkFade && { transition: CLOSED_INK_FADE }) }}>
@@ -942,7 +948,8 @@ function Dock({ tabs, activeId, liquid, fades, top, plus, name }: { tabs: NotchT
   // Each store hook runs on every render, as for `urgent` in Notch().
   const theme = activeTheme.use();
   const hues = useIconColors();
-  const refraction = settings.use().themes.glassRefraction;
+  const { themes, taskbar } = settings.use();
+  const refraction = notchThemes(themes, taskbar).glassRefraction;
   const reduced = useReducedMotion() === true;
   // Under the drop the pointed icon grows as much as the lens shows; without the glass, where its sliders do not show, as at their
   // default; under Liquid Glass + the drop is the plain one.

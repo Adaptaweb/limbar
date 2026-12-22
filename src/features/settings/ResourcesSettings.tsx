@@ -7,6 +7,7 @@ import type { RowSymbol } from "../../ui/materialNames";
 import { pomeloOffered } from "../pomelo/store";
 import { setTaskbar } from "../taskbar/store";
 import { useTaskbarShown } from "../taskbar/TaskbarSettings";
+import { backdropBar, backdropThemes } from "../themes/followBar";
 import { GlassFps } from "../themes/ThemeSettings";
 import { formatNow, resourceRows, type ResourceId } from "./resources";
 
@@ -72,15 +73,16 @@ function Options() {
   const rows = resourceRows({ barOffered: useTaskbarShown(), pomeloOffered });
   const on: Record<Exclude<ResourceId, "fps">, boolean> = {
     bar: s.taskbar.enabled,
-    barGlass: s.taskbar.glass,
-    notchLive: s.themes.glassLive,
+    barGlass: backdropBar(s.taskbar, s.themes).glass,
+    notchLive: backdropThemes(s.themes).glassLive,
     genie: s.taskbar.windowAnimation === "genie",
     pomelo: s.pomelo.wheel,
   };
   const set: Record<Exclude<ResourceId, "fps">, (v: boolean) => void> = {
     bar: (enabled) => setTaskbar({ enabled }),
-    barGlass: (glass) => setTaskbar({ glass }),
-    notchLive: (glassLive) => updateSettings((cur) => ({ themes: { ...cur.themes, glassLive } })),
+    // Acrylic is the live glass of both: switching either off takes the surface off, and the other keeps what it had.
+    barGlass: (glass) => updateSettings((cur) => ({ themes: { ...cur.themes, backdrop: "none" }, taskbar: { ...cur.taskbar, glass } })),
+    notchLive: (glassLive) => updateSettings((cur) => ({ themes: { ...cur.themes, backdrop: "none", glassLive } })),
     genie: (v) => setTaskbar({ windowAnimation: v ? "genie" : "off" }),
     pomelo: (wheel) => updateSettings((cur) => ({ pomelo: { ...cur.pomelo, wheel } })),
   };

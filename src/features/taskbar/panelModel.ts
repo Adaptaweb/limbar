@@ -18,6 +18,7 @@ export type PanelContent =
   | { kind: "disks" }
   | { kind: "clock" }
   | { kind: "search" }
+  | { kind: "start" }
   | { kind: "crypto" }
   | { kind: "recycle"; focus?: boolean }
   | { kind: "widgets" }

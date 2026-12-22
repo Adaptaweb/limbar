@@ -15,7 +15,7 @@ import { createStore } from "../../../lib/store";
 import { useResizing, useToolSize } from "../../window/panel";
 import { limits } from "../../window/panelSize";
 import { fitIcon, placeMenu } from "../model";
-import { closePanel, panel, panelHeld, quickLayout, quickPage, trayDrag, type OpenPanel, type PanelContent } from "../panel";
+import { closePanel, panel, panelHeld, quickLayout, quickPage, startDrag, startHasRecent, trayDrag, type OpenPanel, type PanelContent } from "../panel";
 import { CLOCK_SIZE, CRYPTO_SIZE, DISKS_SIZE, RECYCLE_SIZE, FOLDER_SIZE, PANEL_EDGE, PANEL_GAP, QUICK_PAGE_SIZE, QUICK_SIZE, SEARCH_SIZE, TOOL_FALLBACK, TRAY_SIZE, WIDGETS_SIZE, fitClock, fitPanel, panelKey, toolPanelSize } from "../panelModel";
 import { barFeed } from "../barStores";
 import { trayFolded, trayState } from "../tray";
@@ -32,6 +32,7 @@ import { RECYCLE_WARNING_ID, RecyclePanel } from "./RecyclePanel";
 import { DisksPanel, diskScan, panelDisks } from "./DisksPanel";
 import { SearchPanel } from "./SearchPanel";
 import { levelRows } from "../disks";
+import { startSize } from "../start/look";
 
 /** The panel's corners at 100 %, CSS px: the notch's open panel where it floats, without ears. */
 const RADIUS = 30;
@@ -45,6 +46,8 @@ export interface PanelSurface {
   rim?: CSSProperties;
   /** The panel's own fill in place of the theme's (the bar's surface, Panels with the bar's design); transparent over the bar's glass. */
   fill?: string;
+  /** Mica in place of the fill (mica.ts), a CSS background. */
+  mica?: string;
 }
 
 /**
@@ -55,6 +58,8 @@ export const panelGlass = createStore<{ box: { x: number; y: number; w: number; 
 
 /** Loaded the first time Stato opens it. */
 const QuickPanel = lazy(() => import("./QuickPanel"));
+/** Read ahead by main.tsx once the bar has settled, so the first click finds it here. */
+const StartPanel = lazy(() => import("./StartPanel"));
 
 /**
  * The panel above the bar (panel.ts) in the notch's shape and springs: it grows up out of the item it opened from, centred on it and
@@ -72,6 +77,8 @@ export function BarPanel(props: {
   widgets: { widths: number[]; rows: ReactNode };
   folder: { name: string; count: number; body: ReactNode } | null;
   surface?: PanelSurface;
+  /** An app the Start menu could not start: the menu is closed by then, so the bar says it. */
+  onStartFail: (text: string) => void;
 }) {
   const open = panel.use();
   return <AnimatePresence>{open && <Panel key="panel" open={open} {...props} />}</AnimatePresence>;
@@ -97,11 +104,12 @@ function usePanelSize(shows: PanelContent, apps: number, widgets: number[], fold
   const toolSize = useToolSize(tab?.id ?? "", tab?.size ?? TOOL_FALLBACK);
   const override = sizeOverride.use();
   const extra = sizeExtra.use();
-  const { height, iconSize, trayShown, shape, spacing } = useBarSettings();
+  const { height, iconSize, trayShown, shape, spacing, startRecent, startLook } = useBarSettings();
   const { icons } = trayState.use();
   const folded = trayFolded.use();
   const quick = quickLayout.use();
   const page = quickPage.use();
+  const hasRecent = startHasRecent.use();
   const disks = panelDisks.use();
   const scan = diskScan.use();
   if (shows.kind === "disks") return scan ? DISKS_SIZE(levelRows(scan.levels[scan.levels.length - 1]), true) : DISKS_SIZE((disks ?? barFeed.get().disks).length);
@@ -112,6 +120,7 @@ function usePanelSize(shows: PanelContent, apps: number, widgets: number[], fold
   if (shows.kind === "quick") return page ? QUICK_PAGE_SIZE(page.rows, page.extra) : QUICK_SIZE(quick);
   if (shows.kind === "clock") return CLOCK_SIZE;
   if (shows.kind === "search") return SEARCH_SIZE;
+  if (shows.kind === "start") return startSize(startLook, startRecent && hasRecent);
   if (shows.kind === "crypto") return CRYPTO_SIZE;
   if (shows.kind === "recycle") return RECYCLE_SIZE;
   if (!tab) return null;
@@ -130,6 +139,7 @@ function Panel({
   widgets,
   folder,
   surface = {},
+  onStartFail,
 }: {
   open: OpenPanel;
   bar: RefObject<HTMLElement | null>;
@@ -138,13 +148,15 @@ function Panel({
   widgets: { widths: number[]; rows: ReactNode };
   folder: { name: string; count: number; body: ReactNode } | null;
   surface?: PanelSurface;
+  /** An app the Start menu could not start: the menu is closed by then, so the bar says it. */
+  onStartFail: (text: string) => void;
 }) {
   const { anchor } = open;
   const [present, safeToRemove] = usePresence();
   const ref = useRef<HTMLDivElement>(null);
   // Only the glass reads the shape's top as it springs, and the panel has no glass: it stays put.
   const top = useMotionValue(0);
-  const { behavior } = settings.use();
+  const { behavior, taskbar: { startLook } } = settings.use();
   const zoom = behavior.scale / 100;
   const edge = useBarEdge();
   // A grip dragged outwards leaves the panel's box: the whole window takes the pointer meanwhile, as for a tray icon's drag.
@@ -171,10 +183,14 @@ function Panel({
   // tray icon is dragged the zone is the whole window, or the window would let the pointer go as it left the panel.
   const w = size ? size.w * zoom : 0;
   const h = size ? size.h * zoom : 0;
-  const left = placeMenu(anchor.x, anchor.w, w, view.width, PANEL_EDGE);
+  // The Start menu stands in the middle of its monitor, wherever the button is, and grows from there, unless it is set to open over it.
+  const from = open.content.kind === "start" && startLook.place === "center" ? view.width / 2 - anchor.w / 2 : anchor.x;
+  const left = placeMenu(from, anchor.w, w, view.width, PANEL_EDGE);
   const placed = present && size !== null;
   // Only whether a drag runs: the pointer's moves would draw the whole panel again.
-  const dragging = useSyncExternalStore(trayDrag.subscribe, () => trayDrag.get() !== null) || resizing;
+  const trayDragged = useSyncExternalStore(trayDrag.subscribe, () => trayDrag.get() !== null);
+  const pinDragged = useSyncExternalStore(startDrag.subscribe, () => startDrag.get() !== null);
+  const dragging = trayDragged || pinDragged || resizing;
   const box = !placed ? null : dragging ? { x: 0, y: 0, w: view.width, h: view.height } : { x: left, y: popupY(edge, view.off + PANEL_GAP, h, view.height), w, h };
   // Null is reported once: a menu can take the slot while the panel fades, and a resize meanwhile must leave its box alone.
   useLayoutEffect(() => {
@@ -198,7 +214,7 @@ function Panel({
 
   // The centre moves with the shape: out of the item as it opens, to the next item on a switch, back into it as it closes. Open, it
   // rests on a whole pixel: text in a box moved by a fraction of a pixel blurs.
-  const centre = shown ? Math.round(left + w / 2) : anchor.x + anchor.w / 2;
+  const centre = shown ? Math.round(left + w / 2) : from + anchor.w / 2;
   const centreSpring = useSpringFor(String(centre), shown);
   const x = useMotionValue(centre);
   useEffect(() => {
@@ -284,6 +300,8 @@ function Panel({
               ? t("Schnelleinstellungen")
               : open.content.kind === "disks"
                 ? t("Speicherplatz")
+                : open.content.kind === "start"
+                  ? t("Startmenü")
                 : open.content.kind === "search"
                   ? t("Suchen oder öffnen")
                   : open.content.kind === "crypto"
@@ -307,7 +325,7 @@ function Panel({
           colour again (body's is worked out from the theme's label) and is marked, so forced colours still override it (themes.css).
           Material puts a panel above the bar at level 3; the notch's open panel stays at level 4. */}
       <div className="material:[--shadow-panel:var(--shadow-level3)]" data-theme-ink={surface.ink ? "" : undefined} style={{ zoom, ...(surface.ink && { ...surface.ink, color: "var(--color-label)" }) }}>
-        <NotchShape geometry={geometry} transition={shapeSpring} elevated top={top} hangs={false} openFill={surface.fill}>
+        <NotchShape geometry={geometry} transition={shapeSpring} elevated top={top} hangs={false} openFill={surface.fill} mica={surface.mica ? { open: surface.mica, closed: surface.mica } : null}>
           <motion.div
             className="absolute inset-0"
             initial={{ opacity: 0 }}
@@ -341,6 +359,10 @@ function Panel({
                     <DisksPanel />
                   ) : open.content.kind === "search" ? (
                     <SearchPanel />
+                  ) : open.content.kind === "start" ? (
+                    <Suspense fallback={null}>
+                      <StartPanel onFail={onStartFail} />
+                    </Suspense>
                   ) : open.content.kind === "crypto" ? (
                     <CryptoPanel />
                   ) : open.content.kind === "recycle" ? (

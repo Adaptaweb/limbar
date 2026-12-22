@@ -1,5 +1,43 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-22",
+    "items": [
+      {
+        "en": "Limbar's own Start menu, from the bar's button or the Windows key, centred on the screen you press it on, with search for apps, files and the web",
+        "es": "Menú Inicio propio, con el botón de la barra o la tecla Windows, centrado en la pantalla donde lo pulsas, con búsqueda de apps, archivos y en la web"
+      },
+      {
+        "en": "Bring in your Windows Start pins with their folders",
+        "es": "Importa los anclados del Inicio de Windows con sus carpetas"
+      },
+      {
+        "en": "Drag pins to reorder them, the others making way as you go, or hold one over another for a folder",
+        "es": "Arrastra los anclados para ordenarlos mientras los demás se apartan, o mantén uno sobre otro para crear una carpeta"
+      },
+      {
+        "en": "Right click an app in Start to open its file location or uninstall it",
+        "es": "Clic derecho en una app del menú Inicio para abrir su ubicación o desinstalarla"
+      },
+      {
+        "en": "Start's look: menu and icon size, names, icon shape, colour and position, with presets and a preview",
+        "es": "Aspecto del menú Inicio: tamaño del menú y de los iconos, nombres, forma, color y posición, con diseños listos y vista previa"
+      },
+      {
+        "en": "Mica and Acrylic themes for the whole app: bar, notch, Start and settings",
+        "es": "Temas Mica y Acrílico para toda la app: barra, notch, menú Inicio y Configuración"
+      },
+      {
+        "en": "The notch's alerts, volume included, take the bar's glass",
+        "es": "Los avisos del notch, incluido el del volumen, usan el cristal de la barra"
+      },
+      {
+        "en": "New Start menu and Theme tabs in settings",
+        "es": "Pestañas nuevas Menú Inicio y Tema en Configuración"
+      }
+    ]
+  },
+  {
     "version": "1.5.1",
     "date": "2026-12-18",
     "items": [

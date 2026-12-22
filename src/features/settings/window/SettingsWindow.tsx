@@ -9,6 +9,8 @@ import { isNative, settingsWindow } from "../../../platform/native";
 import { reducedTransparency, contrastMore } from "../../../notch/glass/media";
 import { settings } from "../../../settings/store";
 import { barVeil, themeVeils } from "../../taskbar/look";
+import { acrylicVeil, backdropBar, notchFollowsBar } from "../../themes/followBar";
+import { useMica } from "../../themes/mica";
 import { activeTheme, forcedColors } from "../../themes/store";
 import { SetupView } from "../../setup/SetupView";
 import { useTaskbarShown } from "../../taskbar/TaskbarSettings";
@@ -21,18 +23,23 @@ const drag = (e: React.MouseEvent) => {
 };
 
 /**
- * Built over Windows' acrylic backdrop (Panels in the bar's design, settings_window.rs), the window's background is the theme's, veiled
- * as the bar's glass is (look.ts barVeil): the backdrop shows through it. Otherwise nothing, and `bg-notch` paints it whole.
+ * The window's background: the desktop's picture under Mica; over Windows' acrylic backdrop (settings_window.rs), under Acrylic or with
+ * Panels in the bar's design, the theme's veiled as the bar's glass is (look.ts barVeil), which the backdrop shows through. Otherwise
+ * nothing, and `bg-notch` paints it whole.
  */
 function useBackdropVeil(): CSSProperties | undefined {
   const [glassy, setGlassy] = useState(false);
   useEffect(() => void settingsWindow.glassy().then(setGlassy), []);
-  const { transparency } = settings.use().taskbar;
+  const { taskbar: own, themes } = settings.use();
+  const taskbar = backdropBar(own, themes);
+  const mica = useMica("center");
   const theme = activeTheme.use();
   const less = reducedTransparency.use(), more = contrastMore.use(), forced = forcedColors.use();
   const reduced = less || more || forced;
-  if (!glassy) return undefined;
-  const veil = barVeil({ transparency, glass: true, reduced, ...themeVeils(theme.vars) });
+  if (mica) return { background: mica.open };
+  if (!glassy || !(themes.backdrop === "acrylic" || notchFollowsBar(taskbar))) return undefined;
+  const acrylic = reduced ? null : acrylicVeil(themes);
+  const veil = acrylic ?? barVeil({ transparency: taskbar.transparency, glass: true, reduced, ...themeVeils(theme.vars) });
   return { background: `color-mix(in srgb, var(--color-notch) ${Math.round(veil * 100)}%, transparent)` };
 }
 

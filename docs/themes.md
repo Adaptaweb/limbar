@@ -67,6 +67,16 @@ Under Material the settings window, and only that window, draws contour lines be
 
 In the same window, resting the pointer on a theme's card for a moment recolours the window with that theme as a preview; nothing is saved, and the window goes back to the theme in use when the pointer leaves the cards or the window loses focus. A mark at the top of the navigation, in the list and the rail, changes shape with every page under the same star. The Weather and Hardware tools take the layout of Stellaria's dashboard under Material, in the notch and in the taskbar's panels, and show more or less of it to fit the size the tool is set to: readings glide to each new value, rings fill as the tool opens, and the Hardware's shapes follow the load. With two drives or more, the Hardware lists them all, the first three, each with its share over a bar; a single drive keeps its ring. **Pure black** (off by default), under Style, keeps a dark theme's background black instead of Material's dark grey. **Shapes**, beside it, draws the shapes behind the CPU and GPU loads and the navigation's mark as Material's wavy ones (the default), a circle or a rounded square; a circle or a square stays as it is whatever the load. With the Hardware's **Calm** colours its rings and graph take the theme's primary and tertiary colours at rest, and orange and red when a reading gets high. A slider takes the mouse wheel when the pointer has moved onto it and it has the keyboard's focus, or once the pointer has rested on it for 400 ms, moving 2% of its range per notch, so a page scrolling past a slider never changes it.
 
+## Mica and Acrylic
+
+**Settings › Theme › App surface** (Windows) puts one surface on every Crest window: the taskbar and its panels, the Start menu, the notch, open and closed, its notices, and the settings window.
+
+**Mica** is the wallpaper of the window's own monitor, reduced to a small picture, blurred past any shape and brought to the lightness of the theme's background (Windows' #202020 for a black one, #f3f3f3 for a white one), so only its colours are left and text reads as on the plain background. It is worked out once, and again when the wallpaper, the theme or the monitor changes. No copy of the screen is made, so Crest stays in screenshots. A video wallpaper gives the picture Windows has under it.
+
+**Acrylic** is drawn by the glass below, with a blur several times as strong all over, no bend and one even veil. It shares the glass's live copy, its frames per second and its cost, and keeps the bar and the notch out of screenshots, recordings and screen shares. The settings window uses Windows' own acrylic.
+
+With transparency effects off, more contrast or forced colours in Windows, both give way to the plain background.
+
 ## Glass
 
 **Settings › Themes › Glass** (off by default, Windows only for now) draws the open panel as glass: the screen behind it shows through, bent along the sides, blurred in the middle, with a light rim. It works while the open panel hangs from the top edge of the screen, from the notch or from the line, and on the capsule, whose panel is glass all round when it floats away from the edge; the other edges and the Mac keep the opaque panel.

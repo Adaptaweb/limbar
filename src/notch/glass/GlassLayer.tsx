@@ -11,10 +11,11 @@ import { GLASS_PLUS, plusSliders, plusTarget } from "../../features/taskbar/glas
 import { themeVeils } from "../../features/taskbar/look";
 import { BAR_PLUS_FS } from "../../features/taskbar/window/glassPlusShader";
 import { activeTheme, darkInk } from "../../features/themes/store";
+import { glTone } from "../../features/themes/micaTone";
 import { GLASS_EDGE, glassVeilAt } from "../../features/themes/themes";
 import type { GlassZone } from "../../platform/native";
 import { settings } from "../../settings/store";
-import { notchFollowsBar, notchThemes } from "../../features/themes/followBar";
+import { acrylicVeil, backdropBar, notchFollowsBar, notchThemes } from "../../features/themes/followBar";
 import { DOCK_HEIGHT, HEADER_HEIGHT, type NotchGeometry } from "../geometry";
 import { viewMetrics, viewZoom } from "../viewZoom";
 import { barBox, barRide, drop } from "./bar";
@@ -171,8 +172,11 @@ function startGlass(canvas: HTMLCanvasElement, shape: Shape, live: { current: Li
       if (performance.now() < themeUntil) frame.render(draw);
       else themeUntil = 0;
     }
-    const t = closed ? closedTokens() : tokens && { ...tokens, dark: activeTheme.get().dark };
-    if (!t) return;
+    const read = closed ? closedTokens() : tokens && { ...tokens, dark: activeTheme.get().dark };
+    if (!read) return;
+    // Acrylic's one veil, over the panel, its sides and the closed shapes alike, in its own tone.
+    const acrylic = acrylicVeil(settings.get().themes);
+    const t = acrylic === null ? read : { ...read, tint: [...glTone(read.tint), read.tint[3]] as Tint };
     const { u, p } = gpu.main, scale = box.scale;
     // The canvas where it is now, without reading the DOM: the shape's top springs on its own. Without a copy (covering) the texture is
     // unbound, read as black under the full veil.
@@ -197,17 +201,17 @@ function startGlass(canvas: HTMLCanvasElement, shape: Shape, live: { current: Li
     const look = notchThemes(settings.get().themes, settings.get().taskbar), behavior = settings.get().behavior, reduced = live.current.reduced;
     // Covering, the veil at full strength hides the copy while --shape comes back. Else Transparency (themes.ts glassVeilAt): the
     // content down to the theme's clearest, the side bands never clearer than their own; the tool bar keeps its own.
-    const veil = (safe: number, clearest?: number) => (covering ? 1 : glassVeilAt(safe, look.glassTransparency, clearest));
+    const veil = (safe: number, clearest?: number) => (covering ? 1 : acrylic ?? glassVeilAt(safe, look.glassTransparency, clearest));
     // A status alert is clear glass like the tool bar: the side bands' veil whatever Transparency says, and no frost.
     const hud = closed && live.current.hud;
     gl.uniform1f(u.uMaxShift, ((reduced ? GLASS.maxShiftReduced : GLASS.maxShift) * look.glassRefraction) / 100);
-    gl.uniform2f(u.uLod, ...lodFor(scale, hud ? 0 : look.glassFrost));
+    gl.uniform2f(u.uLod, ...lodFor(scale, hud && look.backdrop !== "acrylic" ? 0 : look.glassFrost));
     // Following the taskbar's design, an alert's veil is the bar's: its Transparency over the bar's veils (look.ts barVeil), not the
     // tool bar's fixed one, so a notice arrives as clear as the bar it belongs to.
-    const bar = settings.get().taskbar;
+    const bar = backdropBar(settings.get().taskbar, settings.get().themes);
     const barLike = hud && notchFollowsBar(bar) && tokens;
     const alertPlus = !!barLike && bar.glass && bar.glassLook === "plus" && !covering;
-    const inside = hud ? (covering ? 1 : barLike ? glassVeilAt(barLike.plus.safe, look.glassTransparency, barLike.plus.clearest) : barVeil()) : veil(t.tint[3], t.clear);
+    const inside = hud ? (covering ? 1 : acrylic !== null ? acrylic : barLike ? glassVeilAt(barLike.plus.safe, look.glassTransparency, barLike.plus.clearest) : barVeil()) : veil(t.tint[3], t.clear);
     gl.uniform4f(u.uVeil, t.tint[0], t.tint[1], t.tint[2], inside);
     // The closed shapes keep one veil all over: their row runs up to the sides, so no clearer side bands.
     gl.uniform1f(u.uVeilEdge, closed ? inside : veil(t.edge));

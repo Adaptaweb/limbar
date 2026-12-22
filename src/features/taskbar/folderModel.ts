@@ -71,10 +71,10 @@ export function pinOver(slots: PinSlot[], id: string, x: number): string | null 
 
 // The writes below work on the bar's places: each pinned app outside a folder, and each folder at its first app's place in `pinned`.
 // They write `pinned` back with every folder's apps together at its place, in its order, so the list stays readable.
-type Place = string | Folder;
-const keyOf = (s: Place) => (typeof s === "string" ? s : folderKey(s.id));
+export type Place = string | Folder;
+export const keyOf = (s: Place) => (typeof s === "string" ? s : folderKey(s.id));
 
-function placesOf(p: Pins): Place[] {
+export function placesOf(p: Pins): Place[] {
   const of = new Map<string, Folder>();
   for (const f of p.folders) for (const a of f.apps) if (!of.has(a)) of.set(a, f);
   const seen = new Set<Folder>();

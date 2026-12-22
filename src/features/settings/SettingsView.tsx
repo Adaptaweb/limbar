@@ -125,7 +125,7 @@ import { TranslateSettings } from "../translate/TranslateSettings";
 import { WallpapersView } from "../wallpapers/WallpapersView";
 import { NotesSettings } from "../notes/NotesSettings";
 import { ResourcesSettings } from "./ResourcesSettings";
-import { AllBars, useTaskbarShown } from "../taskbar/TaskbarSettings";
+import { AllBars, BarSurface, StartPage, useTaskbarShown } from "../taskbar/TaskbarSettings";
 import type { BarItem } from "../taskbar/model";
 import { ScreensIndex, ScreensPage } from "../taskbar/ScreensPage";
 import { NotchStage } from "../taskbar/NotchStage";
@@ -149,6 +149,7 @@ type PageId =
   | "wallpapers"
   | "taskbar"
   | "taskbar-items"
+  | "taskbar-start"
   | "taskbar-notch"
   | "taskbar-crest"
   | "pomelo"
@@ -167,12 +168,13 @@ const allPages: NavPage[] = [
   { id: "timer", label: "Timer", icon: Timer, hue: "amber" },
   { id: "ai", label: "AI", icon: Sparkle, hue: "violet" },
   { id: "accounts", label: "Verbindungen", icon: Plugs, hue: "teal" },
-  { id: "themes", label: "Themen", icon: Palette, hue: "pink" },
+  { id: "themes", label: "Theme", icon: Palette, hue: "pink" },
   { id: "wallpapers", label: "Hintergründe", icon: ImageSquare, hue: "sky" },
   { id: "notices", label: "Mitteilungen", icon: BellSimple, hue: "red" },
   { id: "plugins", label: "Plugins", icon: PuzzlePiece, hue: "green" },
   { id: "resources", label: "Ressourcen", icon: Gauge, hue: "teal" },
   { id: "taskbar-items", label: "Taskleiste", icon: Monitor, hue: "blue" },
+  { id: "taskbar-start", label: "Menü Start", icon: SquaresFour, hue: "sky" },
   { id: "taskbar-notch", label: "Notch", icon: DeviceMobile, hue: "indigo" },
   { id: "taskbar", label: "Alle Leisten", icon: SlidersHorizontal, hue: "pink" },
   { id: "taskbar-crest", label: APP_NAME, icon: GearSix, hue: "slate" },
@@ -181,14 +183,14 @@ const allPages: NavPage[] = [
 type Scope = "notch" | "taskbar" | "pomelo";
 const scopeOf = (page: PageId): Scope => (page.startsWith("taskbar") ? "taskbar" : page.startsWith("pomelo") ? "pomelo" : "notch");
 
-/** The Taskbar's navigation: each monitor's own bar, the notch, what every bar shares, and Crest's. */
-const BAR_NAV: PageId[] = ["taskbar-items", "taskbar-notch", "taskbar", "taskbar-crest"];
+/** The Taskbar's navigation: each monitor's own bar, the Start menu, the notch, what every bar shares, the whole app's theme, and Crest's. */
+const BAR_NAV: PageId[] = ["taskbar-items", "taskbar-start", "taskbar-notch", "taskbar", "themes", "taskbar-crest"];
 /**
  * The pages of the whole app that the bar's Crest page leads to; opened from there they stay in the bar's scope, under it. With the bar on
  * these and the Notch tab are all there is: the tools, timer, AI and the rest serve the bar's panel as well as the notch, and the notch's
  * own look (Display) is the Notch tab's.
  */
-const CREST_PAGES: PageId[] = ["tools", "timer", "ai", "notices", "plugins", "resources", "window", "themes", "accounts", "general"];
+const CREST_PAGES: PageId[] = ["tools", "timer", "ai", "notices", "plugins", "resources", "window", "accounts", "general"];
 /** With the bar on, the page the notch's own look is on: the Notch tab of the bar's navigation. */
 const NOTCH_TAB: Partial<Record<PageId, PageId>> = { display: "taskbar-notch" };
 /** Whether the bar's navigation holds every page (the bar can run and is on). */
@@ -271,6 +273,8 @@ const sectionPage: Record<string, PageId> = {
   terminal: "tools",
   themes: "themes",
   design: "themes",
+  surface: "themes",
+  "taskbar-surface": "themes",
   system: "tools",
   launcher: "tools",
   translate: "tools",
@@ -290,7 +294,7 @@ const sectionPage: Record<string, PageId> = {
   "taskbar-apps": "taskbar",
   "taskbar-look": "taskbar-items",
   "taskbar-hide": "taskbar-items",
-  "taskbar-start": "taskbar-items",
+  "taskbar-start": "taskbar-start",
   "taskbar-crest": "taskbar-crest",
   wallpapers: "wallpapers",
   "taskbar-wallpapers": "taskbar-items",
@@ -326,7 +330,7 @@ function openPage(asked: PageId) {
   const bar = barNav();
   const page = (bar && NOTCH_TAB[asked]) || asked;
   savedPage.set((s) => {
-    const scope = (s.scope === "taskbar" || bar) && CREST_PAGES.includes(page) ? "taskbar" : scopeOf(page);
+    const scope = (s.scope === "taskbar" || bar) && (CREST_PAGES.includes(page) || BAR_NAV.includes(page)) ? "taskbar" : scopeOf(page);
     return { ...s, scope, [scope]: page };
   });
 }
@@ -864,7 +868,6 @@ function BackToCrest({ page, named, onBack }: { page: NavPage; named: boolean; o
 function CrestHub({ pages, bug, onOpen, onJump }: { pages: NavPage[]; bug: boolean; onOpen: (p: PageId) => void; onJump: (to: Scope) => void }) {
   const iconColors = useIconColors();
   const about: Partial<Record<PageId, string>> = {
-    themes: "Farben und Stil von Crest",
     accounts: "Konten und Schlüssel für die Widgets",
     general: "Sprache, Start, Updates und Sicherung",
     tools: "Was die Werkzeuge zeigen und können",
@@ -967,6 +970,7 @@ function NotchIndex() {
 
 /** One settings page's groups; also rendered hidden for the search index. */
 function PageContent({ page }: { page: PageId }) {
+  const taskbarShown = useTaskbarShown();
   return (
     <>
       {page === "general" && (
@@ -1034,6 +1038,8 @@ function PageContent({ page }: { page: PageId }) {
         </>
       )}
       {page === "themes" && <ThemeSettings />}
+      {page === "themes" && taskbarShown && <BarSurface />}
+      {page === "taskbar-start" && <StartPage />}
       {page === "wallpapers" && <WallpapersView />}
       {page === "taskbar" && <AllBars />}
       {page === "taskbar-items" && <ScreensPage />}

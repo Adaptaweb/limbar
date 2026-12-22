@@ -32,6 +32,8 @@ interface Props {
   fill?: string;
   /** The open (`elevated`) fill instead of the theme's background: a taskbar panel in the bar's surface (BarPanel.tsx). */
   openFill?: string;
+  /** Mica under the shape in place of its fills (features/themes/mica.ts), as CSS backgrounds: the open panel's and the closed notch's. */
+  mica?: { open: string; closed: string } | null;
   children?: ReactNode;
 }
 
@@ -44,7 +46,7 @@ interface Props {
  * re-render per frame. Animations are interruptible and keep their velocity
  * (important when hovering in and out quickly).
  */
-export function NotchShape({ geometry, transition, elevated, edge = "top", thin = false, glass = "off", look = "panel", top, hangs, hud = false, plus = false, fill, openFill, children }: Props) {
+export function NotchShape({ geometry, transition, elevated, edge = "top", thin = false, glass = "off", look = "panel", top, hangs, hud = false, plus = false, fill, openFill, mica = null, children }: Props) {
   const w = useMotionValue(geometry.w);
   const h = useMotionValue(geometry.h);
   const r = useMotionValue(geometry.r);
@@ -87,11 +89,14 @@ export function NotchShape({ geometry, transition, elevated, edge = "top", thin 
       style={{
         width: wPx,
         height: hPx,
-        ["--shape" as string]: glass === "shown" && (elevated || look === "closed") ? "transparent" : elevated ? (openFill ?? "var(--color-notch)") : (fill ?? "var(--notch-closed)"),
+        ["--shape" as string]: mica || (glass === "shown" && (elevated || look === "closed")) ? "transparent" : elevated ? (openFill ?? "var(--color-notch)") : (fill ?? "var(--notch-closed)"),
       }}
     >
       {/* Under the ears and the shadow like the shape's own colour, so its ears crossfade with --shape too. */}
       {glass !== "off" && <GlassLayer mode={glass} look={look} w={wPx} h={hPx} r={r} ear={ear} rt={rt} top={top} target={geometry} hangs={hangs} hud={hud} plus={plus} />}
+      {/* Both kept up and crossfaded as the shape opens, as its fills are. */}
+      {mica && <MicaFill background={mica.closed} shown={!elevated} {...{ r, ear, rt, earOffset }} />}
+      {mica && <MicaFill background={mica.open} shown={elevated} {...{ r, ear, rt, earOffset }} />}
       <motion.span
         aria-hidden
         className="absolute top-0"
@@ -135,6 +140,18 @@ export function NotchShape({ geometry, transition, elevated, edge = "top", thin 
         <ShapeHeight.Provider value={height}>{edge === "top" ? children : <Upright edge={edge}>{children}</Upright>}</ShapeHeight.Provider>
       </motion.div>
     </motion.div>
+  );
+}
+
+/** The shape filled with a picture: its body and its two ears, cut out of the picture as the fills' ears are drawn. */
+function MicaFill({ background, shown, r, ear, rt, earOffset }: { background: string; shown: boolean; r: MotionValue<number>; ear: MotionValue<number>; rt: MotionValue<number>; earOffset: MotionValue<number> }) {
+  const cut = (x: string) => `radial-gradient(circle farthest-side at ${x} 100%, transparent calc(100% - 0.75px), #000 100%)`;
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none" style={{ opacity: shown ? 1 : 0 }}>
+      <motion.span className="absolute top-0" style={{ left: earOffset, width: ear, height: ear, background, maskImage: cut("0%") }} />
+      <motion.span className="absolute top-0" style={{ right: earOffset, width: ear, height: ear, background, maskImage: cut("100%") }} />
+      <motion.div className="absolute inset-0" style={{ borderTopLeftRadius: rt, borderTopRightRadius: rt, borderBottomLeftRadius: r, borderBottomRightRadius: r, background }} />
+    </div>
   );
 }
 

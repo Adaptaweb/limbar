@@ -53,6 +53,10 @@ export interface ThemeSettings {
   glassLive: boolean;
   /** Status alerts (volume, brightness, a copy and the others) drawn as clear glass over a live copy of the screen, while Glass is on (src/notch/Notch.tsx). */
   glassAlerts: boolean;
+  /** The app's surface over every glass setting (followBar.ts): the desktop's picture blurred (mica.ts), the screen behind blurred, or none. */
+  backdrop: Backdrop;
+  /** How much of what is behind Mica or Acrylic shows, 0 to 100. */
+  backdropClear: number;
   /** The style of every window and of the copies on other monitors: Crest's own, or Material 3 seeded by the theme's accent (material.ts). */
   design: Design;
   /** The settings window's contour lines under the Material style (src/features/settings/contours.ts); the Crest style never draws them. */
@@ -64,6 +68,8 @@ export interface ThemeSettings {
   /** The whole app's font (FONTS, or "auto" for the style's own: fontStack), set as --font-sans; the terminal and the timer looks keep their monospace. */
   font: FontId;
 }
+
+export type Backdrop = "none" | "mica" | "acrylic";
 
 export type MaterialShape = "wavy" | "circle" | "square";
 export const MATERIAL_SHAPES: readonly MaterialShape[] = ["wavy", "circle", "square"];
@@ -687,6 +693,8 @@ export const THEME_DEFAULTS: ThemeSettings = {
   glassFps: 10,
   glassLive: false,
   glassAlerts: true,
+  backdrop: "none",
+  backdropClear: 50,
   design: "crest",
   contours: true,
   materialBlack: false,
@@ -745,6 +753,8 @@ export function normalizeThemeSettings(raw: unknown, legacyIconColors = false): 
     glassFps: look("glassFps"),
     glassLive: s.glassLive === true,
     glassAlerts: s.glassAlerts !== false,
+    backdrop: s.backdrop === "mica" || s.backdrop === "acrylic" ? s.backdrop : "none",
+    backdropClear: typeof s.backdropClear === "number" && Number.isFinite(s.backdropClear) ? Math.round(Math.min(100, Math.max(0, s.backdropClear))) : THEME_DEFAULTS.backdropClear,
     design: s.design === "material" ? "material" : "crest",
     contours: s.contours !== false,
     materialBlack: s.materialBlack === true,

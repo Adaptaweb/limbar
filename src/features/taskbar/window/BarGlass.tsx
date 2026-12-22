@@ -15,6 +15,9 @@ import { viewMetrics } from "../../../notch/viewZoom";
 import type { GlassZone } from "../../../platform/native";
 import { status } from "../../../platform/services";
 import { settings } from "../../../settings/store";
+import { acrylicVeil, backdropThemes } from "../../themes/followBar";
+import { glTone } from "../../themes/micaTone";
+import { useMica } from "../../themes/mica";
 import { activeTheme, darkInk, forcedColors, useClosedInk } from "../../themes/store";
 import { GLASS_PLUS, plusPanelRim, plusSliders, plusTarget } from "../glassPlus";
 import { barDecor, barLook, barNeed, barRadius, barVeil, glassArea, glassShapes, plusShapes, themeVeils, type BarLook, type Box } from "../look";
@@ -59,6 +62,7 @@ interface Props { shape: BarShape; boxes: Box[]; radius: number; veil: number; d
  * (barLook: the choice and whether the live copy can run), never whether the glass shows. A bar `slid` off the screen (useAutoHide)
  * runs no glass, as a hidden one. `panel` is what the panels above the bar wear: under Liquid Glass + (the look, not whether it shows)
  * the bar's ink, fill included, and a CSS rim light; otherwise nothing, and they keep the theme's colours. `look` is barLook's.
+ * Under Mica (mica.ts) the background is the desktop's blurred picture, on the bar, its tiles and its panels.
  */
 /** The browser demo's bar (src/dev/demoBar.tsx) clears its glass past the theme's clearest veil, to show the wallpaper; null in the app. */
 export const demoClearest = createStore<number | null>(null);
@@ -73,6 +77,7 @@ export function useBarSurface(
   const openPanel = panelGlass.use();
   const panel = panelsFollow ? openPanel : null;
   const edge = useBarEdge();
+  const micas = useMica(edge), mica = micas && (surface === "notch" ? micas.closed : micas.open);
   const theme = activeTheme.use();
   const closed = useClosedInk(undefined);
   const supported = liveSupport.use()?.supported === true;
@@ -88,18 +93,20 @@ export function useBarSurface(
   const dark = ink ? true : theme.dark;
   const veils = themeVeils(ink ?? theme.vars), floor = demoClearest.use();
   if (floor !== null) veils.clearest = Math.min(veils.clearest, floor);
-  const veil = barVeil({ transparency, glass: glass && supported, reduced, ...veils });
+  // Acrylic has a veil of its own; where its live copy cannot run, the bar keeps the safe one.
+  const own = supported && !reduced ? acrylicVeil(themes) : null;
+  const veil = own ?? barVeil({ transparency, glass: glass && supported, reduced, ...veils });
   const on = glass && supported && !reduced && page && bar && !slid && !saving;
   const need = on ? barNeed(panel ? [...boxes, panel.box] : boxes, dpr) : null;
   const needKey = JSON.stringify(need);
   useEffect(() => wantLive(need), [needKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const color = surface === "notch" ? "var(--notch-closed)" : "var(--color-notch)";
-  const plain = `color-mix(in srgb, ${color} ${veil * 100}%, transparent)`;
+  const plain = mica ?? `color-mix(in srgb, ${color} ${veil * 100}%, transparent)`;
   const plusRim = look === "plus" ? (!forced && plusPanelRim(themes.glassRim, 1 / (dpr * (behavior.scale / 100)))) || undefined : undefined;
   const panelSurface = (): PanelSurface | undefined => {
     if (!panelsFollow) return look === "plus" ? { ink, rim: plusRim } : undefined;
     const outline = forced ? undefined : barDecor({ border, shadow: "none", plus: look === "plus", shape: "floating", edge });
-    return { ink, rim: plusRim ?? (outline ? { boxShadow: outline } : undefined), fill: on && live && panel ? "transparent" : plain };
+    return { ink, rim: plusRim ?? (outline ? { boxShadow: outline } : undefined), ...(mica ? { mica } : { fill: on && live && panel ? "transparent" : plain }) };
   };
   return {
     look,
@@ -201,7 +208,7 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
       Object.assign(canvas.style, { top: `${at}px`, width: `${innerWidth}px`, height: `${h}px` });
     }
     if (!copy.meta || !tokens) return clear();
-    const { u, p } = gpu.main, map = textureMap({ left: 0, top }, 1, dpr, copy.meta), sliders = settings.get().themes;
+    const { u, p } = gpu.main, map = textureMap({ left: 0, top }, 1, dpr, copy.meta), sliders = backdropThemes(settings.get().themes);
     rects.fill(0);
     shapes.forEach((r, i) => rects.set([r.x, r.y - top, r.w, r.h], i * 4));
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -229,7 +236,8 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
       gl.uniform1f(u.uThick, GLASS.closedThick);
       gl.uniform1f(u.uMaxShift, ((reduced ? GLASS.maxShiftReduced : GLASS.maxShift) * sliders.glassRefraction) / 100);
       gl.uniform2f(u.uLod, ...lodFor(dpr, sliders.glassFrost));
-      gl.uniform4f(u.uVeil, tokens.tint[0], tokens.tint[1], tokens.tint[2], veil);
+      const [r, g, b] = sliders.backdrop === "acrylic" ? glTone(tokens.tint) : tokens.tint;
+      gl.uniform4f(u.uVeil, r, g, b, veil);
       gl.uniform4f(u.uRim, tokens.rim[0], tokens.rim[1], tokens.rim[2], (tokens.rim[3] * sliders.glassRim) / 100);
       gl.uniform1f(u.uHair, dark ? GLASS.hairDark : GLASS.hairLight);
       gl.uniform1f(u.uEdgeFade, 1);
@@ -308,7 +316,7 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
   const offTheme = activeTheme.subscribe(redraw);
   // The glass's look, Settings › Themes: Refraction, Frost and Rim light.
   const lookKey = () => {
-    const t = settings.get().themes;
+    const t = backdropThemes(settings.get().themes);
     return `${t.glassRefraction}|${t.glassFrost}|${t.glassRim}`;
   };
   let look = lookKey();

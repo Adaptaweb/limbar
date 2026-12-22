@@ -11,6 +11,8 @@ import { startThemes } from "../../themes/store";
 import { startCrashLog } from "../../window/store";
 import { taskbar } from "../../../platform/services";
 import { startPanelReport } from "../panel";
+import { backdropBar } from "../../themes/followBar";
+import { startMica } from "../../themes/mica";
 import { followBar, followScreen, startBarWindows } from "../store";
 import { startDecor } from "../tray";
 import { TaskbarWindow, primary } from "./TaskbarWindow";
@@ -50,6 +52,12 @@ void taskbar.panel(null);
 // Nor does it keep the window previews the page before it showed (Preview.tsx).
 void taskbar.preview([]).catch(() => {});
 startPanelReport();
+// Crest's Start menu and the apps it searches, read once the bar has settled: its first click opens it whole.
+setTimeout(() => {
+  if (!settings.get().taskbar.startMenu) return;
+  void import("./StartPanel");
+  void import("../start/store").then((m) => m.preloadStart());
+}, 3000);
 // Whether this bar shows (its glass stops while Rust hides it) and the notch's data.
 followBar();
 // Another monitor's bar draws once it knows its monitor, so it never shows the items of a bar it is not.
@@ -60,7 +68,9 @@ if (import.meta.env.DEV && !isNative) void import("../../../dev/barSample").then
 // The bar's live glass (BarGlass.tsx), behind its own switch; in the browser ?glassLive stands in for Rust, as for the notch. Only the
 // live frames come through the shared buffers here, and this is the page's one listener: snapshot.ts, loaded with the panel's
 // NotchShape, listens only where the notch starts it.
-startGlassLive(() => settings.get().taskbar.glass);
+startGlassLive(() => backdropBar(settings.get().taskbar, settings.get().themes).glass);
+// Mica, the desktop's picture behind the bar and its panels (mica.ts).
+startMica();
 if (isNative && !noWinApis) {
   onSharedBuffer((meta, data) => {
     if ((meta as { kind?: unknown } | null)?.kind === "glass-live") receiveLive(meta, data);

@@ -41,6 +41,7 @@ import {
   themesFolder,
   undoEdit,
 } from "./store";
+import { SurfaceSettings } from "./SurfaceSettings";
 import { resolveMaterial } from "./material";
 import {
   EDITOR_KEYS,
@@ -71,6 +72,7 @@ export function ThemeSettings() {
   return (
     <>
       {!demo && <StyleChoice />}
+      {!demo && <SurfaceSettings />}
       <ThemeChoice />
       <DayNight />
       <ThemeEditor />
@@ -261,6 +263,8 @@ function ThemeChoice() {
   // For the saved look; a window rule can change it for a while (Notch.tsx works from the look on screen).
   const fits = glassShape(s.display.idleStyle, s.dock.edge);
   const following = !noWinApis && notchFollowsBar(s.taskbar);
+  // Under Mica or Acrylic (SurfaceSettings) the glass is the surface's: its own settings wait for it to go off.
+  const ownGlass = !noWinApis && !demo && themes.backdrop === "none";
   // The live glass's switch only where it can run: Windows 11 24H2 on x64, not the Store build (capture/glass_live.rs).
   const support = liveSupport.use();
 
@@ -339,7 +343,7 @@ function ThemeChoice() {
           onChange={(coverTint) => updateSettings((cur) => ({ themes: { ...cur.themes, coverTint } }))}
         />
       </Row>
-      {!noWinApis && !demo && (
+      {ownGlass && (
         <Row icon="blur_on"
           label={t("Glas")}
           hint={
@@ -355,10 +359,10 @@ function ThemeChoice() {
           <Switch label={t("Glas")} checked={themes.glass} onChange={(glass) => updateSettings((cur) => ({ themes: { ...cur.themes, glass } }))} />
         </Row>
       )}
-      {!noWinApis && !demo && themes.glass && <GlassLook />}
-      {!noWinApis && !demo && themes.glass && support?.supported === true && <GlassLive />}
-      {!noWinApis && !demo && themes.glass && support?.supported === true && <GlassAlerts />}
-      {!noWinApis && !demo && themes.glass && support?.supported === true && <GlassFps />}
+      {ownGlass && themes.glass && <GlassLook />}
+      {ownGlass && themes.glass && support?.supported === true && <GlassLive />}
+      {ownGlass && themes.glass && support?.supported === true && <GlassAlerts />}
+      {!noWinApis && !demo && (themes.glass || themes.backdrop === "acrylic") && support?.supported === true && <GlassFps />}
     </Group>
   );
 }

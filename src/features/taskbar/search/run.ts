@@ -4,7 +4,7 @@
 import { t, tBackend } from "../../../i18n";
 import { settingsWindow } from "../../../platform/native";
 import { launcher, openFile, revealFile, systemControls, taskbar, webSearchBrowser } from "../../../platform/services";
-import { settings } from "../../../settings/store";
+import { settings, updateSettings } from "../../../settings/store";
 import type { SearchEngine } from "../../overview/search";
 import { activeThemeId } from "../../themes/daynight";
 import { allThemes, pickTheme } from "../../themes/store";
@@ -35,9 +35,9 @@ async function read(id: SettingId): Promise<SettingValue | null> {
     case "widgetSize":
       return barSize().widgetSize;
     case "transparency":
-      return s.taskbar.transparency;
+      return s.themes.backdrop === "none" ? s.taskbar.transparency : s.themes.backdropClear;
     case "glass":
-      return s.taskbar.glass ? s.taskbar.glassLook : "off";
+      return s.themes.backdrop === "none" && s.taskbar.glass ? s.taskbar.glassLook : "off";
     case "autoHide":
       return s.taskbar.autoHide;
     case "batteryPercent":
@@ -66,8 +66,11 @@ async function write(id: SettingId, to: SettingValue): Promise<void> {
     case "widgetSize":
       return setBarSize({ widgetSize: Number(to) });
     case "transparency":
+      // Under Mica or Acrylic the slider is the surface's.
+      if (settings.get().themes.backdrop !== "none") return updateSettings((cur) => ({ themes: { ...cur.themes, backdropClear: Number(to) } }));
       return setTaskbar({ transparency: Number(to) });
     case "glass":
+      updateSettings((cur) => ({ themes: { ...cur.themes, backdrop: "none" } }));
       return setTaskbar(to === "crest" || to === "plus" ? { glass: true, glassLook: to } : { glass: false });
     case "autoHide":
       return setTaskbar({ autoHide: Boolean(to) });

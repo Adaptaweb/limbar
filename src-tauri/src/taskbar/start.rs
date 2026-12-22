@@ -19,10 +19,11 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
-use windows::core::{implement, w, BOOL, HSTRING, PCWSTR};
+use windows::core::{implement, w, BOOL, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, WAIT_EVENT, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows::Win32::Graphics::Gdi::{MonitorFromWindow, HMONITOR, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
+use windows::Win32::Security::Authentication::Identity::{GetUserNameExW, NameDisplay};
 use windows::Win32::System::Threading::{CreateEventW, SetEvent, WaitForMultipleObjects, INFINITE};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
@@ -77,10 +78,10 @@ fn start_click(visible: bool, closed_ms_ago: Option<u64>, same: bool) -> Click {
     if visible || closed_ms_ago.is_some_and(|ms| ms <= JUST_CLOSED_MS) { Click::Close } else { Click::Open }
 }
 
-/// Each key down in order, then up in reverse, so a chord lets go of its last key first. Virtual keys, so the keyboard
+/// Each key down in order, then up in reverse, so a chord lets go of its last key first, marked as Crest's own (winkey.rs). Virtual keys, so the keyboard
 /// layout does not matter.
 fn keys(vks: &[VIRTUAL_KEY]) -> Vec<INPUT> {
-    let key = |vk, flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: flags, ..Default::default() } } };
+    let key = |vk, flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: flags, dwExtraInfo: super::winkey::OURS, ..Default::default() } } };
     vks.iter().map(|&vk| key(vk, KEYBD_EVENT_FLAGS(0))).chain(vks.iter().rev().map(|&vk| key(vk, KEYEVENTF_KEYUP))).collect()
 }
 
@@ -222,7 +223,7 @@ impl IAppVisibilityEvents_Impl for Sink_Impl {
 
 /// One of Windows' programs (`exe`) by its full path in `root`'s System32 (`SystemRoot`), never the bare name, which
 /// ShellExecute would look up beside crest.exe first, a folder a portable copy may leave writable.
-fn system_exe(root: Option<std::ffi::OsString>, exe: &str) -> PathBuf {
+pub(super) fn system_exe(root: Option<std::ffi::OsString>, exe: &str) -> PathBuf {
     PathBuf::from(root.unwrap_or_else(|| r"C:\Windows".into())).join("System32").join(exe)
 }
 
@@ -270,7 +271,7 @@ pub fn taskbar_shell(action: String, window: tauri::WebviewWindow) -> Result<(),
 /// the app (tasks.rs `release`), the click being handled. "winx" opens its Win+X menu, "quick" its quick settings (Win+A),
 /// "taskmgr" Task Manager. The Windows buttons: "search" Search (Win+S), "taskview" Task view (Win+Tab), "widgets" Windows'
 /// widgets (Win+W), "input" Windows' input language switcher (Win+Space), "desktop" shows or hides the desktop (`IShellDispatch4::ToggleDesktop`),
-/// "keyboard" Windows' On-Screen Keyboard (osk.exe). Sync, on the main thread: nothing waits; Task Manager, the On-Screen
+/// "keyboard" Windows' On-Screen Keyboard (osk.exe), "account" Windows' settings page about the account. Sync, on the main thread: nothing waits; Task Manager, the On-Screen
 /// Keyboard, Show desktop and Start on another monitor (`monitor`, 0 for the main one) run on a thread of their own.
 fn shell(action: &str, monitor: isize) -> Result<(), String> {
     let vks: &[VIRTUAL_KEY] = match action {
@@ -284,6 +285,16 @@ fn shell(action: &str, monitor: isize) -> Result<(), String> {
                 launcher::on_sta(move || unsafe {
                     let _ = AllowSetForegroundWindow(ASFW_ANY);
                     let _ = ShellExecuteW(None, w!("open"), &HSTRING::from(file.as_os_str()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
+                })
+            });
+            return Ok(());
+        }
+        "account" => {
+            // Windows' settings page about who is signed in, from Crest's Start menu: off the main thread, as Task Manager.
+            std::thread::spawn(|| {
+                launcher::on_sta(|| unsafe {
+                    let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    let _ = ShellExecuteW(None, w!("open"), w!("ms-settings:yourinfo"), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
                 })
             });
             return Ok(());
@@ -332,6 +343,24 @@ fn shell(action: &str, monitor: isize) -> Result<(), String> {
     // Start, the menu, Search, Task view, the widgets and the language switcher are Explorer's: it may take the front from Crest.
     let _ = unsafe { AllowSetForegroundWindow(explorer::shell_pid()) };
     send(vks)
+}
+
+/// The name of who is signed in, for Crest's Start menu: the one Windows shows, else the account's own (`USERNAME`).
+#[tauri::command(async)]
+pub fn taskbar_user() -> String {
+    let mut buf = [0u16; 256];
+    let mut len = buf.len() as u32;
+    let shown = unsafe { GetUserNameExW(NameDisplay, Some(PWSTR(buf.as_mut_ptr())), &mut len) };
+    let name = if shown { String::from_utf16_lossy(&buf[..(len as usize).min(buf.len())]) } else { String::new() };
+    let name = name.trim_end_matches('\0').trim();
+    if name.is_empty() { std::env::var("USERNAME").unwrap_or_default() } else { name.to_string() }
+}
+
+/// The Windows key for Windows itself, which opens or closes its Start on the main monitor (winkey.rs).
+pub(super) fn press_windows_key() {
+    ASKED.store(0, Ordering::SeqCst);
+    let _ = unsafe { AllowSetForegroundWindow(explorer::shell_pid()) };
+    let _ = send(&[VK_LWIN]);
 }
 
 /// Presses `vks` together and lets go.

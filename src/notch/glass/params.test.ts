@@ -88,6 +88,8 @@ test("blur levels follow the scale, and Frost scales the middle's", () => {
   near(lodFor(2, 200), [0.5, 3.9]);
   near(lodFor(2, 50), [0.5, 1.9]);
   near(lodFor(2, 0), [0.5, 0.5]);
+  // Acrylic's, past the slider: no sharp rim.
+  near(lodFor(1, 800), [4.9, 4.9]);
   near(lodFor(1, 25), [0, 0]);
 });
 
