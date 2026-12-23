@@ -9,7 +9,7 @@ import { launcherApps, launcherIcons, loadApps } from "../../launcher/store";
 import { setTaskbar } from "../store";
 import { normalizeFolders, type Pins } from "../folderModel";
 import { launchFailed, launching } from "../window/bounce";
-import { countUse, firstPins, readUses, type Uses } from "./model";
+import { countUse, firstPins, lastInstalled, readUses, startLists, type Uses } from "./model";
 
 const USES_KEY = "crest.start.uses";
 /** The list is read again as the menu opens once it is this old, ms: an app installed meanwhile shows up. */
@@ -57,6 +57,12 @@ export function freshApps(): void {
 export function startPins(apps: readonly LauncherApp[] | null): Favorite[] {
   const { taskbar, launcher: l } = settings.get();
   return taskbar.startPins ?? firstPins(taskbar.pinned ?? [], l.favorites ?? [], apps ?? []);
+}
+
+/** The apps the menu lists as installed last, `limit` at most: none with the list off. */
+export function useInstalled(limit: number): LauncherApp[] {
+  const { apps } = launcherApps.use();
+  return startLists(settings.use().taskbar).installed ? lastInstalled(apps ?? [], Date.now(), limit) : [];
 }
 
 /** Changes the pins and their folders; the first change keeps the first pins as the user's own. */

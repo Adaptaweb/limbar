@@ -2634,5 +2634,9 @@
   "Strichstärke": "Spessore",
   "Dünn": "Sottile",
   "Fett": "Grassetto",
-  "Datum neben der Uhrzeit": "Data accanto all'ora"
+  "Datum neben der Uhrzeit": "Data accanto all'ora",
+  "Kürzlich installiert": "Installate di recente",
+  "Nur Apps anzeigen": "Mostra solo le app",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "Solo le app e le cartelle fissate, senza gli elenchi sotto",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "App installate negli ultimi 30 giorni"
 }

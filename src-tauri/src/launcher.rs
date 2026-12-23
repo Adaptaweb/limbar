@@ -12,6 +12,7 @@
 //!   keeps that exe.
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -54,6 +55,9 @@ pub struct App {
     /// The exe the entry starts with no arguments, which an open window of that exe matches (`entries_for`).
     #[serde(skip)]
     exe: Option<String>,
+    /// When a Start entry was installed, ms since 1970 (`installed_at`); None where Windows leaves no trace of it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    installed: Option<u64>,
 }
 
 impl App {
@@ -64,13 +68,13 @@ impl App {
 
 /// One of the bar's own pins as an entry: the notch's launcher shows none of this source (apps.ts `mergeApps`).
 pub(crate) fn pinned_app(id: String, name: String) -> App {
-    App { id, name, source: "pinned", exe: None }
+    App { id, name, source: "pinned", exe: None, installed: None }
 }
 
 /// A Start entry of this id that starts `exe`, for other modules' tests.
 #[cfg(test)]
 pub(crate) fn fixture(id: &str, exe: Option<&str>) -> App {
-    App { id: id.into(), name: id.into(), source: "start", exe: exe.map(Into::into) }
+    App { id: id.into(), name: id.into(), source: "start", exe: exe.map(Into::into), installed: None }
 }
 
 /// An unknown id reads the list again at most this often.
@@ -118,6 +122,8 @@ pub(crate) unsafe fn display_name(item: &IShellItem, kind: SIGDN) -> Option<Stri
 }
 
 fn start_apps() -> windows::core::Result<Vec<App>> {
+    let shortcuts = shortcut_dates();
+    let packages = std::env::var_os("LOCALAPPDATA").map(|local| PathBuf::from(local).join("Packages"));
     unsafe {
         let folder: IShellItem = SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)?;
         let items: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
@@ -132,11 +138,54 @@ fn start_apps() -> windows::core::Result<Vec<App>> {
             for item in batch.iter().take(fetched as usize).flatten() {
                 let (Some(name), Some(id)) = (display_name(item, SIGDN_NORMALDISPLAY), display_name(item, SIGDN_PARENTRELATIVEPARSING)) else { continue };
                 if !name.trim().is_empty() && !id.is_empty() {
-                    out.push(App { id: format!("{APPS_PREFIX}{id}"), name, source: "start", exe: shortcut_exe(item) });
+                    let installed = installed_at(&id, &name, &shortcuts, packages.as_deref());
+                    out.push(App { id: format!("{APPS_PREFIX}{id}"), name, source: "start", exe: shortcut_exe(item), installed });
                 }
             }
         }
         Ok(out)
+    }
+}
+
+/// When the file or folder was made, ms since 1970.
+fn created(path: &Path) -> Option<u64> {
+    let time = std::fs::metadata(path).ok()?.created().ok()?;
+    u64::try_from(time.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis()).ok()
+}
+
+/// When each shortcut of the user's and the PC's Start menu was made, by its name in lower case; the earliest of two alike.
+fn shortcut_dates() -> HashMap<String, u64> {
+    let mut out = HashMap::new();
+    for root in ["APPDATA", "ProgramData"] {
+        if let Some(dir) = std::env::var_os(root) {
+            read_shortcuts(&PathBuf::from(dir).join(r"Microsoft\Windows\Start Menu\Programs"), 4, &mut out);
+        }
+    }
+    out
+}
+
+fn read_shortcuts(dir: &Path, depth: u8, out: &mut HashMap<String, u64>) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        // A link to a folder is not a folder here, so none leads round in circles.
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            if depth > 0 {
+                read_shortcuts(&path, depth - 1, out);
+            }
+        } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) {
+            if let (Some(name), Some(at)) = (path.file_stem().and_then(|s| s.to_str()), created(&path)) {
+                out.entry(name.to_lowercase()).and_modify(|old| *old = at.min(*old)).or_insert(at);
+            }
+        }
+    }
+}
+
+/// When a Start entry was installed. A Store app (`<family>!<app>`) by its data folder, which an update leaves alone and its program's
+/// folder does not; any other by its shortcut, which most updates keep.
+fn installed_at(id: &str, name: &str, shortcuts: &HashMap<String, u64>, packages: Option<&Path>) -> Option<u64> {
+    match id.split_once('!') {
+        Some((family, _)) if !family.is_empty() && !family.contains(['\\', '/', ':']) => created(&packages?.join(family)),
+        _ => shortcuts.get(&name.to_lowercase()).copied(),
     }
 }
 
@@ -200,7 +249,7 @@ fn app_paths() -> Vec<App> {
             if path.is_empty() || !std::path::Path::new(&path).is_file() || out.iter().any(|a| a.id.eq_ignore_ascii_case(&path)) {
                 continue;
             }
-            out.push(App { name: crate::mixer::display_name(&path), id: path.clone(), source: "apppaths", exe: Some(path) });
+            out.push(App { name: crate::mixer::display_name(&path), id: path.clone(), source: "apppaths", exe: Some(path), installed: None });
         }
         let _ = unsafe { RegCloseKey(key) };
     }
@@ -587,6 +636,16 @@ mod tests {
     }
 
     #[test]
+    fn an_app_is_dated_by_its_shortcut_or_its_packages_data() {
+        let dates = HashMap::from([("notes".to_string(), 5)]);
+        assert_eq!(installed_at("Acme.Notes", "Notes", &dates, None), Some(5));
+        assert_eq!(installed_at("Acme.Other", "Other", &dates, None), None);
+        // A Store app never takes the date of a shortcut that shares its name, nor of a path outside the packages.
+        assert_eq!(installed_at("Acme.Notes_1a2b!App", "Notes", &dates, None), None);
+        assert_eq!(installed_at(r"..\x!App", "Other", &dates, Some(Path::new("."))), None);
+    }
+
+    #[test]
     fn a_shortcut_matches_by_exe_only_without_arguments() {
         assert_eq!(plain_exe(Some(r"C:\Users\u\Code.exe"), None), Some(r"C:\Users\u\Code.exe".into()));
         assert_eq!(plain_exe(Some(r"C:\Windows\System32\cmd.exe"), Some("/k VsDevCmd.bat")), None);
@@ -596,7 +655,7 @@ mod tests {
 
     #[test]
     fn open_apps_find_their_start_entries() {
-        let app = |id: &str, source: &'static str, exe: Option<&str>| App { id: id.into(), name: id.into(), source, exe: exe.map(Into::into) };
+        let app = |id: &str, source: &'static str, exe: Option<&str>| App { id: id.into(), name: id.into(), source, exe: exe.map(Into::into), installed: None };
         let apps = [
             app("shell:AppsFolder\\Chrome", "start", None), // its shortcut has arguments
             app("shell:AppsFolder\\VSCode", "start", Some(r"C:\Users\u\Code.exe")),

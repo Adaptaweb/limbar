@@ -1427,12 +1427,15 @@ export interface LauncherAppEntry {
   id: string;
   name: string;
   source: "start" | "apppaths";
+  installed?: number;
 }
 
-const mockLauncherApps: LauncherAppEntry[] = ["Claude", "ChatGPT", "Copilot", "Cursor", "Perplexity", "Calculator", "Notepad", "Paint", "Spotify", "Terminal", "Uninstall Cursor"].map((name) => ({
+const mockLauncherApps: LauncherAppEntry[] = ["Claude", "ChatGPT", "Copilot", "Cursor", "Perplexity", "Calculator", "Notepad", "Paint", "Spotify", "Terminal", "Uninstall Cursor"].map((name, i) => ({
   id: `shell:AppsFolder\\${name}`,
   name,
   source: "start",
+  // Some of them installed in the last days.
+  ...(i % 3 === 0 && { installed: Date.now() - (i + 1) * 86_400_000 }),
 }));
 const mockLauncherIcon = (name: string) =>
   svgIcon(`<rect width="32" height="32" rx="8" fill="hsl(${[...name].reduce((h, c) => h + c.charCodeAt(0) * 7, 0) % 360} 55% 45%)"/><text x="16" y="21" font-size="14" font-family="sans-serif" fill="#fff" text-anchor="middle">${name[0]}</text>`);

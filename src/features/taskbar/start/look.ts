@@ -76,10 +76,10 @@ const NAME = 22;
 export const START_GAP = 4;
 /** The panel's padding at both sides. */
 const PAD = 32;
-/** All of the menu but the grid and Recently opened: the field, the heads, the footer. */
+/** All of the menu but the grid and the two lists under it, Recently installed and Recently opened: the field, the heads, the footer. */
 const REST = 180;
-/** Recently opened with its head. */
-const RECENT = 140;
+/** One of those lists with its head. */
+const LIST = 140;
 /** The least the footer and the heads need. */
 const MIN_W = 480;
 
@@ -88,12 +88,12 @@ export function startCell({ iconSize, names, spacing }: StartLook): { w: number;
   return { w: iconSize + (names ? room.named : room.x), h: iconSize + room.y + (names ? NAME : 0) };
 }
 
-/** The menu's size at 100 %, before it is held to its monitor (panelModel.ts fitPanel): with Recently opened, or without its section. */
-export function startSize(look: StartLook, recent: boolean): { w: number; h: number } {
+/** The menu's size at 100 %, before it is held to its monitor (panelModel.ts fitPanel): with as many `lists` under the grid. */
+export function startSize(look: StartLook, lists: number): { w: number; h: number } {
   const cell = startCell(look);
   return {
     w: Math.max(MIN_W, PAD + look.cols * cell.w + (look.cols - 1) * START_GAP),
-    h: REST + look.rows * cell.h + (look.rows - 1) * START_GAP + (recent ? RECENT : 0),
+    h: REST + look.rows * cell.h + (look.rows - 1) * START_GAP + lists * LIST,
   };
 }
 

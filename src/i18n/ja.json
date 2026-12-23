@@ -2634,5 +2634,9 @@
   "Strichstärke": "太さ",
   "Dünn": "細い",
   "Fett": "太い",
-  "Datum neben der Uhrzeit": "時刻の横に日付"
+  "Datum neben der Uhrzeit": "時刻の横に日付",
+  "Kürzlich installiert": "最近インストールした項目",
+  "Nur Apps anzeigen": "アプリのみ表示",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "ピン留めしたアプリとフォルダーのみ。下の一覧は表示しません",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "過去30日間にインストールしたアプリ"
 }

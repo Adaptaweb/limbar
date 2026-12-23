@@ -18,8 +18,8 @@ import { fileHits, latestSearch } from "../search/files";
 import { keepSelected, settingsSearchHit, webOrPathHit, type Hit, type HitIcon } from "../search/model";
 import { runAction } from "../search/run";
 import { START_GAP, startCell, startListCols, startSize } from "../start/look";
-import { byLetter, findApps, indexApps, lastStarted } from "../start/model";
-import { editPins, freshApps, startApp, startPins, startUses } from "../start/store";
+import { byLetter, findApps, indexApps, lastStarted, startLists } from "../start/model";
+import { editPins, freshApps, startApp, startPins, startUses, useInstalled } from "../start/store";
 import { barWindows, openBarSettings, setTaskbar } from "../store";
 import { folderLabel } from "./FolderPanel";
 import { pressDragged } from "./press";
@@ -259,7 +259,7 @@ const HEAD = "flex h-7 shrink-0 items-center justify-between";
 
 const CELL = "pressable flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-[14px] px-1 outline-none hover:bg-fill-2 focus-visible:bg-fill-3";
 
-/** The pinned apps and their folders, or the apps of the open `folder` in their place, and under them what was opened last. */
+/** The pinned apps and their folders, or the apps of the open `folder` in their place, and under them the apps installed last and what was opened last. */
 function Home({
   pins,
   folder,
@@ -275,7 +275,8 @@ function Home({
   onStart: (a: Entry, how?: Fresh) => void;
   onMenu: (on: Entry | AppFolder, e: ReactMouseEvent<HTMLElement>) => void;
 }) {
-  const { startRecent, startLook: look } = settings.use().taskbar;
+  const { taskbar: bar } = settings.use();
+  const look = bar.startLook;
   // Only what is dragged: the pointer's moves would draw the whole grid again.
   const dragged = useSyncExternalStore(startDrag.subscribe, () => startDrag.get()?.id ?? null);
   const cell = (key: string) => ({ height: startCell(look).h, opacity: key === dragged ? 0.2 : 1 });
@@ -344,7 +345,8 @@ function Home({
           );
         })}
       </div>
-      {startRecent && <Recent onStart={onStart} onMenu={onMenu} />}
+      <Installed onStart={onStart} onMenu={onMenu} />
+      {startLists(bar).recent && <Recent onStart={onStart} onMenu={onMenu} />}
     </>
   );
 }
@@ -377,10 +379,41 @@ function FolderName({ folder }: { folder: AppFolder }) {
 }
 
 /** The columns of the lists in a menu this wide. */
-const useListCols = (): number => startListCols(startSize(settings.use().taskbar.startLook, false).w);
+const useListCols = (): number => startListCols(startSize(settings.use().taskbar.startLook, 0).w);
+
+type ListProps = { onStart: (a: Entry, how?: Fresh) => void; onMenu: (a: Entry, e: ReactMouseEvent<HTMLElement>) => void };
+
+/** The apps installed in the last weeks, newest first; nothing without any. */
+function Installed({ onStart, onMenu }: ListProps) {
+  const cols = useListCols();
+  const apps = useInstalled(2 * cols);
+  const icons = useIcons(apps.map((a) => a.id));
+  if (!apps.length) return null;
+  return (
+    <List title={t("Kürzlich installiert")} cols={cols}>
+      {apps.map((a) => (
+        <RecentCell key={a.id} name={a.name} icon={icons[a.id]} onClick={() => onStart(a)} onMenu={(e) => onMenu(a, e)} />
+      ))}
+    </List>
+  );
+}
+
+/** A list under the pins, two rows tall. */
+function List({ title, cols, children }: { title: string; cols: number; children: ReactNode }) {
+  return (
+    <>
+      <div className={`${HEAD} mt-2`}>
+        <h2 className="px-1 text-footnote font-semibold text-label">{title}</h2>
+      </div>
+      <div data-grid={cols} className="mt-1 grid h-[92px] shrink-0 content-start gap-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {children}
+      </div>
+    </>
+  );
+}
 
 /** The files Windows recorded as opened last; where it keeps no such list, the apps started last from here. Nothing at all without either. */
-function Recent({ onStart, onMenu }: { onStart: (a: Entry, how?: Fresh) => void; onMenu: (a: Entry, e: ReactMouseEvent<HTMLElement>) => void }) {
+function Recent({ onStart, onMenu }: ListProps) {
   const [list, setList] = useState<JumpList | "none" | null>(null);
   const { apps } = launcherApps.use();
   const uses = startUses.use();
@@ -406,11 +439,7 @@ function Recent({ onStart, onMenu }: { onStart: (a: Entry, how?: Fresh) => void;
   if (!count) return null;
   const token = list && list !== "none" ? list.token : 0;
   return (
-    <>
-      <div className={`${HEAD} mt-2`}>
-        <h2 className="px-1 text-footnote font-semibold text-label">{t("Zuletzt geöffnet")}</h2>
-      </div>
-      <div data-grid={cols} className="mt-1 grid h-[92px] shrink-0 content-start gap-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <List title={t("Zuletzt geöffnet")} cols={cols}>
         {files.map((f) => (
           <RecentCell
             key={f.id}
@@ -426,8 +455,7 @@ function Recent({ onStart, onMenu }: { onStart: (a: Entry, how?: Fresh) => void;
         {last.map((a) => (
           <RecentCell key={a.id} name={a.name} icon={icons[a.id]} onClick={() => onStart(a)} onMenu={(e) => onMenu(a, e)} />
         ))}
-      </div>
-    </>
+    </List>
   );
 }
 

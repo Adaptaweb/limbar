@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.8.0",
+    "date": "2026-12-23",
+    "items": [
+      {
+        "en": "Start lists the apps you installed in the last 30 days, newest first",
+        "es": "El menú Inicio lista las apps instaladas en los últimos 30 días, la más reciente primero"
+      },
+      {
+        "en": "Choose what Start shows: recently installed, recently opened, or only your apps (Settings, Start menu, Content)",
+        "es": "Elige qué muestra el menú Inicio: instaladas recientemente, abiertos recientemente o solo tus apps (Configuración, Menú Inicio, Contenido)"
+      }
+    ]
+  },
+  {
     "version": "1.7.0",
     "date": "2026-12-22",
     "items": [

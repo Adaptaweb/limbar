@@ -2634,5 +2634,9 @@
   "Strichstärke": "मोटाई",
   "Dünn": "पतला",
   "Fett": "मोटा",
-  "Datum neben der Uhrzeit": "समय के पास तारीख"
+  "Datum neben der Uhrzeit": "समय के पास तारीख",
+  "Kürzlich installiert": "हाल ही में इंस्टॉल किए गए",
+  "Nur Apps anzeigen": "केवल ऐप दिखाएँ",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "केवल पिन किए गए ऐप और फ़ोल्डर, नीचे की सूचियों के बिना",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "पिछले 30 दिनों में इंस्टॉल किए गए ऐप"
 }

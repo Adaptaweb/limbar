@@ -865,6 +865,8 @@ test("the bar stands on the bottom unless the top is saved", () => {
   assert.deepEqual([{}, { enabled: true }, { enabled: true, startMenu: false }].map((v) => startKeyWanted(normalizeTaskbar(v))), [false, true, false]);
   assert.deepEqual(normalizeTaskbar({ startPins: [{ id: "a", name: "A" }, 1, { id: "a", name: "A" }] }).startPins, [{ id: "a", name: "A" }]);
   assert.equal(normalizeTaskbar({}).startRecent, true);
+  assert.equal(normalizeTaskbar({}).startInstalled, true);
+  assert.equal(normalizeTaskbar({}).startOnlyApps, false);
   assert.equal(normalizeTaskbar({}).startIcon, "windows");
   for (const v of START_ICONS) assert.equal(normalizeTaskbar({ startIcon: v }).startIcon, v);
   for (const v of ["orb", "Windows", "logo", 1, null, {}]) assert.equal(normalizeTaskbar({ startIcon: v }).startIcon, "windows");

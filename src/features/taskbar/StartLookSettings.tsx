@@ -6,6 +6,7 @@ import { launcherApps, loadApps, useIcons } from "../launcher/store";
 import { keyOf, placesOf } from "./folderModel";
 import { sizeFor } from "./screens";
 import { START_COLS, START_GAP, START_ICON, START_LOOK, START_PRESETS, START_ROWS, presetOf, startCell, startSize, type StartLook, type StartPlace, type StartPlate, type StartPreset, type StartShape, type StartSpacing } from "./start/look";
+import { startLists } from "./start/model";
 import { startPins } from "./start/store";
 import { setTaskbar } from "./store";
 import { PxRow, SizeRow } from "./TaskbarSettings";
@@ -17,16 +18,17 @@ const set = (patch: Partial<StartLook>) => setTaskbar((cur) => ({ startLook: { .
 /** Start menu → its look: a drawing of the menu as it is set, ready looks, and each part of them. */
 export function StartLookSettings() {
   const { taskbar } = settings.use();
-  const { startLook: look, startRecent } = taskbar;
+  const { startLook: look } = taskbar;
+  const shown = startLists(taskbar), lists = Number(shown.recent) + Number(shown.installed);
   const preset = presetOf(look);
-  const { h } = startSize(look, startRecent);
+  const { h } = startSize(look, lists);
   // The bar's window ends here (bar.rs bar_rect): a taller menu shows fewer rows and scrolls.
   const room = Math.min(792, screen.availHeight * 0.75) - sizeFor(taskbar, null).height - 24;
   const plated = look.shape !== "original";
   return (
     <>
       <Group id="settings-taskbar-start-look" title={t("Aussehen")}>
-        <Preview look={look} recent={startRecent} />
+        <Preview look={look} lists={lists} />
         <div className="p-3">
           <StyleCards<StartPreset | "own">
             label={t("Aussehen")}
@@ -143,9 +145,9 @@ function usePins(count: number) {
 const FIT = { w: 440, h: 300 };
 
 /** The menu as it opens, smaller: its own pins in its own measures, the rest as plain shapes. */
-function Preview({ look, recent }: { look: StartLook; recent: boolean }) {
+function Preview({ look, lists }: { look: StartLook; lists: number }) {
   useEffect(() => void loadApps(), []);
-  const { w, h } = startSize(look, recent);
+  const { w, h } = startSize(look, lists);
   const scale = Math.min(FIT.w / w, FIT.h / h, 1);
   const cell = startCell(look);
   const { pins, icons } = usePins(Infinity);
@@ -172,13 +174,13 @@ function Preview({ look, recent }: { look: StartLook; recent: boolean }) {
               );
             })}
           </div>
-          {recent && (
-            <div className="grid h-[132px] shrink-0 grid-cols-2 content-end gap-2 pb-2">
+          {Array.from({ length: lists }, (_, n) => (
+            <div key={n} className="grid h-[132px] shrink-0 grid-cols-2 content-end gap-2 pb-2">
               {[0, 1, 2, 3].map((i) => (
                 <span key={i} className={`h-8 ${line}`} />
               ))}
             </div>
-          )}
+          ))}
           <div className="mt-2 flex shrink-0 items-center justify-between border-t border-separator pt-2">
             <span className="flex h-10 items-center gap-2.5">
               <span className={`size-8 ${line}`} />

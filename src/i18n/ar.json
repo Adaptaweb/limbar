@@ -2634,5 +2634,9 @@
   "Strichstärke": "السماكة",
   "Dünn": "رفيع",
   "Fett": "عريض",
-  "Datum neben der Uhrzeit": "التاريخ بجانب الوقت"
+  "Datum neben der Uhrzeit": "التاريخ بجانب الوقت",
+  "Kürzlich installiert": "المثبتة حديثًا",
+  "Nur Apps anzeigen": "إظهار التطبيقات فقط",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "التطبيقات والمجلدات المثبتة في القائمة فقط، دون القوائم أسفلها",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "التطبيقات التي ثُبّتت خلال آخر 30 يومًا"
 }

@@ -33,6 +33,8 @@ import { DisksPanel, diskScan, panelDisks } from "./DisksPanel";
 import { SearchPanel } from "./SearchPanel";
 import { levelRows } from "../disks";
 import { startSize } from "../start/look";
+import { startLists } from "../start/model";
+import { useInstalled } from "../start/store";
 
 /** The panel's corners at 100 %, CSS px: the notch's open panel where it floats, without ears. */
 const RADIUS = 30;
@@ -104,12 +106,13 @@ function usePanelSize(shows: PanelContent, apps: number, widgets: number[], fold
   const toolSize = useToolSize(tab?.id ?? "", tab?.size ?? TOOL_FALLBACK);
   const override = sizeOverride.use();
   const extra = sizeExtra.use();
-  const { height, iconSize, trayShown, shape, spacing, startRecent, startLook } = useBarSettings();
+  const { height, iconSize, trayShown, shape, spacing, startLook, ...bar } = useBarSettings();
   const { icons } = trayState.use();
   const folded = trayFolded.use();
   const quick = quickLayout.use();
   const page = quickPage.use();
   const hasRecent = startHasRecent.use();
+  const hasInstalled = useInstalled(1).length > 0;
   const disks = panelDisks.use();
   const scan = diskScan.use();
   if (shows.kind === "disks") return scan ? DISKS_SIZE(levelRows(scan.levels[scan.levels.length - 1]), true) : DISKS_SIZE((disks ?? barFeed.get().disks).length);
@@ -120,7 +123,7 @@ function usePanelSize(shows: PanelContent, apps: number, widgets: number[], fold
   if (shows.kind === "quick") return page ? QUICK_PAGE_SIZE(page.rows, page.extra) : QUICK_SIZE(quick);
   if (shows.kind === "clock") return CLOCK_SIZE;
   if (shows.kind === "search") return SEARCH_SIZE;
-  if (shows.kind === "start") return startSize(startLook, startRecent && hasRecent);
+  if (shows.kind === "start") return startSize(startLook, Number(startLists(bar).recent && hasRecent) + Number(hasInstalled));
   if (shows.kind === "crypto") return CRYPTO_SIZE;
   if (shows.kind === "recycle") return RECYCLE_SIZE;
   if (!tab) return null;

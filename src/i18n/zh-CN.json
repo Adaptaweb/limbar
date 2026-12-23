@@ -2634,5 +2634,9 @@
   "Strichstärke": "粗细",
   "Dünn": "细",
   "Fett": "粗",
-  "Datum neben der Uhrzeit": "时间旁显示日期"
+  "Datum neben der Uhrzeit": "时间旁显示日期",
+  "Kürzlich installiert": "最近安装",
+  "Nur Apps anzeigen": "仅显示应用",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "仅显示固定的应用和文件夹，不显示下方的列表",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "最近 30 天内安装的应用"
 }

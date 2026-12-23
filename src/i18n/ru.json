@@ -2634,5 +2634,9 @@
   "Strichstärke": "Толщина",
   "Dünn": "Тонкая",
   "Fett": "Жирная",
-  "Datum neben der Uhrzeit": "Дата рядом со временем"
+  "Datum neben der Uhrzeit": "Дата рядом со временем",
+  "Kürzlich installiert": "Недавно установленные",
+  "Nur Apps anzeigen": "Показывать только приложения",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "Только закреплённые приложения и папки, без списков под ними",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "Приложения, установленные за последние 30 дней"
 }

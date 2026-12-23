@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { START_PINS, byLetter, countUse, findApps, firstPins, indexApps, lastStarted, nearStart, readUses, weightOf, type Uses } from "./model.ts";
+import { START_PINS, byLetter, countUse, findApps, firstPins, indexApps, lastInstalled, lastStarted, nearStart, readUses, startLists, weightOf, type Uses } from "./model.ts";
 import type { LauncherApp } from "../../launcher/apps.ts";
 
 const app = (name: string, id = name): LauncherApp => ({ id, name, source: "start" });
@@ -65,6 +65,17 @@ test("saved uses that are broken are dropped", () => {
 test("the apps started last, only those still installed", () => {
   const uses: Uses = { Word: { n: 9, at: 1 }, Paint: { n: 1, at: 5 }, Gone: { n: 1, at: 9 } };
   assert.deepEqual(lastStarted(NAMES.map((n) => app(n)), uses).map((a) => a.name), ["Paint", "Word"]);
+});
+
+test("the apps installed in the last 30 days, newest first, only those Windows dates", () => {
+  const list = [{ ...app("Old"), installed: 0 }, { ...app("Paint"), installed: 35 * DAY }, app("Word"), { ...app("Edge"), installed: 39 * DAY }];
+  assert.deepEqual(lastInstalled(list, 40 * DAY).map((a) => a.name), ["Edge", "Paint"]);
+  assert.deepEqual(lastInstalled(list, 40 * DAY, 1).map((a) => a.name), ["Edge"]);
+});
+
+test("apps alone hides both lists and leaves their switches", () => {
+  assert.deepEqual(startLists({ startOnlyApps: false, startRecent: true, startInstalled: false }), { recent: true, installed: false });
+  assert.deepEqual(startLists({ startOnlyApps: true, startRecent: true, startInstalled: true }), { recent: false, installed: false });
 });
 
 test("the first pins are the bar's, the Launcher's and Windows' own, each once and a page at most", () => {

@@ -2633,5 +2633,9 @@
   "Strichstärke": "Товщина",
   "Dünn": "Тонка",
   "Fett": "Жирна",
-  "Datum neben der Uhrzeit": "Дата поруч із часом"
+  "Datum neben der Uhrzeit": "Дата поруч із часом",
+  "Kürzlich installiert": "Нещодавно встановлені",
+  "Nur Apps anzeigen": "Показувати лише програми",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "Лише закріплені програми й папки, без списків під ними",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "Програми, встановлені за останні 30 днів"
 }

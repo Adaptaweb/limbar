@@ -2634,5 +2634,9 @@
   "Strichstärke": "Grosor",
   "Dünn": "Fino",
   "Fett": "Negrita",
-  "Datum neben der Uhrzeit": "Fecha junto a la hora"
+  "Datum neben der Uhrzeit": "Fecha junto a la hora",
+  "Kürzlich installiert": "Instaladas recientemente",
+  "Nur Apps anzeigen": "Mostrar solo apps",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "Solo las apps y carpetas ancladas, sin las listas de debajo",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "Apps instaladas en los últimos 30 días"
 }

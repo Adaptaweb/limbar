@@ -162,6 +162,10 @@ export interface TaskbarSettings {
   startFolders: Folder[];
   /** The menu lists what was opened last. */
   startRecent: boolean;
+  /** It lists the apps installed last. */
+  startInstalled: boolean;
+  /** It shows the apps and their folders alone; the two lists keep their own switches for when it is off. */
+  startOnlyApps: boolean;
   /** Its grid, its icons and where it opens (start/look.ts). */
   startLook: StartLook;
   /** The bar lists the windows of every virtual desktop, as Windows' "Show taskbar apps on all desktops". */
@@ -288,6 +292,8 @@ export const TASKBAR_DEFAULTS: TaskbarSettings = {
   startPins: null,
   startFolders: [],
   startRecent: true,
+  startInstalled: true,
+  startOnlyApps: false,
   startLook: START_LOOK,
   allDesktops: false,
   coin: "BTC",
@@ -498,6 +504,8 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     startPins: normalizeFavorites(s.startPins),
     startFolders: normalizeFolders(s.startFolders, normalizeFavorites(s.startPins)),
     startRecent: s.startRecent !== false,
+    startInstalled: s.startInstalled !== false,
+    startOnlyApps: s.startOnlyApps === true,
     startLook: normalizeStartLook(s.startLook),
     allDesktops: s.allDesktops === true,
     coin: CRYPTO_COINS.includes(s.coin as CryptoCoin) ? (s.coin as CryptoCoin) : d.coin,

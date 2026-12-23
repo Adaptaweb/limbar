@@ -370,7 +370,7 @@ function StartIconPick() {
 
 /** What the Start button opens, on every bar: Crest's Start menu or Windows'. */
 function StartMenuRows() {
-  const { startMenu, startRecent, startPins } = settings.use().taskbar;
+  const { startMenu, startPins } = settings.use().taskbar;
   const [reading, setReading] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [outcome, setOutcome] = useState<string | null>(null);
@@ -405,11 +405,6 @@ function StartMenuRows() {
         <Switch label={t("Crest-Startmenü")} checked={startMenu} onChange={(on) => setTaskbar({ startMenu: on })} />
       </Row>
       {startMenu && (
-        <Row icon="schedule" label={t("Zuletzt geöffnet")} hint={t("Dateien, die Windows sich merkt, sonst die zuletzt im Startmenü geöffneten Apps")}>
-          <Switch label={t("Zuletzt geöffnet")} checked={startRecent} onChange={(on) => setTaskbar({ startRecent: on })} />
-        </Row>
-      )}
-      {startMenu && (
         <Row
           icon="file_open"
           label={<span className="whitespace-normal">{t("Apps des Windows-Startmenüs")}</span>}
@@ -429,6 +424,28 @@ function StartMenuRows() {
   );
 }
 
+/** What the menu shows besides its pinned apps. */
+function StartContentRows() {
+  const { startOnlyApps, startInstalled, startRecent } = settings.use().taskbar;
+  return (
+    <>
+      <Row icon="apps" label={t("Nur Apps anzeigen")} hint={t("Nur die angehefteten Apps und Ordner, ohne die Listen darunter")}>
+        <Switch label={t("Nur Apps anzeigen")} checked={startOnlyApps} onChange={(on) => setTaskbar({ startOnlyApps: on })} />
+      </Row>
+      {!startOnlyApps && (
+        <>
+          <Row icon="download_done" label={t("Kürzlich installiert")} hint={t("Apps, die in den letzten 30 Tagen installiert wurden")}>
+            <Switch label={t("Kürzlich installiert")} checked={startInstalled} onChange={(on) => setTaskbar({ startInstalled: on })} />
+          </Row>
+          <Row icon="schedule" label={t("Zuletzt geöffnet")} hint={t("Dateien, die Windows sich merkt, sonst die zuletzt im Startmenü geöffneten Apps")}>
+            <Switch label={t("Zuletzt geöffnet")} checked={startRecent} onChange={(on) => setTaskbar({ startRecent: on })} />
+          </Row>
+        </>
+      )}
+    </>
+  );
+}
+
 /** The Start menu page: what the Start button and the Windows key open, the menu's apps, and the button's icon; the same on every bar. */
 export function StartPage() {
   const { startMenu } = settings.use().taskbar;
@@ -437,6 +454,11 @@ export function StartPage() {
       <Group id="settings-taskbar-start">
         <StartMenuRows />
       </Group>
+      {startMenu && (
+        <Group id="settings-taskbar-start-content" title={t("Inhalt")}>
+          <StartContentRows />
+        </Group>
+      )}
       {startMenu && <StartLookSettings />}
       <Group id="settings-taskbar-start-icon" title={t("Startsymbol")}>
         <StartIconPick />

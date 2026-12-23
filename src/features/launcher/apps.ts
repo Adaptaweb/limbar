@@ -6,6 +6,8 @@ export interface LauncherApp {
   name: string;
   /** "start" = Start menu (AppsFolder, includes Store apps), "apppaths" = App Paths registry. */
   source: "start" | "apppaths";
+  /** When it was installed, ms since 1970, where Windows tells (launcher.rs `installed_at`). */
+  installed?: number;
 }
 
 /** A pinned app; the name is kept so the tile shows before the list has loaded. */

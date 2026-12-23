@@ -2634,5 +2634,9 @@
   "Strichstärke": "Thickness",
   "Dünn": "Thin",
   "Fett": "Bold",
-  "Datum neben der Uhrzeit": "Date beside the time"
+  "Datum neben der Uhrzeit": "Date beside the time",
+  "Kürzlich installiert": "Recently installed",
+  "Nur Apps anzeigen": "Show only apps",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "Only the pinned apps and folders, without the lists below them",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "Apps installed in the last 30 days"
 }

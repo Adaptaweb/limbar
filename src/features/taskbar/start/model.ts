@@ -126,6 +126,22 @@ export const lastStarted = (apps: readonly LauncherApp[], uses: Uses, limit = ST
     .sort((a, b) => uses[b.id].at - uses[a.id].at)
     .slice(0, limit);
 
+/** An app counts as recently installed this long. */
+const NEW_FOR = 30 * 24 * 60 * 60 * 1000;
+
+/** The apps installed last, newest first. */
+export const lastInstalled = (apps: readonly LauncherApp[], now: number, limit = START_RECENT): LauncherApp[] =>
+  apps
+    .filter((a) => a.installed !== undefined && now - a.installed < NEW_FOR)
+    .sort((a, b) => b.installed! - a.installed!)
+    .slice(0, limit);
+
+/** The lists under the pins the settings let show: neither with apps alone. */
+export const startLists = (s: { startOnlyApps: boolean; startRecent: boolean; startInstalled: boolean }): { recent: boolean; installed: boolean } => ({
+  recent: !s.startOnlyApps && s.startRecent,
+  installed: !s.startOnlyApps && s.startInstalled,
+});
+
 /** Windows' own apps that fill the first pins, by a part of their id. */
 const COMMON = [
   "Microsoft.Windows.Explorer",

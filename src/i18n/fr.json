@@ -2634,5 +2634,9 @@
   "Strichstärke": "Épaisseur",
   "Dünn": "Fin",
   "Fett": "Gras",
-  "Datum neben der Uhrzeit": "Date à côté de l’heure"
+  "Datum neben der Uhrzeit": "Date à côté de l’heure",
+  "Kürzlich installiert": "Installées récemment",
+  "Nur Apps anzeigen": "Afficher uniquement les apps",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "Seulement les apps et dossiers épinglés, sans les listes en dessous",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "Apps installées au cours des 30 derniers jours"
 }

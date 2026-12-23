@@ -4,14 +4,15 @@ import { START_LOOK, START_PRESETS, mainColour, normalizeStartLook, presetOf, st
 
 test("nothing saved is the look the menu always had, and what is wrong or out of range is held", () => {
   assert.deepEqual(normalizeStartLook(undefined), START_LOOK);
-  assert.deepEqual(startSize(START_LOOK, true), { w: 616, h: 580 });
-  assert.equal(startSize(START_LOOK, false).h, 440);
+  assert.deepEqual(startSize(START_LOOK, 1), { w: 616, h: 580 });
+  assert.equal(startSize(START_LOOK, 0).h, 440);
+  assert.equal(startSize(START_LOOK, 2).h, 720);
   const odd = normalizeStartLook({ cols: 99, rows: 0, iconSize: "x", shape: "blob", plate: 1, names: false, place: "button" });
   assert.deepEqual([odd.cols, odd.rows, odd.iconSize, odd.shape, odd.plate, odd.names, odd.place], [10, 2, 40, "original", "neutral", false, "button"]);
 });
 
 test("the menu grows with its columns, rows, icons and names, and never gets too narrow for its footer", () => {
-  const w = (p: object) => startSize({ ...START_LOOK, ...p }, true).w, h = (p: object) => startSize({ ...START_LOOK, ...p }, true).h;
+  const w = (p: object) => startSize({ ...START_LOOK, ...p }, 1).w, h = (p: object) => startSize({ ...START_LOOK, ...p }, 1).h;
   assert.ok(w({ cols: 8 }) > w({}) && h({ rows: 4 }) > h({}) && w({ iconSize: 60 }) > w({}) && h({ iconSize: 60 }) > h({}));
   assert.ok(h({ names: false }) < h({}) && w({ spacing: "wide" }) > w({}));
   assert.equal(w({ cols: 4, iconSize: 24, names: false }), 480);

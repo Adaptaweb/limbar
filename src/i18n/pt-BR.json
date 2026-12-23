@@ -2634,5 +2634,9 @@
   "Strichstärke": "Espessura",
   "Dünn": "Fino",
   "Fett": "Negrito",
-  "Datum neben der Uhrzeit": "Data ao lado da hora"
+  "Datum neben der Uhrzeit": "Data ao lado da hora",
+  "Kürzlich installiert": "Instalados recentemente",
+  "Nur Apps anzeigen": "Mostrar só apps",
+  "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "Só os apps e pastas fixados, sem as listas abaixo",
+  "Apps, die in den letzten 30 Tagen installiert wurden": "Apps instalados nos últimos 30 dias"
 }
