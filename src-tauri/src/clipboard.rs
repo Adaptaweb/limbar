@@ -2,7 +2,8 @@
 //!
 //! A thread polls `GetClipboardSequenceNumber` (cheap, no window needed; on a Mac the pasteboard's change count) and
 //! reads the content on every change. Password manager content is skipped.
-//! History lives in memory only and is empty after a restart (privacy).
+//! History lives in memory only and is empty after a restart (privacy), but for the entries the user pinned: those are kept in
+//! `clipboard-pins.bin` in the app data folder, encrypted with Windows DPAPI for this Windows user (vault.rs `protect`).
 
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -13,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use arboard::{Clipboard, ImageData};
 use base64::Engine;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 #[cfg(windows)]
 use windows::core::w;
@@ -41,6 +42,8 @@ unsafe fn GetClipboardSequenceNumber() -> u32 {
 }
 
 const MAX_ITEMS: usize = 40;
+/// Pinned entries stay past both limits, so they have one of their own.
+const MAX_PINS: usize = 50;
 /// Only the newest images are kept (stored as PNG, a screenshot is roughly 0.5–3 MB).
 const MAX_IMAGES: usize = 8;
 /// Texts above this (a whole log file) are not kept: 40 of them would sit in memory for days.
@@ -111,6 +114,8 @@ pub struct ClipItem {
     folders: usize,
     /// Unix time in ms.
     copied_at: u64,
+    /// Kept past the limits, a cleared history and a restart.
+    pinned: bool,
 }
 
 #[derive(Default)]
@@ -122,6 +127,9 @@ pub struct ClipboardState {
     next_id: Mutex<u64>,
     /// What gets recorded, see `Mode`. Set by the frontend from the enabled tools.
     mode: AtomicU8,
+    /// Whether the pins' file may be written: not before it was read, nor while it could not be. Held as it is written, so an older
+    /// list never lands over a newer one.
+    pins_read: Mutex<bool>,
 }
 
 /// Recording modes. `ALL` is the default, so nothing is missed before the frontend reports.
@@ -149,6 +157,7 @@ pub fn clipboard_mode(mode: &str, app: AppHandle, state: State<'_, ClipboardStat
     }
     let before = state.entries.lock().unwrap().len();
     state.entries.lock().unwrap().retain(|e| match mode {
+        _ if e.item.pinned => true,
         MODE_OFF => false,
         MODE_TEXT => matches!(e.content, Content::Text(_)),
         _ => true,
@@ -249,16 +258,179 @@ fn ctrl_v() -> [INPUT; 4] {
     [key(VK_CONTROL, Default::default()), key(VK_V, Default::default()), key(VK_V, KEYEVENTF_KEYUP), key(VK_CONTROL, KEYEVENTF_KEYUP)]
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn clipboard_delete(id: u64, app: AppHandle, state: State<'_, ClipboardState>) {
-    state.entries.lock().unwrap().retain(|e| e.id != id);
+    let pinned = {
+        let mut entries = state.entries.lock().unwrap();
+        let pinned = entries.iter().any(|e| e.id == id && e.item.pinned);
+        entries.retain(|e| e.id != id);
+        pinned
+    };
+    emit(&app, &state);
+    if pinned {
+        let _ = save_pins(&app, &state);
+    }
+}
+
+/// Everything but the pinned entries.
+#[tauri::command]
+pub fn clipboard_clear(app: AppHandle, state: State<'_, ClipboardState>) {
+    state.entries.lock().unwrap().retain(|e| e.item.pinned);
     emit(&app, &state);
 }
 
-#[tauri::command]
-pub fn clipboard_clear(app: AppHandle, state: State<'_, ClipboardState>) {
-    state.entries.lock().unwrap().clear();
+/// Pins an entry or lets go of it. Errors: "gone", "full" (`MAX_PINS`), "failed" (not written: it is pinned until Crest quits).
+#[tauri::command(async)]
+pub fn clipboard_pin(id: u64, on: bool, app: AppHandle, state: State<'_, ClipboardState>) -> Result<(), String> {
+    {
+        let mut entries = state.entries.lock().unwrap();
+        if on && entries.iter().filter(|e| e.item.pinned).count() >= MAX_PINS {
+            return Err("full".into());
+        }
+        entries.iter_mut().find(|e| e.id == id).ok_or("gone")?.item.pinned = on;
+        trim(&mut entries);
+    }
     emit(&app, &state);
+    save_pins(&app, &state)
+}
+
+/// The entries whose whole text, or a file's whole path, holds every word of `query`: the list the page has carries only the start of
+/// a long text.
+#[tauri::command(async)]
+pub fn clipboard_find(query: String, state: State<'_, ClipboardState>) -> Vec<u64> {
+    let query = query.to_lowercase();
+    let words: Vec<&str> = query.split_whitespace().collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let entries = state.entries.lock().unwrap();
+    entries.iter().filter(|e| holds(&e.content, &words)).map(|e| e.id).collect()
+}
+
+fn holds(content: &Content, words: &[&str]) -> bool {
+    let text = match content {
+        Content::Text(t) => t.to_lowercase(),
+        Content::Files(files) => files.iter().map(|p| p.display().to_string().to_lowercase()).collect::<Vec<_>>().join("\n"),
+        Content::Image(_) => return false,
+    };
+    words.iter().all(|w| text.contains(w))
+}
+
+/// A pinned entry as the file has it; pictures as PNG in Base64.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SavedPin {
+    copied_at: u64,
+    content: SavedContent,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum SavedContent {
+    Text(String),
+    Image(String),
+    Files(Vec<PathBuf>),
+}
+
+impl SavedPin {
+    fn of(entry: &Entry) -> Self {
+        let content = match &entry.content {
+            Content::Text(t) => SavedContent::Text(t.clone()),
+            Content::Image(img) => SavedContent::Image(base64::engine::general_purpose::STANDARD.encode(&img.png)),
+            Content::Files(files) => SavedContent::Files(files.clone()),
+        };
+        Self { copied_at: entry.item.copied_at, content }
+    }
+
+    /// None for a picture that no longer reads.
+    fn content(self) -> Option<Content> {
+        Some(match self.content {
+            SavedContent::Text(t) => Content::Text(t),
+            SavedContent::Files(files) => Content::Files(files),
+            SavedContent::Image(b64) => {
+                let png = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
+                let rgba = image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok()?.to_rgba8();
+                Content::Image(StoredImage { width: rgba.width(), height: rgba.height(), thumbnail: thumbnail(&rgba)?, png })
+            }
+        })
+    }
+}
+
+fn pins_path(app: &AppHandle) -> Option<PathBuf> {
+    let dir = crate::portable::app_data_dir(app).ok()?;
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir.join("clipboard-pins.bin"))
+}
+
+fn save_pins(app: &AppHandle, state: &ClipboardState) -> Result<(), String> {
+    let read = state.pins_read.lock().unwrap();
+    if !*read {
+        return Err("failed".into());
+    }
+    let pins: Vec<SavedPin> = state.entries.lock().unwrap().iter().filter(|e| e.item.pinned).map(SavedPin::of).collect();
+    let path = pins_path(app).ok_or("failed")?;
+    if pins.is_empty() {
+        return match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err("failed".into()),
+            _ => Ok(()),
+        };
+    }
+    let plain = serde_json::to_vec(&pins).map_err(|_| "failed")?;
+    crate::write_atomic(&path, &seal(&plain)?).map_err(|_| "failed".into())
+}
+
+/// The pins of earlier runs into the history, as Crest starts. A file that cannot be opened now is left alone, and so are the pins of
+/// this run; one that does not decrypt (another Windows user's, a damaged one) is set aside.
+fn load_pins(app: &AppHandle, state: &ClipboardState) {
+    let Some(path) = pins_path(app) else { return };
+    let cipher = match std::fs::read(&path) {
+        Ok(cipher) => Some(cipher),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return eprintln!("clipboard: the pinned entries cannot be read now: {e}"),
+    };
+    if let Some(cipher) = cipher {
+        match open(&cipher).ok().and_then(|plain| serde_json::from_slice::<Vec<SavedPin>>(&plain).ok()) {
+            Some(pins) => {
+                for pin in pins {
+                    let copied_at = pin.copied_at;
+                    let Some(content) = pin.content() else { continue };
+                    let id = next_id(state);
+                    let Some(mut item) = describe(id, &content) else { continue };
+                    item.copied_at = copied_at;
+                    item.pinned = true;
+                    state.entries.lock().unwrap().push(Entry { id, content, item });
+                }
+            }
+            None => {
+                if std::fs::rename(&path, path.with_extension("unreadable")).is_err() {
+                    return;
+                }
+            }
+        }
+    }
+    *state.pins_read.lock().unwrap() = true;
+    emit(app, state);
+}
+
+#[cfg(windows)]
+fn seal(plain: &[u8]) -> Result<Vec<u8>, String> {
+    crate::vault::protect(plain)
+}
+
+#[cfg(windows)]
+fn open(cipher: &[u8]) -> Result<Vec<u8>, String> {
+    crate::vault::unprotect(cipher)
+}
+
+// Nothing to encrypt with here: the pins last until Crest quits.
+#[cfg(not(windows))]
+fn seal(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("failed".into())
+}
+
+#[cfg(not(windows))]
+fn open(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("failed".into())
 }
 
 /// Large preview of an image entry (copied image or first image file).
@@ -429,6 +601,7 @@ pub fn spawn(app: AppHandle) {
     thread::spawn(move || {
         let formats = PrivateFormats::register();
         let state = app.state::<ClipboardState>();
+        load_pins(&app, &state);
         // Ignore whatever is already in the clipboard at startup.
         *state.last_seq.lock().unwrap() = unsafe { GetClipboardSequenceNumber() };
 
@@ -588,26 +761,36 @@ fn add(state: &ClipboardState, content: Content) {
         }
     }
 
-    let id = {
-        let mut next = state.next_id.lock().unwrap();
-        *next += 1;
-        *next
-    };
+    let id = next_id(state);
     // Outside the lock: a file thumbnail decodes an image and would block the history commands.
     let Some(item) = describe(id, &content) else { return };
     let mut entries = state.entries.lock().unwrap();
     entries.insert(0, Entry { id, content, item });
+    trim(&mut entries);
+}
 
-    let mut images = 0;
+fn next_id(state: &ClipboardState) -> u64 {
+    let mut next = state.next_id.lock().unwrap();
+    *next += 1;
+    *next
+}
+
+/// The newest `MAX_ITEMS` entries, `MAX_IMAGES` pictures among them, and every pinned one, which counts for neither.
+fn trim(entries: &mut Vec<Entry>) {
+    let (mut kept, mut images) = (0, 0);
     entries.retain(|e| {
+        if e.item.pinned {
+            return true;
+        }
         if matches!(e.content, Content::Image(_)) {
             images += 1;
-            images <= MAX_IMAGES
-        } else {
-            true
+            if images > MAX_IMAGES {
+                return false;
+            }
         }
+        kept += 1;
+        kept <= MAX_ITEMS
     });
-    entries.truncate(MAX_ITEMS);
 }
 
 fn describe(id: u64, content: &Content) -> Option<ClipItem> {
@@ -622,6 +805,7 @@ fn describe(id: u64, content: &Content) -> Option<ClipItem> {
                 thumbnail: None,
                 folders: 0,
                 copied_at,
+                pinned: false,
             }
         }
         Content::Image(img) => {
@@ -632,6 +816,7 @@ fn describe(id: u64, content: &Content) -> Option<ClipItem> {
                 thumbnail: Some(img.thumbnail.clone()),
                 folders: 0,
                 copied_at,
+                pinned: false,
             }
         }
         Content::Files(files) => {
@@ -642,7 +827,7 @@ fn describe(id: u64, content: &Content) -> Option<ClipItem> {
             // First image file as preview, so copied photos look like photos.
             let thumbnail = files.iter().find(|p| is_image_file(p)).and_then(|p| file_thumbnail(p));
             let folders = files.iter().filter(|p| p.is_dir()).count();
-            ClipItem { id, kind: "files", text: names.join("\n"), thumbnail, folders, copied_at }
+            ClipItem { id, kind: "files", text: names.join("\n"), thumbnail, folders, copied_at, pinned: false }
         }
     })
 }
@@ -734,6 +919,47 @@ mod tests {
     }
 
     use super::*;
+
+    fn entry(id: u64, content: Content, pinned: bool) -> Entry {
+        let mut item = describe(id, &content).unwrap();
+        item.pinned = pinned;
+        Entry { id, content, item }
+    }
+
+    #[test]
+    fn pinned_entries_outlive_the_limits_and_count_for_none() {
+        let text = |id: u64, pinned| entry(id, Content::Text(format!("t{id}")), pinned);
+        let mut entries: Vec<Entry> = (0..60).map(|id| text(id, id >= 58)).collect();
+        trim(&mut entries);
+        assert_eq!(entries.len(), MAX_ITEMS + 2);
+        assert!(entries.iter().any(|e| e.id == 59) && !entries.iter().any(|e| e.id == 40));
+        let image = |id: u64| entry(id, Content::Image(StoredImage { width: 1, height: 1, png: vec![id as u8], thumbnail: String::new() }), id == 0);
+        let mut entries: Vec<Entry> = (0..12).map(image).collect();
+        trim(&mut entries);
+        assert_eq!(entries.len(), MAX_IMAGES + 1);
+    }
+
+    #[test]
+    fn a_pin_comes_back_as_it_was() {
+        let img = StoredImage::new(ImageData { width: 2, height: 1, bytes: vec![1, 2, 3, 255, 4, 5, 6, 255].into() }).unwrap();
+        for content in [Content::Text("  hola\n".into()), Content::Image(img), Content::Files(vec![PathBuf::from("C:/a/b.txt")])] {
+            let before = entry(1, content, true);
+            let json = serde_json::to_vec(&SavedPin::of(&before)).unwrap();
+            let after = serde_json::from_slice::<SavedPin>(&json).unwrap();
+            assert_eq!(after.copied_at, before.item.copied_at);
+            match (after.content().unwrap(), &before.content) {
+                (Content::Files(a), Content::Files(b)) => assert_eq!(&a, b),
+                (a, b) => assert!(same(&a, b)),
+            }
+        }
+    }
+
+    #[test]
+    fn a_search_reads_the_whole_text_and_the_whole_path() {
+        let long = Content::Text(format!("{} Factura FINAL", "x ".repeat(PREVIEW_CHARS)));
+        assert!(holds(&long, &["final", "factura"]) && !holds(&long, &["final", "otra"]));
+        assert!(holds(&Content::Files(vec![PathBuf::from("C:/Docs/Informe.pdf")]), &["docs", "informe"]));
+    }
 
     /// A UI-like tile: flat panels with rows of pseudo-random "glyphs" (fixed seed), like a window of text.
     fn ui_tile() -> image::RgbaImage {

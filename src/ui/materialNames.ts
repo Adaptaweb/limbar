@@ -22,6 +22,7 @@ export const MATERIAL_NAMES: Record<string, string> = {
   ArrowsDownUp: "swap_vert",
   ArrowsInLineHorizontal: "horizontal_align_center",
   ArrowsLeftRight: "swap_horiz",
+  ArrowsInSimple: "close_fullscreen",
   ArrowsOutSimple: "open_in_full",
   BatteryFull: "battery_full",
   BatteryHigh: "battery_5_bar",

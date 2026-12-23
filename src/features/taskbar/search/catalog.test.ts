@@ -13,13 +13,12 @@ const ctx = { tr, others: (key: string) => [EN[key] ?? key, IT[key] ?? key] };
 const start = (name: string): LauncherApp => ({ id: `shell:AppsFolder\\${name}`, name, source: "start" });
 const apps = [start("Notepad"), start("Visual Studio Code"), start("Visio")];
 
-test("a few letters find an app, which says when it is already open", () => {
-  const hits = appHits(apps, "vsc", (id) => id.endsWith("Visual Studio Code"), tr);
+test("an app found says when it is already open", () => {
+  const hits = appHits([apps[1]], (id) => id.endsWith("Visual Studio Code"), tr);
   assert.equal(hits[0]?.title, "Visual Studio Code");
   assert.deepEqual(hits[0]?.action, { do: "app", id: "shell:AppsFolder\\Visual Studio Code" });
   assert.equal(hits[0]?.subtitle, "Wechseln zu");
-  assert.equal(appHits(apps, "note", () => false, tr)[0]?.subtitle, "Öffnen");
-  assert.deepEqual(appHits(apps, "  ", () => false, tr), []);
+  assert.equal(appHits([apps[0]], () => false, tr)[0]?.subtitle, "Öffnen");
 });
 
 test("the tools handed in are found by name, in the interface's language or in English", () => {

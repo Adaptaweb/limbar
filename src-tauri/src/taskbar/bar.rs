@@ -63,6 +63,8 @@ static BAND: AtomicU64 = AtomicU64::new(0);
 static BANDS: Mutex<Vec<(String, f64)>> = Mutex::new(Vec::new());
 /// The bars stand on the top edge of the work area instead of the bottom, as the notch last applied them.
 static TOP: AtomicBool = AtomicBool::new(false);
+/// The bars' windows take the whole height of their work areas, for a Start menu in the middle of the screen or over all of it.
+static TALL: AtomicBool = AtomicBool::new(false);
 /// The window once built and placed, 0 otherwise. For threads that must not ask the main thread for it.
 static HANDLE: AtomicIsize = AtomicIsize::new(0);
 
@@ -83,9 +85,9 @@ fn on_screen(shown: bool, slid: &[String], label: &str) -> bool {
 /// The window in physical px (x, y, width, height) for a work area (x, y, width, height) at `scale`: as wide as the work area
 /// and standing on its bottom (hanging from its top for a `top` bar), at most three quarters of its height (a transparent window
 /// over the whole monitor would count as a full-screen app to the shell). For a reserving bar the area is `ground`'s, its strip
-/// included.
-pub(crate) fn bar_rect((x, y, width, height): (i32, i32, u32, u32), scale: f64, top: bool) -> (i32, i32, u32, u32) {
-    let tall = (((WINDOW_BAND + ROOM) * scale).round() as u32).min(height * 3 / 4);
+/// included. `full` (`TALL`) takes the whole height but one row of pixels, which keeps it from covering the monitor.
+pub(crate) fn bar_rect((x, y, width, height): (i32, i32, u32, u32), scale: f64, top: bool, full: bool) -> (i32, i32, u32, u32) {
+    let tall = if full { height.saturating_sub(1) } else { (((WINDOW_BAND + ROOM) * scale).round() as u32).min(height * 3 / 4) };
     if top { (x, y, width, tall) } else { (x, y + height as i32 - tall as i32, width, tall) }
 }
 
@@ -134,7 +136,7 @@ fn strip(height: f64, docked: bool, keep_clear: bool) -> (bool, f64) {
 /// Turns the bar on or off and sets its height, and whether it is docked to the screen's edge (`None`, from an older
 /// caller: not docked), which takes the gaps out of its band, its edge (`"top"`; anything else, or none, the bottom), and whether a
 /// bar that is not docked keeps its room in the work area all the same (`keep_clear`, `strip`). `heights`: the bars on other
-/// monitors with a height of their own, by the monitor's name. The notch only, from the Taskbar
+/// monitors with a height of their own, by the monitor's name. `tall`: the windows take the whole height (`TALL`). The notch only, from the Taskbar
 /// settings; the Height slider
 /// calls it on every step. One call at a time (`APPLYING`), and the notch sends the next only once this one has returned
 /// (store.ts), so they run in their order.
@@ -146,6 +148,7 @@ pub async fn taskbar_apply(
     edge: Option<String>,
     keep_clear: Option<bool>,
     heights: Option<HashMap<String, f64>>,
+    tall: Option<bool>,
     app: AppHandle,
 ) -> Result<(), String> {
     // To the end of the call, which never awaits.
@@ -165,6 +168,7 @@ pub async fn taskbar_apply(
     }
     ENABLED.store(true, Ordering::SeqCst);
     let top = edge.as_deref() == Some("top");
+    TALL.store(tall.unwrap_or(false), Ordering::SeqCst);
     let moved = TOP.swap(top, Ordering::SeqCst) != top;
     set_bands(&app, bands_for(heights.unwrap_or_default(), docked.unwrap_or(false)));
     set_band(&app, band_for(height, docked.unwrap_or(false)));
@@ -406,7 +410,7 @@ pub(super) fn put(window: &WebviewWindow, monitor: &tauri::Monitor) {
     let work = (area.position.x, area.position.y, area.size.width, area.size.height);
     // In the page's px, which Windows' Text size makes bigger too (text_scale.rs): the room above the bar stays as tall.
     let scale = monitor.scale_factor() * crate::text_scale::get();
-    let (x, y, width, height) = bar_rect(ground(work, super::reserve::strip(window.label()), top()), scale, top());
+    let (x, y, width, height) = bar_rect(ground(work, super::reserve::strip(window.label()), top()), scale, top(), TALL.load(Ordering::SeqCst));
     // Twice, as display::put does: moved onto a monitor with another scale, the window takes its size only after the first move.
     for _ in 0..2 {
         let _ = window.set_position(PhysicalPosition::new(x, y));
@@ -594,16 +598,22 @@ mod tests {
 
     #[test]
     fn the_bar_window_sits_on_the_work_area_bottom() {
-        assert_eq!(bar_rect((0, 0, 1920, 1080), 1.0, false), (0, 288, 1920, 792));
-        assert_eq!(bar_rect((0, 0, 2560, 1440), 1.5, false), (0, 360, 2560, 1080)); // capped at three quarters
-        assert_eq!(bar_rect((0, 0, 3840, 2160), 2.0, false), (0, 576, 3840, 1584));
-        assert_eq!(bar_rect((0, 0, 1920, 1032), 1.0, false), (0, 258, 1920, 774)); // Windows' taskbar still reserving its band
-        assert_eq!(bar_rect((64, 0, 1856, 1080), 1.0, false), (64, 288, 1856, 792)); // an appbar on the left
+        assert_eq!(bar_rect((0, 0, 1920, 1080), 1.0, false, false), (0, 288, 1920, 792));
+        assert_eq!(bar_rect((0, 0, 2560, 1440), 1.5, false, false), (0, 360, 2560, 1080)); // capped at three quarters
+        assert_eq!(bar_rect((0, 0, 3840, 2160), 2.0, false, false), (0, 576, 3840, 1584));
+        assert_eq!(bar_rect((0, 0, 1920, 1032), 1.0, false, false), (0, 258, 1920, 774)); // Windows' taskbar still reserving its band
+        assert_eq!(bar_rect((64, 0, 1856, 1080), 1.0, false, false), (64, 288, 1856, 792)); // an appbar on the left
     }
 
     #[test]
     fn the_bar_window_never_covers_its_monitor() {
-        assert_eq!(bar_rect((0, 0, 1366, 768), 1.0, false), (0, 192, 1366, 576)); // capped at three quarters
+        assert_eq!(bar_rect((0, 0, 1366, 768), 1.0, false, false), (0, 192, 1366, 576)); // capped at three quarters
+    }
+
+    #[test]
+    fn a_tall_bar_window_leaves_one_row_of_its_monitor() {
+        assert_eq!(bar_rect((0, 0, 1920, 1080), 1.0, false, true), (0, 1, 1920, 1079));
+        assert_eq!(bar_rect((0, 0, 1920, 1080), 1.0, true, true), (0, 0, 1920, 1079));
     }
 
     #[test]
@@ -612,19 +622,19 @@ mod tests {
         assert_eq!(ground((0, 0, 1920, 1080), None, false), (0, 0, 1920, 1080));
         assert_eq!(ground((0, 0, 1920, 1036), Some(s(0, 1036, 1920, 1080)), false), (0, 0, 1920, 1080));
         // The window's bottom on the screen's edge, not one band above it.
-        assert_eq!(bar_rect(ground((0, 0, 1920, 1036), Some(s(0, 1036, 1920, 1080)), false), 1.0, false), (0, 288, 1920, 792));
+        assert_eq!(bar_rect(ground((0, 0, 1920, 1036), Some(s(0, 1036, 1920, 1080)), false), 1.0, false, false), (0, 288, 1920, 792));
         assert_eq!(ground((64, 0, 1856, 1036), Some(s(64, 1036, 1920, 1080)), false), (64, 0, 1856, 1080)); // a side appbar narrows both
     }
 
     #[test]
     fn a_top_bar_hangs_from_the_work_area_top_or_its_strip() {
         let s = |left, top, right, bottom| RECT { left, top, right, bottom };
-        assert_eq!(bar_rect((0, 0, 1920, 1080), 1.0, true), (0, 0, 1920, 792));
-        assert_eq!(bar_rect((0, 48, 1920, 1032), 1.0, true), (0, 48, 1920, 774)); // another appbar on top
-        assert_eq!(bar_rect((0, 0, 1366, 768), 1.0, true), (0, 0, 1366, 576));
+        assert_eq!(bar_rect((0, 0, 1920, 1080), 1.0, true, false), (0, 0, 1920, 792));
+        assert_eq!(bar_rect((0, 48, 1920, 1032), 1.0, true, false), (0, 48, 1920, 774)); // another appbar on top
+        assert_eq!(bar_rect((0, 0, 1366, 768), 1.0, true, false), (0, 0, 1366, 576));
         // Windows took the strip off the work area's top: the window starts on the screen's edge again.
         assert_eq!(ground((0, 44, 1920, 1036), Some(s(0, 0, 1920, 44)), true), (0, 0, 1920, 1080));
-        assert_eq!(bar_rect(ground((0, 44, 1920, 1036), Some(s(0, 0, 1920, 44)), true), 1.0, true), (0, 0, 1920, 792));
+        assert_eq!(bar_rect(ground((0, 44, 1920, 1036), Some(s(0, 0, 1920, 44)), true), 1.0, true, false), (0, 0, 1920, 792));
         assert_eq!(ground((64, 44, 1856, 1036), Some(s(64, 0, 1920, 44)), true), (64, 0, 1856, 1080)); // a side appbar narrows both
     }
 

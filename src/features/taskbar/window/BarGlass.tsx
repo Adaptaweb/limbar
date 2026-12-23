@@ -41,6 +41,9 @@ const ATTRS: WebGLContextAttributes = {
   failIfMajorPerformanceCaveat: true,
 };
 
+/** The blur level behind the whole screen's Start menu, at 100 % scale. */
+const WHOLE_LOD = 4.2;
+
 /** The page is on screen: a bar hidden (the shortcut, a full-screen app) runs no copy. Rust may hide the window without WebView2 telling
  * the page, so the bar's own shown state (barShown, from Rust) counts too. */
 const pageShown = createStore(document.visibilityState === "visible");
@@ -77,7 +80,9 @@ export function useBarSurface(
   const taskbar = useBarSettings();
   const { shape, surface, transparency, glass, height, border, shadow, panelsFollow } = taskbar;
   const openPanel = panelGlass.use();
-  const panel = panelsFollow ? openPanel : null;
+  // The whole screen's Start menu always wears the bar's surface: the theme's opaque one would hide the desktop behind it.
+  const whole = openPanel?.whole === true, follows = panelsFollow || whole;
+  const panel = follows ? openPanel : null;
   const edge = useBarEdge();
   const micas = useMica(edge), mica = micas && (surface === "notch" ? micas.closed : micas.open);
   const theme = activeTheme.use();
@@ -107,11 +112,13 @@ export function useBarSurface(
   useEffect(() => wantLive(need), [needKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const color = surface === "notch" ? "var(--notch-closed)" : "var(--color-notch)";
   const plain = mica ?? `color-mix(in srgb, ${color} ${veil * 100}%, transparent)`;
+  // With no blur under it, the whole screen's veil hides the windows behind its icons and their names.
+  const wholeVeil = `color-mix(in srgb, ${color} ${Math.max(veil, 0.9) * 100}%, transparent)`;
   const plusRim = look === "plus" ? (!forced && plusPanelRim(themes.glassRim, 1 / (dpr * (behavior.scale / 100)))) || undefined : undefined;
   const panelSurface = (): PanelSurface | undefined => {
-    if (!panelsFollow) return look === "plus" ? { ink, rim: plusRim } : undefined;
+    if (!follows) return look === "plus" ? { ink, rim: plusRim } : undefined;
     const outline = forced ? undefined : barDecor({ border, shadow: "none", plus: look === "plus", shape: "floating", edge });
-    return { ink, rim: plusRim ?? (outline ? { boxShadow: outline } : undefined), ...(mica ? { mica } : { fill: on && live && panel ? "transparent" : plain }) };
+    return { ink, rim: plusRim ?? (outline ? { boxShadow: outline } : undefined), ...(mica ? { mica } : { fill: on && live && panel ? "transparent" : whole ? wholeVeil : plain }) };
   };
   return {
     look,
@@ -228,6 +235,9 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
     gl.uniform4fv(u["uRects[0]"], rects);
     gl.uniform1i(u.uCount, shapes.length);
     gl.uniform1f(u.uRadius, radius);
+    gl.uniform1f(u.uFade, 1);
+    // The whole screen's Start menu: no lens and no rim at the screen's edges, a strong blur, one even veil.
+    const whole = panel?.whole === true, frost = Math.log2(dpr) + WHOLE_LOD;
     if (plus) {
       const s = plusSliders(sliders, dpr);
       gl.uniform1f(u.uDocked, drawn.dock);
@@ -249,18 +259,33 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
       gl.uniform1f(u.uEdgeFade, 1);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    // The open panel, over the same copy and in the same look, as its shape is drawn this instant: blended over the bar's pass.
+    // The open panel, over the same copy and in the same look, as its shape is drawn this instant: blended over the bar's pass, or
+    // under it when it takes the whole screen.
     const shown = panel?.el.isConnected ? panel.el.getBoundingClientRect() : null;
-    drawnPanel = shown ? `${shown.left}|${shown.top}|${shown.width}|${shown.height}` : "";
+    drawnPanel = shown ? `${shown.left}|${shown.top}|${shown.width}|${shown.height}|${panel!.fade?.get() ?? 1}` : "";
     if (shown && shown.width > 1 && shown.height > 1) {
       rects.fill(0);
       rects.set([shown.left, shown.top - top, shown.width, shown.height], 0);
       gl.uniform4fv(u["uRects[0]"], rects);
       gl.uniform1i(u.uCount, 1);
       gl.uniform1f(u.uRadius, panel!.radius);
+      gl.uniform1f(u.uFade, Math.min(1, Math.max(0, panel!.fade?.get() ?? 1)));
       if (plus) gl.uniform1f(u.uDocked, 0);
+      if (whole) {
+        gl.uniform2f(u.uLod, frost, frost);
+        if (plus) {
+          gl.uniform2f(u.uLens, 0, 0);
+          gl.uniform1f(u.uVeilLod, 16);
+          gl.uniform1f(u.uSpec, 0);
+        } else {
+          gl.uniform1f(u.uMaxShift, 0);
+          gl.uniform4f(u.uRim, 0, 0, 0, 0);
+          gl.uniform1f(u.uHair, 0);
+        }
+      }
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (whole) gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
+      else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.BLEND);
     }
@@ -313,7 +338,7 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
     const el = now.current.panel?.el;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    if (`${r.left}|${r.top}|${r.width}|${r.height}` !== drawnPanel) draw();
+    if (`${r.left}|${r.top}|${r.width}|${r.height}|${now.current.panel?.fade?.get() ?? 1}` !== drawnPanel) draw();
   };
   // Only while a panel is up: at rest nothing runs.
   const loop = () => (panelGlass.get() ? frame.render(follow, true) : (cancelFrame(follow), frame.render(draw)));

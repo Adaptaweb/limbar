@@ -9,7 +9,7 @@ import { settings, updateSettings } from "../../settings/store";
 import { normalizeFavorites } from "../launcher/apps";
 import { backdropBar } from "../themes/followBar";
 import { feedStores, panelStores } from "./barStores";
-import { applyWindowsPins, keptPinIds, everyZones, keysWanted, micWanted, startKeyWanted, statusWanted, trayOnBar, type BarItem, type BarSize, type TaskbarSettings, type WindowList, type Zone } from "./model";
+import { applyWindowsPins, clipKeyWanted, keptPinIds, everyZones, keysWanted, micWanted, startKeyWanted, statusWanted, trayOnBar, type BarItem, type BarSize, type TaskbarSettings, type WindowList, type Zone } from "./model";
 import { ownHeights, ownSize, screensOff, sizeFor, withSize, withZones, zonesFor } from "./screens";
 
 /** In the bar's window: the open windows grouped by app, as Rust last sent them. */
@@ -115,7 +115,7 @@ export function startTaskbar() {
   let micOn: boolean | null = null;
   let spread: string | null = null;
   let keys: boolean | null = null;
-  let startKey: boolean | null = null;
+  let winKeys = "";
   let desktops: boolean | null = null;
   let ends: boolean | null = null;
   let keysQueue = Promise.resolve();
@@ -149,7 +149,7 @@ export function startTaskbar() {
       });
   };
   const sync = () => {
-    const { enabled, height, shape, pinned, autoHide, activeScreenOnly, hideAlways, allScreens, appsOn, position, allDesktops, endTask, keepClear } = settings.get().taskbar;
+    const { enabled, height, shape, pinned, autoHide, activeScreenOnly, hideAlways, allScreens, appsOn, position, allDesktops, endTask, keepClear, startMenu, startLook, spotlight } = settings.get().taskbar;
     const wantTray = everyZones(settings.get().taskbar).some(trayOnBar);
     // Outside the queue: a flag the display poll reads, which never waits for a bar to be built or taken down.
     if (`${autoHide}|${activeScreenOnly}|${hideAlways}` !== hides) {
@@ -215,12 +215,14 @@ export function startTaskbar() {
     const clear = !docked && keepClear;
     // The bars with a height of their own; the page of each draws it, Rust keeps its room (bar.rs `band_on`).
     const heights = ownHeights(settings.get().taskbar);
-    const key = JSON.stringify([enabled, height, docked, position, clear, heights]);
+    // The search and the clipboard in the middle of the screen, and the Start menu there or over all of it, need the bars' windows as tall as their monitors.
+    const tall = clipKeyWanted(settings.get().taskbar) || (spotlight && settings.get().behavior.hotkeys.search !== "") || (startMenu && startLook.layout !== "menu");
+    const key = JSON.stringify([enabled, height, docked, position, clear, heights, tall]);
     if (key !== last) {
       last = key;
       // One change at a time, in their order: Rust finishes each (an Off once its window is gone) before the next is sent, after a
       // failed one too.
-      const apply = () => taskbar.apply(enabled, height, docked, position, clear, heights);
+      const apply = () => taskbar.apply(enabled, height, docked, position, clear, heights, tall);
       queue = queue.then(apply, apply);
     }
     // The notch off only while the bar is on (#137), after the bar's change so the bar is there first.
@@ -237,11 +239,11 @@ export function startTaskbar() {
       const send = () => taskbar.windowAnimation(anim);
       queue = queue.then(send, send);
     }
-    // The Windows key for Crest's Start menu, after the bar's change so there is a bar to open it on.
-    const wantStart = startKeyWanted(settings.get().taskbar);
-    if (wantStart !== startKey) {
-      startKey = wantStart;
-      const send = () => taskbar.startKey(wantStart).catch(() => {});
+    // The Windows key for Crest's Start menu and Win+V for its clipboard, after the bar's change so there is a bar to open them on.
+    const wantStart = startKeyWanted(settings.get().taskbar), wantClips = clipKeyWanted(settings.get().taskbar);
+    if (`${wantStart}|${wantClips}` !== winKeys) {
+      winKeys = `${wantStart}|${wantClips}`;
+      const send = () => taskbar.startKey(wantStart, wantClips).catch(() => {});
       queue = queue.then(send, send);
     }
     // The bar's Windows keys, in a queue of their own so two changes never overlap (each may restart Explorer), and each only after

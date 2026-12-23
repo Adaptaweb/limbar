@@ -28,6 +28,7 @@ uniform vec4 uVeil;            // --glass-tint's colour, and the veil after the 
 uniform vec4 uRim;             // --glass-rim, its strength times Rim light
 uniform float uHair;           // the outline, stronger on light themes
 uniform float uEdgeFade;       // 1: past the copy's zone the veil alone
+uniform float uFade;           // the shape's opacity as it fades in and out
 out vec4 o;
 
 ${GLASS_GLSL}
@@ -76,5 +77,5 @@ void main() {
     col += uRim.rgb * uRim.a * shine(g, slope, inward, band);
     col = mix(col, vec3(0.0), uHair * (1.0 - smoothstep(0.0, 1.0, inward * uDpr)));
   }
-  o = vec4(clamp(col, 0.0, 1.0) * cover, cover);
+  o = vec4(clamp(col, 0.0, 1.0), 1.0) * cover * uFade;
 }`;

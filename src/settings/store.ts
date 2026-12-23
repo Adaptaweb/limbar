@@ -16,7 +16,7 @@ import type { ColorScheme } from "../features/system/levels";
 import { normalizeInterval, normalizeRowInterval, type Interval, type RowInterval } from "../features/system/interval";
 import { normalizeFavorites, normalizeIconSize, type Favorite, type LauncherIconSize } from "../features/launcher/apps";
 import { NOTICE_DEFAULTS, normalizeNotices, type NoticeSettings } from "../features/notices/rules";
-import { WINDOW_DEFAULTS, normalizeWindow, type WindowSettings } from "../features/window/model";
+import { WINDOW_DEFAULTS, normalizeWindow, withSpotlightKey, type WindowSettings } from "../features/window/model";
 import { DOCK_DEFAULTS, dockBesideBar, normalizeDock, type Dock } from "../notch/edge";
 import { normalizeMonitorMode, type MonitorMode } from "../notch/follow";
 import { CALENDAR_DEFAULTS, normalizeCalendar, type CalendarSettings } from "../features/calendar/model";
@@ -438,7 +438,7 @@ function migrate({ language: _old, ...s }: Settings & { language?: unknown }): S
     ask: migrateAsk(s.ask),
     // Only an explicit true sends text to the provider.
     translate: { target: typeof s.translate?.target === "string" ? s.translate.target : "", provider: s.translate?.provider === true },
-    behavior: normalizeWindow(s.behavior, s.display?.visibility),
+    behavior: (s.taskbar?.spotlight === undefined ? withSpotlightKey : (w: Settings["behavior"]) => w)(normalizeWindow(s.behavior, s.display?.visibility)),
     dock: normalizeDock(s.dock),
     // Only a fresh install starts from the defaults (done: false); settings saved by 0.2.x have no `setup` and never see it.
     setup: { done: s.setup ? s.setup.done === true : true },

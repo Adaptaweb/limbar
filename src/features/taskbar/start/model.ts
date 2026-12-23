@@ -126,6 +126,14 @@ export const lastStarted = (apps: readonly LauncherApp[], uses: Uses, limit = ST
     .sort((a, b) => uses[b.id].at - uses[a.id].at)
     .slice(0, limit);
 
+/** The apps used most, `limit` of them: with too few started from here yet, the pins fill the rest. */
+export function mostUsed(apps: readonly LauncherApp[], uses: Uses, pins: readonly Favorite[], now: number, limit: number): Favorite[] {
+  const used = apps.filter((a) => Object.hasOwn(uses, a.id)).sort((a, b) => weightOf(uses, b.id, now) - weightOf(uses, a.id, now));
+  const out = new Map<string, Favorite>();
+  for (const a of [...used, ...pins]) if (!out.has(a.id)) out.set(a.id, { id: a.id, name: a.name });
+  return [...out.values()].slice(0, limit);
+}
+
 /** An app counts as recently installed this long. */
 const NEW_FOR = 30 * 24 * 60 * 60 * 1000;
 

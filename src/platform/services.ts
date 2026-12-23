@@ -1528,9 +1528,9 @@ export const taskbar = {
   /** On or off, `height` CSS px tall, docked to the screen's edge (no gaps) or not, on the bottom or the top edge. The notch only. */
   /** How windows animate into and out of the bar (src-tauri taskbar/genie); "off" also while the bar is off. Windows only. */
   windowAnimation: (kind: "off" | "genie"): Promise<void> => (isNative ? invoke("taskbar_window_animation", { kind }) : Promise.resolve()),
-  /** `heights`: the bars on other monitors with a height of their own, by the monitor's name. */
-  apply: (enabled: boolean, height: number, docked: boolean, edge: "bottom" | "top", keepClear = false, heights: Record<string, number> = {}): Promise<void> =>
-    isNative ? invoke("taskbar_apply", { enabled, height, docked, edge, keepClear, heights }) : Promise.resolve(),
+  /** `heights`: the bars on other monitors with a height of their own, by the monitor's name. `tall`: their windows as tall as the monitors, for a Start menu that takes the screen. */
+  apply: (enabled: boolean, height: number, docked: boolean, edge: "bottom" | "top", keepClear = false, heights: Record<string, number> = {}, tall = false): Promise<void> =>
+    isNative ? invoke("taskbar_apply", { enabled, height, docked, edge, keepClear, heights, tall }) : Promise.resolve(),
   /** The Start entries pinned on Windows' taskbar, in Windows' order; empty when none is pinned or none can be read, an error only when the Start list cannot be read. The notch and the settings only. */
   importPins: (): Promise<Favorite[]> => (isNative ? invoke<Favorite[]>("taskbar_import_pins") : Promise.resolve([])),
   /** The ids to remember (those pinned on Windows' taskbar now, then those the read missed but kept), the apps pinned there and the ids unpinned since `last` (the `now` of the answer before; null the first time, which changes nothing); `ok` false with all else empty when that cannot be read, and nothing is to change. The notch only. */
@@ -1584,8 +1584,8 @@ export const taskbar = {
   preview: (slots: { id: number; x: number; y: number; w: number; h: number }[]): Promise<({ x: number; y: number; w: number; h: number } | null)[]> => (isNative ? invoke("taskbar_preview", { slots }) : Promise.resolve(slots.map(() => null))),
   /** The bar's Windows keys wanted or not (keysWanted), `start` for the saved state Crest starts with; Rust writes Explorer's value, restarts Explorer when needed (never at a start) and answers the status. The notch only. */
   keys: (on: boolean, start: boolean): Promise<KeysStatus> => (isNative ? invoke<KeysStatus>("taskbar_keys", { on, start }) : Promise.resolve("off")),
-  /** The Windows key alone opens Crest's Start menu, or Windows' again (startKeyWanted). The notch only. */
-  startKey: (on: boolean): Promise<void> => (isNative ? invoke("taskbar_start_key", { on }) : Promise.resolve()),
+  /** The Windows key alone opens Crest's Start menu, or Windows' again (startKeyWanted), and Win+V Crest's clipboard or Windows' history (clipKeyWanted). The notch only. */
+  startKey: (on: boolean, clips: boolean): Promise<void> => (isNative ? invoke("taskbar_start_key", { on, clips }) : Promise.resolve()),
   /** Windows' Start pins in their order and the folders made there. The settings only. Errors: unsupported (Windows 10). */
   startImport: (): Promise<{ pins: Favorite[]; folders: { name: string; apps: string[] }[] }> =>
     isNative ? invoke("taskbar_start_import") : Promise.resolve({ pins: [], folders: [] }),

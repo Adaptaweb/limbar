@@ -2,7 +2,6 @@
 // tools that are on, the widgets with their names from partInfo), so this stays pure. Pure.
 
 import type { LauncherApp } from "../../launcher/apps.ts";
-import { searchApps } from "../../launcher/apps.ts";
 import type { PartId } from "../../../notch/row/parts.ts";
 import { fold } from "../../settings/search.ts";
 import type { BarItem, Zone } from "../model.ts";
@@ -34,10 +33,9 @@ interface Names {
   others: (key: string) => readonly string[];
 }
 
-/** The apps for the text, best first (searchApps, initials too); "Wechseln zu" on one already open, where Enter brings it forward. */
-export function appHits(apps: LauncherApp[], query: string, running: (id: string) => boolean, tr: Tr): Hit[] {
-  if (!query.trim()) return [];
-  return searchApps(apps, query, 5).map((a) => ({
+/** The apps found for the text (start/model.ts findApps), best first; "Wechseln zu" on one already open, where Enter brings it forward. */
+export function appHits(apps: LauncherApp[], running: (id: string) => boolean, tr: Tr): Hit[] {
+  return apps.map((a) => ({
     key: `app:${a.id}`,
     kind: "app",
     title: a.name,

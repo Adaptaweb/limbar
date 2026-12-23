@@ -165,7 +165,7 @@ fn take(out: CRYPT_INTEGER_BLOB) -> Vec<u8> {
     }
 }
 
-fn protect(plain: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn protect(plain: &[u8]) -> Result<Vec<u8>, String> {
     let mut out = CRYPT_INTEGER_BLOB::default();
     let entropy = blob(ENTROPY);
     unsafe { CryptProtectData(&blob(plain), w!("L4-Notchbar"), Some(&entropy), None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out) }
@@ -173,7 +173,7 @@ fn protect(plain: &[u8]) -> Result<Vec<u8>, String> {
     Ok(take(out))
 }
 
-fn unprotect(cipher: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn unprotect(cipher: &[u8]) -> Result<Vec<u8>, String> {
     let mut out = CRYPT_INTEGER_BLOB::default();
     let entropy = blob(ENTROPY);
     unsafe { CryptUnprotectData(&blob(cipher), None, Some(&entropy), None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out) }

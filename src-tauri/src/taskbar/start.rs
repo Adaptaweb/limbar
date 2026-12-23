@@ -363,6 +363,11 @@ pub(super) fn press_windows_key() {
     let _ = send(&[VK_LWIN]);
 }
 
+/// Win+V for Windows itself, which opens its clipboard history (winkey.rs).
+pub(super) fn press_windows_v() {
+    let _ = send(&[VK_LWIN, windows::Win32::UI::Input::KeyboardAndMouse::VK_V]);
+}
+
 /// Presses `vks` together and lets go.
 fn send(vks: &[VIRTUAL_KEY]) -> Result<(), String> {
     let inputs = keys(vks);

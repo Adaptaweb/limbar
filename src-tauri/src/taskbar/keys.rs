@@ -64,6 +64,8 @@ enum Key {
     Search,
     /// The Windows key alone (winkey.rs): the bar opens or closes Crest's Start menu.
     Start,
+    /// Win+V (winkey.rs): the bar opens or closes Crest's clipboard.
+    Clipboard,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize)]
@@ -138,6 +140,7 @@ fn parse_name(name: &str) -> Option<Key> {
         ("tray", None, None) => Key::Tray,
         ("search", None, None) => Key::Search,
         ("start", None, None) => Key::Start,
+        ("clipboard", None, None) => Key::Clipboard,
         _ => return None,
     };
     parts.next().is_none().then_some(key)
@@ -444,7 +447,7 @@ pub(crate) fn pressed(app: &AppHandle, name: &str) -> bool {
     if hidden && !matches!(key, Key::Number { .. }) {
         return false;
     }
-    if key == Key::Start {
+    if matches!(key, Key::Start | Key::Clipboard) {
         // No hotkey of Crest's brought this one, so Windows lets Crest take the front only as the sender of the last input: a mouse
         // move of nothing.
         if let Some(&(_, bar)) = all.iter().find(|(l, _)| *l == label) {
@@ -514,6 +517,8 @@ mod tests {
         assert_eq!(parse_name("apps:-1"), Some(Key::Apps { by: -1 }));
         assert_eq!(parse_name("tray"), Some(Key::Tray));
         assert_eq!(parse_name("search"), Some(Key::Search));
+        assert_eq!(parse_name("clipboard"), Some(Key::Clipboard));
+        assert_eq!(serde_json::to_value(Key::Clipboard).unwrap(), serde_json::json!({ "kind": "clipboard" }));
         assert_eq!(serde_json::to_value(Key::Search).unwrap(), serde_json::json!({ "kind": "search" }));
         assert!(parse_name("x").is_none() && parse_name("n:11:plain").is_none() && parse_name("apps:2").is_none() && parse_name("tray:1").is_none());
         assert_eq!(serde_json::to_value(Key::Number { n: 3, mods: Mods::CtrlShift }).unwrap(), serde_json::json!({ "kind": "number", "n": 3, "mods": "ctrlShift" }));

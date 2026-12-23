@@ -48,9 +48,10 @@ import { BarGlass, useBarSurface } from "./BarGlass";
 import { Capsule } from "./Capsule";
 import { AppsPanel, FolderIcon } from "./AppsPanel";
 import { AppMenu, BarMenu, BarSpotMenu, CrestMenu, Line, FolderMenu, GroupMenu, MoveMenu, RecycleMenu, SettingsRow, WindowList, WindowMenu, closeWindows, type HitRect } from "./BarMenu";
-import { BarPanel } from "./BarPanel";
+import { BarPanel, panelGlass } from "./BarPanel";
 import { launchFailed, launching, useLaunchBounce } from "./bounce";
 import { restBox, useDock } from "./dock";
+import { leaveSpotlight } from "./Spotlight";
 import { dropStaleScan } from "./DisksPanel";
 import { EjectMenu } from "./EjectMenu";
 import { FolderPanel } from "./FolderPanel";
@@ -178,6 +179,7 @@ export function TaskbarWindow() {
   );
   const closeMenu = useCallback(() => setMenu(null), [setMenu]);
   const open = panel.use();
+  const covered = panelGlass.use()?.whole === true;
   useEffect(() => {
     if (!open) return;
     setMenu(null);
@@ -520,10 +522,23 @@ export function TaskbarWindow() {
    */
   const onKey = async (k: BarKey) => {
     if (k.kind === "search") {
-      // Crest's own search key: the panel over the search box, or over the bar's middle when this bar has no box.
+      // Crest's own search key: the search in the middle of the screen, which a second press closes, or the panel over the search box, over
+      // the bar's middle when this bar has no box.
+      const { spotlight } = settings.get().taskbar;
+      if (spotlight && panel.get()?.content.kind === "spotlight") return leaveSpotlight();
+      setError(null);
+      setMenu(null);
       await taskbar.focus().catch(() => {});
+      if (spotlight) return openPanel({ kind: "spotlight" }, { x: innerWidth / 2 - 1, w: 2 });
       const box = bar.current?.querySelector<HTMLElement>('[data-kind="sys:searchbox"]');
       return openPanel({ kind: "search" }, box ? spanOf(box) : { x: innerWidth / 2 - 1, w: 2 });
+    }
+    if (k.kind === "clipboard") {
+      if (panel.get()?.content.kind === "clipboard") return leaveSpotlight();
+      setError(null);
+      setMenu(null);
+      await taskbar.focus().catch(() => {});
+      return openPanel({ kind: "clipboard" }, { x: innerWidth / 2 - 1, w: 2 });
     }
     if (k.kind === "start") {
       if (panel.get()?.content.kind === "start") {
@@ -1108,7 +1123,8 @@ export function TaskbarWindow() {
             all[to].focus({ preventScroll: true });
           }}
           className={shape === "capsule" ? "self-center" : undefined}
-          style={{ margin: barMargin(edge, gap, shape === "capsule") }}
+          // Over the Start menu that takes the whole screen, which comes later in the page.
+          style={{ margin: barMargin(edge, gap, shape === "capsule"), ...(covered && { position: "relative" as const, zIndex: 1 }) }}
           // The bar only, never a menu or the panel above it.
           // Not while dragging: no icon grows under the ghost.
           // Nor while a preview card is open: the icons hold still round its button.

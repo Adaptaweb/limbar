@@ -29,6 +29,7 @@ uniform float uVeilLod;        // the coarse read's level, for the veil that ris
 uniform vec3 uTint;            // --glass-tint's colour, sRGB
 uniform float uTarget;         // the luminance the glass shows at most over white (glassPlus.ts plusTarget)
 uniform float uSpec;           // the rim light's strength
+uniform float uFade;           // the shape's opacity as it fades in and out
 out vec4 o;
 
 ${GLASS_GLSL}
@@ -121,5 +122,5 @@ void main() {
     float line = t < 8.0 ? 0.85 * exp(-t * t) + 0.15 * exp(-t) : 0.0;
     col += (1.0 - col) * min(uSpec * lit * (line + P_GLOW * lobe * x * x * x), 1.0);
   }
-  o = vec4(enc(col) * cover, cover);
+  o = vec4(enc(col), 1.0) * cover * uFade;
 }`;

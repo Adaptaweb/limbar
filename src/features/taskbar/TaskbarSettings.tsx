@@ -11,6 +11,7 @@ import { build, taskbar, type KeysStatus } from "../../platform/services";
 import { settings } from "../../settings/store";
 import { Button, Group, Row, Segmented, Select, Slider, StyleCards, Switch } from "../../ui/controls";
 import type { RowSymbol } from "../../ui/materialNames";
+import { HotkeyRow } from "../window/WindowSettings";
 import { FavoriteList } from "../launcher/FavoriteList";
 import { normalizeFavorites } from "../launcher/apps";
 import { activeTheme, darkInk } from "../themes/store";
@@ -22,7 +23,7 @@ import { normalizeFolders } from "./folderModel";
 import { fitIcon, HEIGHT, ICON, START_ICONS, taskbarShown, TRANSPARENCY, WIDGET_SIZE, STATUS_STYLES, type BarSize, type AppsOn, type BarEdge, type BarShape, type Combine, type EmptyDouble, type MarkStyle, type MarkColor, type BarBorder, type BarShadow, type BarSpacing, type StartIcon, type StatusIcons, type StatusStyle } from "./model";
 import { ownSize, sizeFor, withScreen, withSize } from "./screens";
 import { barScreen, demoBarOffered, setTaskbar } from "./store";
-import { StartLookSettings } from "./StartLookSettings";
+import { StartLookSettings, StartLayoutSettings } from "./StartLookSettings";
 import { StartMark } from "./window/StartMark";
 
 /*
@@ -426,10 +427,11 @@ function StartMenuRows() {
 
 /** What the menu shows besides its pinned apps. */
 function StartContentRows() {
-  const { startOnlyApps, startInstalled, startRecent } = settings.use().taskbar;
+  const { startOnlyApps, startInstalled, startRecent, startLook } = settings.use().taskbar;
+  const center = startLook.layout === "center";
   return (
     <>
-      <Row icon="apps" label={t("Nur Apps anzeigen")} hint={t("Nur die angehefteten Apps und Ordner, ohne die Listen darunter")}>
+      <Row icon="grid_view" label={t("Nur Apps anzeigen")} hint={t(center ? "Ohne die Reihen über den Apps" : "Nur die angehefteten Apps und Ordner, ohne die Listen darunter")}>
         <Switch label={t("Nur Apps anzeigen")} checked={startOnlyApps} onChange={(on) => setTaskbar({ startOnlyApps: on })} />
       </Row>
       {!startOnlyApps && (
@@ -437,8 +439,8 @@ function StartContentRows() {
           <Row icon="download_done" label={t("Kürzlich installiert")} hint={t("Apps, die in den letzten 30 Tagen installiert wurden")}>
             <Switch label={t("Kürzlich installiert")} checked={startInstalled} onChange={(on) => setTaskbar({ startInstalled: on })} />
           </Row>
-          <Row icon="schedule" label={t("Zuletzt geöffnet")} hint={t("Dateien, die Windows sich merkt, sonst die zuletzt im Startmenü geöffneten Apps")}>
-            <Switch label={t("Zuletzt geöffnet")} checked={startRecent} onChange={(on) => setTaskbar({ startRecent: on })} />
+          <Row icon="schedule" label={t(center ? "Meistgenutzt" : "Zuletzt geöffnet")} hint={t(center ? "Die Apps, die du am häufigsten im Startmenü öffnest" : "Dateien, die Windows sich merkt, sonst die zuletzt im Startmenü geöffneten Apps")}>
+            <Switch label={t(center ? "Meistgenutzt" : "Zuletzt geöffnet")} checked={startRecent} onChange={(on) => setTaskbar({ startRecent: on })} />
           </Row>
         </>
       )}
@@ -448,15 +450,34 @@ function StartContentRows() {
 
 /** The Start menu page: what the Start button and the Windows key open, the menu's apps, and the button's icon; the same on every bar. */
 export function StartPage() {
-  const { startMenu } = settings.use().taskbar;
+  const { startMenu, startLook, startAllApps, spotlight, clipKey } = settings.use().taskbar;
+  const large = startLook.layout !== "menu";
   return (
     <>
       <Group id="settings-taskbar-start">
         <StartMenuRows />
       </Group>
+      <Group id="settings-taskbar-search" title={t("Suche")}>
+        <Row icon="search" label={t("In der Mitte des Bildschirms")} hint={t("Wie Spotlight auf dem Mac; aus öffnet das Tastenkürzel die Suche über der Leiste")}>
+          <Switch label={t("In der Mitte des Bildschirms")} checked={spotlight} onChange={(on) => setTaskbar({ spotlight: on })} />
+        </Row>
+        <HotkeyRow kind="search" icon="keyboard" />
+      </Group>
+      <Group id="settings-taskbar-clipboard" title={t("Zwischenablage")}>
+        <Row icon="content_paste" label={t("Win+V öffnet Crests Zwischenablage")} hint={t("In der Mitte des Bildschirms, mit Suche. Angeheftete Kopien bleiben verschlüsselt auf diesem PC, alle anderen verschwinden, wenn Crest schließt. Aus öffnet Win+V den Verlauf von Windows")}>
+          <Switch label={t("Win+V öffnet Crests Zwischenablage")} checked={clipKey} onChange={(on) => setTaskbar({ clipKey: on })} />
+        </Row>
+      </Group>
+      {startMenu && <StartLayoutSettings />}
       {startMenu && (
         <Group id="settings-taskbar-start-content" title={t("Inhalt")}>
-          <StartContentRows />
+          {large && (
+            <Row icon="apps" label={t("Alle Apps anzeigen")} hint={t("Aus siehst du nur die angehefteten Apps und Ordner; die Suche findet trotzdem jede App")}>
+              <Switch label={t("Alle Apps anzeigen")} checked={startAllApps} onChange={(on) => setTaskbar({ startAllApps: on })} />
+            </Row>
+          )}
+          {/* The whole screen has no lists, nor has the centred panel with the pins alone. */}
+          {(!large || (startAllApps && startLook.layout === "center")) && <StartContentRows />}
         </Group>
       )}
       {startMenu && <StartLookSettings />}

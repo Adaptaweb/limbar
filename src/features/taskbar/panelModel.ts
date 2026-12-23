@@ -7,6 +7,7 @@ import type { SysId } from "./model.ts";
 /**
  * What the panel shows: a tool, by the id the notch opens it with, the tray's hidden icons, the apps behind "…", Stato's quick panel,
  * the disk widget's drives, the main bar's clock's Notices over Calendar, the search box's field, the crypto widget's coin over 7 days
+ * the search or the clipboard in the middle of the screen,
  * the widgets, tool buttons and Windows buttons the bar had no room for, or a folder of pinned apps, with the keyboard on its first app
  * or in its name's field (`focus`).
  */
@@ -18,6 +19,8 @@ export type PanelContent =
   | { kind: "disks" }
   | { kind: "clock" }
   | { kind: "search" }
+  | { kind: "spotlight" }
+  | { kind: "clipboard" }
   | { kind: "start" }
   | { kind: "crypto" }
   | { kind: "recycle"; focus?: boolean }

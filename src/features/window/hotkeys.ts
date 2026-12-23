@@ -6,6 +6,9 @@
 export type HotkeyKind = "open" | "hide" | "resize" | "find" | "mic" | "search" | "todoDone";
 export const HOTKEY_KINDS: HotkeyKind[] = ["open", "hide", "resize", "find", "mic", "search", "todoDone"];
 
+/** The search's own, as a Mac's Spotlight has. */
+export const SPOTLIGHT_KEY = "Ctrl+Space";
+
 const MODS = ["Ctrl", "Alt", "Shift", "Win"] as const;
 export type Mod = (typeof MODS)[number];
 

@@ -133,6 +133,9 @@ export function startStatusWatch() {
     if (!top || top.copiedAt <= seenCopy) return;
     seenCopy = top.copiedAt;
     const now = Date.now();
+    // Recorded only for Win+V (main.tsx), a copy is no news.
+    const tool = (id: string) => settings.get().tools.some((x) => x.id === id && x.enabled);
+    if (!tool("clipboard") && !(tool("ask") && (top.kind === "text" || top.kind === "link"))) return;
     if (now - top.copiedAt > COPY_FRESH_MS || notchOpen.get() || now - closedAt < OWN_COPY_MS) return;
     // A screenshot Windows also saved shows as one, with its picture, rather than as "Image copied" (#189).
     if (top.kind === "image") void noticeWindowsShot().then((shot) => shot || show(clipAlert(top, t), settings.get().closed.statusAlerts.clip));

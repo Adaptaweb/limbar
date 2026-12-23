@@ -280,6 +280,7 @@ function startGlass(canvas: HTMLCanvasElement, shape: Shape, live: { current: Li
     // Over white no lighter than the panel's own glass would be at this Transparency with Dark's veils, as on the taskbar.
     gl.uniform1f(u.uTarget, plusTarget(plus.tint, glassVeilAt(plus.safe, look.glassTransparency, plus.clearest)));
     gl.uniform1f(u.uSpec, s.spec);
+    gl.uniform1f(u.uFade, 1);
     // Cut to the shape as it springs: MAIN_FS left its cover in alpha, so the glass goes over the shape in it and alpha stays the
     // shape's. Only its box (and a device px) is drawn again.
     const [x0, y0] = [Math.floor(area[0] * scale) - 1, Math.floor(area[1] * scale) - 1];

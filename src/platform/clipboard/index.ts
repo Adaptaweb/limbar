@@ -15,6 +15,8 @@ export interface ClipItem {
   folders: number;
   /** Unix time in ms. */
   copiedAt: number;
+  /** Kept past the limits, a cleared history and a restart. */
+  pinned: boolean;
 }
 
 /** all = clipboard tool on, text = only Ask needs the latest text, off = neither. */
@@ -41,7 +43,12 @@ interface ClipboardSource {
   /** Copies, then pastes into the app that had the keyboard before the notch (or the bar's panel) opened. False: there was none (or a Mac has not allowed Crest to press keys), so it is only copied. */
   paste(id: number): Promise<boolean>;
   remove(id: number): void;
+  /** Everything but the pinned entries. */
   clear(): void;
+  /** Pins an entry or lets go of it; the pins are kept encrypted on this PC. Rejects "full", "gone" or "failed" (not saved: it holds until Crest quits). */
+  pin(id: number, on: boolean): Promise<void>;
+  /** The ids of the text, link and file entries whose whole text or path holds every word of `query`; the list has only the start of a long text. */
+  find(query: string): Promise<number[]>;
   /** What gets recorded (from the enabled tools); drops entries the mode doesn't keep. */
   mode(mode: ClipboardMode): void;
 }
@@ -80,6 +87,8 @@ function createNative(): ClipboardSource {
     openQr: (id) => invoke("clipboard_open_qr", { id }),
     remove: (id) => void invoke("clipboard_delete", { id }),
     clear: () => void invoke("clipboard_clear"),
+    pin: (id, on) => invoke("clipboard_pin", { id, on }),
+    find: (query) => invoke<number[]>("clipboard_find", { query }),
     mode: (mode) => void invoke("clipboard_mode", { mode }),
   };
 }
@@ -87,23 +96,23 @@ function createNative(): ClipboardSource {
 // Sample data for the browser prototype.
 function createMock(): ClipboardSource {
   const now = Date.now();
-  let items: ClipItem[] = sample ? showcaseClips.map(({ age, ...c }) => ({ ...c, copiedAt: now - age })) : [
-    { id: 7, kind: "image", text: "1600 × 1000", thumbnail: demoImage(1600, 1000), folders: 0, copiedAt: now - 5_000 },
-    { id: 8, kind: "image", text: "900 × 1400", thumbnail: demoImage(900, 1400), folders: 0, copiedAt: now - 60_000 },
-    { id: 1, kind: "link", text: "https://github.com/Lakr233/NotchDrop", thumbnail: null, folders: 0, copiedAt: now - 20_000 },
-    { id: 2, kind: "text", text: "Die letzten 10 % Feinschliff kosten die meiste Zeit.", thumbnail: null, folders: 0, copiedAt: now - 120_000 },
-    { id: 3, kind: "files", text: "Rechnung-Oktober.pdf\nVertrag.docx", thumbnail: null, folders: 0, copiedAt: now - 840_000 },
-    { id: 4, kind: "files", text: "Projekte", thumbnail: null, folders: 1, copiedAt: now - 1_800_000 },
-    { id: 5, kind: "text", text: "SpringVector3NaturalMotionAnimation", thumbnail: null, folders: 0, copiedAt: now - 3_600_000 },
-    { id: 6, kind: "text", text: "npm run tauri dev", thumbnail: null, folders: 0, copiedAt: now - 7_200_000 },
+  let items: ClipItem[] = sample ? showcaseClips.map(({ age, ...c }) => ({ ...c, copiedAt: now - age, pinned: false })) : [
+    { id: 7, kind: "image", text: "1600 × 1000", thumbnail: demoImage(1600, 1000), folders: 0, copiedAt: now - 5_000, pinned: false },
+    { id: 8, kind: "image", text: "900 × 1400", thumbnail: demoImage(900, 1400), folders: 0, copiedAt: now - 60_000, pinned: false },
+    { id: 1, kind: "link", text: "https://github.com/Lakr233/NotchDrop", thumbnail: null, folders: 0, copiedAt: now - 20_000, pinned: false },
+    { id: 2, kind: "text", text: "Die letzten 10 % Feinschliff kosten die meiste Zeit.", thumbnail: null, folders: 0, copiedAt: now - 120_000, pinned: false },
+    { id: 3, kind: "files", text: "Rechnung-Oktober.pdf\nVertrag.docx", thumbnail: null, folders: 0, copiedAt: now - 840_000, pinned: false },
+    { id: 4, kind: "files", text: "Projekte", thumbnail: null, folders: 1, copiedAt: now - 1_800_000, pinned: false },
+    { id: 5, kind: "text", text: "SpringVector3NaturalMotionAnimation", thumbnail: null, folders: 0, copiedAt: now - 3_600_000, pinned: false },
+    { id: 6, kind: "text", text: "npm run tauri dev", thumbnail: null, folders: 0, copiedAt: now - 7_200_000, pinned: true },
     // Things the decode chips recognise.
-    { id: 9, kind: "text", text: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyLCJleHAiOjE3MDAwMDAwMDB9.sig", thumbnail: null, folders: 0, copiedAt: now - 9_000_000 },
-    { id: 10, kind: "text", text: "1700000000", thumbnail: null, folders: 0, copiedAt: now - 9_100_000 },
-    { id: 11, kind: "text", text: "SGVsbG8gV29ybGQsIHRoaXMgaXMgQmFzZTY0Lg==", thumbnail: null, folders: 0, copiedAt: now - 9_200_000 },
-    { id: 12, kind: "text", text: "550e8400-e29b-41d4-a716-446655440000", thumbnail: null, folders: 0, copiedAt: now - 9_300_000 },
-    { id: 13, kind: "text", text: '{"name":"crest","tools":["clipboard","timer"],"id":9007199254740993}', thumbnail: null, folders: 0, copiedAt: now - 9_400_000 },
-    { id: 14, kind: "text", text: "#ff8800", thumbnail: null, folders: 0, copiedAt: now - 9_500_000 },
-    { id: 15, kind: "link", text: "https://example.com/page?utm_source=news&utm_medium=email&id=7", thumbnail: null, folders: 0, copiedAt: now - 9_600_000 },
+    { id: 9, kind: "text", text: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyLCJleHAiOjE3MDAwMDAwMDB9.sig", thumbnail: null, folders: 0, copiedAt: now - 9_000_000, pinned: false },
+    { id: 10, kind: "text", text: "1700000000", thumbnail: null, folders: 0, copiedAt: now - 9_100_000, pinned: false },
+    { id: 11, kind: "text", text: "SGVsbG8gV29ybGQsIHRoaXMgaXMgQmFzZTY0Lg==", thumbnail: null, folders: 0, copiedAt: now - 9_200_000, pinned: false },
+    { id: 12, kind: "text", text: "550e8400-e29b-41d4-a716-446655440000", thumbnail: null, folders: 0, copiedAt: now - 9_300_000, pinned: false },
+    { id: 13, kind: "text", text: '{"name":"crest","tools":["clipboard","timer"],"id":9007199254740993}', thumbnail: null, folders: 0, copiedAt: now - 9_400_000, pinned: false },
+    { id: 14, kind: "text", text: "#ff8800", thumbnail: null, folders: 0, copiedAt: now - 9_500_000, pinned: false },
+    { id: 15, kind: "link", text: "https://example.com/page?utm_source=news&utm_medium=email&id=7", thumbnail: null, folders: 0, copiedAt: now - 9_600_000, pinned: false },
   ];
   const listeners = new Set<() => void>();
   const set = (next: ClipItem[]) => {
@@ -136,9 +145,12 @@ function createMock(): ClipboardSource {
     read: async () => null,
     openQr: async () => {},
     remove: (id) => set(items.filter((i) => i.id !== id)),
-    clear: () => set([]),
+    clear: () => set(items.filter((i) => i.pinned)),
+    pin: async (id, pinned) => set(items.map((i) => (i.id === id ? { ...i, pinned } : i))),
+    // The list has the whole of the sample texts.
+    find: async () => [],
     mode(mode) {
-      const keep = (i: ClipItem) => mode === "all" || (mode === "text" && (i.kind === "text" || i.kind === "link"));
+      const keep = (i: ClipItem) => i.pinned || mode === "all" || (mode === "text" && (i.kind === "text" || i.kind === "link"));
       if (items.some((i) => !keep(i))) set(items.filter(keep));
     },
   };

@@ -5,7 +5,7 @@ import { Group, Row, Segmented, Slider, StyleCards, Switch } from "../../ui/cont
 import { launcherApps, loadApps, useIcons } from "../launcher/store";
 import { keyOf, placesOf } from "./folderModel";
 import { sizeFor } from "./screens";
-import { START_COLS, START_GAP, START_ICON, START_LOOK, START_PRESETS, START_ROWS, presetOf, startCell, startSize, type StartLook, type StartPlace, type StartPlate, type StartPreset, type StartShape, type StartSpacing } from "./start/look";
+import { START_COLS, START_GAP, START_ICON, START_LOOK, START_PRESETS, START_ROWS, centerSize, changeLook, drawnLook, presetOf, startCell, startSize, type StartLayout, type StartLook, type StartPlace, type StartPlate, type StartPreset, type StartShape, type StartSpacing } from "./start/look";
 import { startLists } from "./start/model";
 import { startPins } from "./start/store";
 import { setTaskbar } from "./store";
@@ -13,12 +13,17 @@ import { PxRow, SizeRow } from "./TaskbarSettings";
 import { StartIcon } from "./window/StartIcon";
 
 const PRESET_LABEL: Record<StartPreset, string> = { classic: "Klassisches Raster", dense: "Dichtes Raster", large: "Große Symbole", icons: "Nur Symbole", colour: "Farbige Kacheln" };
-const set = (patch: Partial<StartLook>) => setTaskbar((cur) => ({ startLook: { ...cur.startLook, ...patch } }));
+const LAYOUT_LABEL: Record<StartLayout, [string, string]> = {
+  menu: ["Menü", "Über der Leiste, mit angehefteten Apps und Listen"],
+  center: ["Zentriert", "Ein Fenster in der Mitte des Bildschirms"],
+  full: ["Vollbild", "Auf dem ganzen Bildschirm, in Seiten"],
+};
+const set = (patch: Partial<Omit<StartLook, "grids">>) => setTaskbar((cur) => ({ startLook: changeLook(cur.startLook, patch) }));
 
 /** Start menu → its look: a drawing of the menu as it is set, ready looks, and each part of them. */
 export function StartLookSettings() {
   const { taskbar } = settings.use();
-  const { startLook: look } = taskbar;
+  const look = drawnLook(taskbar.startLook), { layout } = look;
   const shown = startLists(taskbar), lists = Number(shown.recent) + Number(shown.installed);
   const preset = presetOf(look);
   const { h } = startSize(look, lists);
@@ -28,7 +33,7 @@ export function StartLookSettings() {
   return (
     <>
       <Group id="settings-taskbar-start-look" title={t("Aussehen")}>
-        <Preview look={look} lists={lists} />
+        {layout === "menu" ? <Preview look={look} lists={lists} /> : <LargePreview look={look} />}
         <div className="p-3">
           <StyleCards<StartPreset | "own">
             label={t("Aussehen")}
@@ -49,7 +54,7 @@ export function StartLookSettings() {
           <Slider label={t("Reihen")} value={look.rows} min={START_ROWS[0]} max={START_ROWS[1]} step={1} onChange={(rows) => set({ rows })} />
         </SizeRow>
         <PxRow label={t("Symbolgröße")} value={look.iconSize} min={START_ICON[0]} max={START_ICON[1]} onChange={(iconSize) => set({ iconSize })} />
-        {h > room && <p role="status" className="px-3 py-2 text-caption text-label-2 roomy:px-[14px]">{t("Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen")}</p>}
+        {layout === "menu" && h > room && <p role="status" className="px-3 py-2 text-caption text-label-2 roomy:px-[14px]">{t("Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen")}</p>}
         <Row icon="padding" label={t("Abstand der Symbole")}>
           <Segmented<StartSpacing>
             id="start-spacing"
@@ -63,7 +68,7 @@ export function StartLookSettings() {
             ]}
           />
         </Row>
-        <Row icon="open_with" label={t("Öffnet sich")}>
+        {layout === "menu" && <Row icon="open_with" label={t("Öffnet sich")}>
           <Segmented<StartPlace>
             id="start-place"
             size="sm"
@@ -74,7 +79,7 @@ export function StartLookSettings() {
               { value: "button", label: t("Bei der Schaltfläche") },
             ]}
           />
-        </Row>
+        </Row>}
       </Group>
       <Group id="settings-taskbar-start-icons" title={t("Symbole der Apps")}>
         <Row icon="label" label={t("Namen anzeigen")} hint={t("Ohne Namen erscheint er, wenn der Zeiger auf dem Symbol ruht")}>
@@ -117,6 +122,43 @@ export function StartLookSettings() {
   );
 }
 
+/** The choice among the three Start menus. */
+export function StartLayoutSettings() {
+  const { layout } = settings.use().taskbar.startLook;
+  return (
+    <Group id="settings-taskbar-start-layout" title={t("Design")}>
+      <div className="p-3">
+        <StyleCards<StartLayout>
+          label={t("Design")}
+          value={layout}
+          onChange={(v) => set({ layout: v })}
+          options={(Object.keys(LAYOUT_LABEL) as StartLayout[]).map((v) => ({ value: v, label: t(LAYOUT_LABEL[v][0]), hint: t(LAYOUT_LABEL[v][1]), preview: <LayoutThumb layout={v} /> }))}
+        />
+      </div>
+    </Group>
+  );
+}
+
+/** Where each layout stands on a screen, for its card. */
+function LayoutThumb({ layout }: { layout: StartLayout }) {
+  const cells = (n: number, cols: number) => (
+    <span className="grid gap-[2px]" style={{ gridTemplateColumns: `repeat(${cols}, 2px)` }}>
+      {Array.from({ length: n }, (_, i) => (
+        <span key={i} className="size-[2px] rounded-[0.5px] bg-current" />
+      ))}
+    </span>
+  );
+  const box = "absolute flex items-center justify-center";
+  return (
+    <span aria-hidden className="relative flex h-[26px] w-[46px] justify-center rounded-[4px] ring-1 ring-current/40">
+      {layout === "menu" && <span className={`${box} bottom-[5px] h-[14px] w-[16px] rounded-[2px] bg-current/25`}>{cells(6, 3)}</span>}
+      {layout === "center" && <span className={`${box} top-[5px] h-[15px] w-[26px] rounded-[2px] bg-current/25`}>{cells(15, 5)}</span>}
+      {layout === "full" && <span className={`${box} inset-0 rounded-[4px] bg-current/25 pb-[4px]`}>{cells(27, 9)}</span>}
+      <span className="absolute bottom-[2px] h-[2px] w-[18px] rounded-full bg-current" />
+    </span>
+  );
+}
+
 /** The first cells of a look, for its card. */
 function Thumb({ look }: { look: StartLook }) {
   const size = Math.round(look.iconSize * 0.32);
@@ -143,6 +185,46 @@ function usePins(count: number) {
 
 /** The menu's drawing fits in this, px. */
 const FIT = { w: 440, h: 300 };
+
+/** The two large layouts, smaller: the user's own pins in their measures; the field, the chips and the dots as plain shapes. */
+function LargePreview({ look }: { look: StartLook }) {
+  useEffect(() => void loadApps(), []);
+  const whole = look.layout === "full", { w, h } = whole ? { w: 1536, h: 864 } : centerSize(look);
+  const scale = Math.min(FIT.w / w, FIT.h / h, 1);
+  const cell = startCell(look);
+  const { pins, icons } = usePins(look.cols * look.rows);
+  const line = "rounded-full bg-fill-2";
+  return (
+    <div aria-hidden className="flex justify-center p-3">
+      <div className="relative shrink-0" style={{ width: w * scale, height: h * scale }}>
+        <div className={`absolute top-0 left-0 flex origin-top-left flex-col overflow-hidden bg-fill-1 ring-1 ring-separator ${whole ? "items-center rounded-[24px]" : "rounded-[30px] px-7"}`} style={{ width: w, height: h, transform: `scale(${scale})` }}>
+          {whole ? (
+            <span className={`mt-14 h-11 w-[360px] shrink-0 ${line}`} />
+          ) : (
+            <>
+              <span className="flex h-[68px] shrink-0 items-center border-b border-separator">
+                <span className={`h-5 w-40 ${line}`} />
+              </span>
+              <span className="flex shrink-0 gap-2 py-3">
+                {[56, 96, 104, 120, 88].map((c) => (
+                  <span key={c} className="h-8 rounded-[10px] bg-fill-2" style={{ width: c }} />
+                ))}
+              </span>
+            </>
+          )}
+          <div className={`grid min-h-0 content-start overflow-hidden ${whole ? "mt-8" : "flex-1"}`} style={{ gap: START_GAP, gridTemplateColumns: whole ? `repeat(${look.cols}, ${Math.min(cell.w * 1.3, 1400 / look.cols)}px)` : `repeat(${look.cols}, minmax(0, 1fr))` }}>
+            {pins.map((p) => (
+              <span key={p.id} className="flex min-w-0 flex-col items-center justify-center gap-1.5 px-1" style={{ height: cell.h }}>
+                <StartIcon src={icons[p.id]} look={look} size={look.iconSize} />
+                {look.names && <span className="w-full truncate text-center text-footnote text-label">{p.name}</span>}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** The menu as it opens, smaller: its own pins in its own measures, the rest as plain shapes. */
 function Preview({ look, lists }: { look: StartLook; lists: number }) {

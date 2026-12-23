@@ -19,6 +19,7 @@ import {
   Folder,
   ImageSquare,
   LinkSimple,
+  PushPin,
   QrCode,
   TextAa,
   Trash,
@@ -30,6 +31,7 @@ import { HeaderActions, HeaderButton } from "../../notch/header";
 import { MAX_SIZE, requestSize } from "../../notch/size";
 import { findTab } from "../../notch/tabs";
 import { clipboard, useClipboard, type ClipItem, type ClipPreview } from "../../platform/clipboard";
+import { relative, useNow } from "./shared";
 import { noWinApis } from "../../platform/native";
 import { Redacted, Segmented } from "../../ui/controls";
 import { settings } from "../../settings/store";
@@ -176,6 +178,7 @@ export function ClipboardView() {
                 {item.thumbnail && !hidden && (
                   <CardButton label={pasteOn ? t("Einfügen") : t("Kopieren")} icon={pasteOn ? ClipboardText : Copy} onClick={() => void pick(item.id, pasteOn)} />
                 )}
+                <CardButton label={item.pinned ? t("Nicht mehr anheften") : t("Anheften")} icon={PushPin} on={item.pinned} onClick={() => void clipboard.pin(item.id, !item.pinned).catch(() => {})} />
                 <CardButton label={t("Entfernen")} icon={X} onClick={() => clipboard.remove(item.id)} />
               </div>
               <ClipChip item={item} open={previewId === item.id} onToggle={() => setPreviewId((p) => (p === item.id ? null : item.id))} />
@@ -194,15 +197,15 @@ export function ClipboardView() {
   );
 }
 
-function CardButton({ label, icon: I, onClick }: { label: string; icon: Icon; onClick: () => void }) {
+function CardButton({ label, icon: I, on = false, onClick }: { label: string; icon: Icon; on?: boolean; onClick: () => void }) {
   return (
     <button
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="pressable flex size-5 items-center justify-center rounded-full bg-fill-3 text-label-2 backdrop-blur-md hover:text-label"
+      className={`pressable flex size-5 items-center justify-center rounded-full bg-fill-3 backdrop-blur-md ${on ? "text-accent material:text-primary" : "text-label-2 hover:text-label"}`}
     >
-      <I size={10} weight="bold" />
+      <I size={10} weight={on ? "fill" : "bold"} />
     </button>
   );
 }
@@ -450,21 +453,4 @@ function splitUrl(url: string): { host: string; rest: string } {
 /** Ids of the text entries that look like code; each text is checked once per history change. */
 function useCodeIds(items: ClipItem[]): Set<number> {
   return useMemo(() => new Set(items.filter((i) => i.kind === "text" && isCode(i.text)).map((i) => i.id)), [items]);
-}
-
-function useNow(interval: number): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), interval);
-    return () => clearInterval(id);
-  }, [interval]);
-  return now;
-}
-
-function relative(time: number, now: number): string {
-  const s = Math.max(0, (now - time) / 1000);
-  if (s < 60) return t("Jetzt");
-  if (s < 3600) return t("{n} Min.", { n: Math.floor(s / 60) });
-  if (s < 86_400) return t("{n} Std.", { n: Math.floor(s / 3600) });
-  return t("{n} T.", { n: Math.floor(s / 86_400) });
 }

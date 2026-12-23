@@ -1,5 +1,5 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, usePresence, type Transition } from "motion/react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { AnimatePresence, animate, motion, useMotionValue, usePresence, useReducedMotion, useTransform, type MotionValue, type Transition } from "motion/react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { content, springs } from "../../../design/motion";
 import { t } from "../../../i18n";
@@ -31,8 +31,11 @@ import { CryptoPanel } from "./CryptoPanel";
 import { RECYCLE_WARNING_ID, RecyclePanel } from "./RecyclePanel";
 import { DisksPanel, diskScan, panelDisks } from "./DisksPanel";
 import { SearchPanel } from "./SearchPanel";
+import { Spotlight } from "./Spotlight";
+import { placeSpotlight } from "../spotlight";
+import { ClipPanel } from "./ClipPanel";
 import { levelRows } from "../disks";
-import { startSize } from "../start/look";
+import { centerSize, drawnLook, startSize, type StartLayout } from "../start/look";
 import { startLists } from "../start/model";
 import { useInstalled } from "../start/store";
 
@@ -54,9 +57,10 @@ export interface PanelSurface {
 
 /**
  * The open panel for the bar's glass (BarGlass.tsx), from its mount to its unmount: its final box in the window's px (for the live
- * copy's zone and the canvas), its drawn shape (read on each paint, as it springs) and its corners at Crest's scale.
+ * copy's zone and the canvas), its drawn shape (read on each paint, as it springs) and its corners at Crest's scale. `fade` is its
+ * opacity where it fades rather than grows; `whole`, the Start menu over the whole screen, lies under the bar.
  */
-export const panelGlass = createStore<{ box: { x: number; y: number; w: number; h: number }; el: HTMLElement; radius: number } | null>(null);
+export const panelGlass = createStore<{ box: { x: number; y: number; w: number; h: number }; el: HTMLElement; radius: number; fade?: MotionValue<number>; whole?: boolean } | null>(null);
 
 /** Loaded the first time Stato opens it. */
 const QuickPanel = lazy(() => import("./QuickPanel"));
@@ -83,7 +87,26 @@ export function BarPanel(props: {
   onStartFail: (text: string) => void;
 }) {
   const open = panel.use();
-  return <AnimatePresence>{open && <Panel key="panel" open={open} {...props} />}</AnimatePresence>;
+  const { layout } = settings.use().taskbar.startLook;
+  const large = open?.content.kind === "start" && layout !== "menu", middle = open?.content.kind === "spotlight" || open?.content.kind === "clipboard" ? open.content.kind : null;
+  // One zone for all of them: a panel on its way out gives it up only while none has taken its place.
+  const { onPlace } = props;
+  const holder = useRef("");
+  const place = useMemo(() => {
+    const as = (who: string) => (box: HitRect | null) => {
+      if (box) holder.current = who;
+      else if (holder.current !== who) return;
+      onPlace(box);
+    };
+    return { center: as("center"), full: as("full"), spotlight: as("spotlight"), clipboard: as("clipboard"), panel: as("panel") };
+  }, [onPlace]);
+  return (
+    <AnimatePresence>
+      {open && middle && <SpotlightFrame key={middle} shows={middle} open={open} {...props} onPlace={place[middle]} />}
+      {open && large && <LargeStart key={layout} open={open} layout={layout} {...props} onPlace={place[layout]} />}
+      {open && !large && !middle && <Panel key="panel" open={open} {...props} onPlace={place.panel} />}
+    </AnimatePresence>
+  );
 }
 
 /**
@@ -94,6 +117,17 @@ const measure = (bar: RefObject<HTMLElement | null>, edge: BarEdge) => {
   const r = bar.current?.getBoundingClientRect() ?? { top: innerHeight, bottom: 0 };
   return { span: { top: r.top, bottom: r.bottom }, off: innerOff(edge, r, innerHeight), width: innerWidth, height: innerHeight };
 };
+
+/** The bar and the window as the panel opens, measured again on a resize. */
+function useView(bar: RefObject<HTMLElement | null>, edge: BarEdge): ReturnType<typeof measure> {
+  const [view, setView] = useState(() => measure(bar, edge));
+  useEffect(() => {
+    const onResize = () => setView(measure(bar, edge));
+    addEventListener("resize", onResize);
+    return () => removeEventListener("resize", onResize);
+  }, [bar, edge]);
+  return view;
+}
 
 /**
  * The panel's size at 100 % for what it shows, before it is fitted to the room above the bar; null keeps the size the panel has.
@@ -134,6 +168,51 @@ function usePanelSize(shows: PanelContent, apps: number, widgets: number[], fold
   return toolPanelSize(extra?.tabId === tab.id ? { w: toolSize.w, h: Math.min(toolSize.h + extra.h, maxH) } : toolSize);
 }
 
+/**
+ * What closes an open panel: Esc, a pointerdown outside it (`ref`) and outside the item it opened from, the window losing the focus, and
+ * the bar hiding.
+ */
+function useDismiss(open: OpenPanel, ref: RefObject<HTMLElement | null>, present: boolean, view: ReturnType<typeof measure>, edge: BarEdge): void {
+  const { anchor } = open;
+  const tray = open.content.kind === "tray";
+  useEffect(() => {
+    if (!present) return;
+    const onKey = (e: KeyboardEvent) => {
+      // An Esc that a menu inside the panel took (a tool's select menu) closes only that menu.
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      closePanel();
+      void taskbar.release();
+    };
+    // Left to the click: a pointerdown in the panel, on the item it opened from (known by its span on the bar, as the anchor is only a
+    // rect), whose click closes it, or on another item that opens a panel, whose click switches it in place instead of reopening it.
+    const onDown = (e: PointerEvent) => {
+      const target = e.target;
+      if (target instanceof Node && ref.current?.contains(target)) return;
+      // A tool's select menu is portaled into the body (controls.tsx) but belongs to the panel, as it belongs to the notch (Notch.tsx).
+      if (target instanceof Element && target.closest("[data-notch-menu]")) return;
+      if (target instanceof Element && target.closest("[aria-haspopup=dialog]")) return;
+      if (!beyond(edge, e.clientY, view.span) && e.clientX >= anchor.x && e.clientX <= anchor.x + anchor.w) return;
+      // A press on a tray icon kept on the bar may drag it into the tray's panel, which stays open for it.
+      if (tray && target instanceof Element && target.closest("[data-tray]")) return;
+      closePanel();
+    };
+    addEventListener("keydown", onKey);
+    addEventListener("pointerdown", onDown);
+    // Windows' location prompt takes the focus while the Wi-Fi page waits for it (WifiPage.tsx), and a tool's picker while it holds the
+    // notch open (holdOpen): Colour's eyedropper, the Launcher's file dialog.
+    const offBlur = onNativeBlur(() => panelHeld.get() || held() || closePanel());
+    // The bar hides with the hide hotkey or over a full-screen app, and its panel with it. On this window only: with a bar on each
+    // monitor, another bar hiding must not close this one's panel.
+    const offShown = isNative ? getCurrentWebviewWindow().listen<boolean>("taskbar://shown", (e) => !e.payload && closePanel()) : null;
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener("pointerdown", onDown);
+      offBlur();
+      void offShown?.then((off) => off());
+    };
+  }, [present, edge, view.span, anchor.x, anchor.w, tray]);
+}
+
 function Panel({
   open,
   bar,
@@ -166,12 +245,7 @@ function Panel({
   const resizing = useResizing();
 
   // Read as the panel opens and on a resize.
-  const [view, setView] = useState(() => measure(bar, edge));
-  useEffect(() => {
-    const onResize = () => setView(measure(bar, edge));
-    addEventListener("resize", onResize);
-    return () => removeEventListener("resize", onResize);
-  }, [bar, edge]);
+  const view = useView(bar, edge);
 
   // A content whose size is not known yet keeps the size the panel had before it.
   const asked = usePanelSize(open.content, apps.count, widgets.widths, folder?.count ?? 1);
@@ -206,7 +280,11 @@ function Panel({
     const el = ref.current?.querySelector<HTMLElement>("[data-notch-shape]");
     if (final && el) panelGlass.set({ box: final, el, radius: RADIUS * zoom });
   }, [final?.x, final?.y, final?.w, final?.h, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => panelGlass.set(null), []);
+  // Only its own: the panel that takes this one's place may have come already.
+  useEffect(() => {
+    const el = ref.current?.querySelector<HTMLElement>("[data-notch-shape]");
+    return () => panelGlass.set((g) => (g && g.el === el ? null : g));
+  }, []);
 
   // Mounted closed over its item and grown on the next commit: NotchShape springs to a new geometry, never to its first one.
   const [grown, setGrown] = useState(false);
@@ -249,43 +327,7 @@ function Panel({
     };
   }, [ink]);
 
-  const tray = open.content.kind === "tray";
-  useEffect(() => {
-    if (!present) return;
-    const onKey = (e: KeyboardEvent) => {
-      // An Esc that a menu inside the panel took (a tool's select menu) closes only that menu.
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      closePanel();
-      void taskbar.release();
-    };
-    // Left to the click: a pointerdown in the panel, on the item it opened from (known by its span on the bar, as the anchor is only a
-    // rect), whose click closes it, or on another item that opens a panel, whose click switches it in place instead of reopening it.
-    const onDown = (e: PointerEvent) => {
-      const target = e.target;
-      if (target instanceof Node && ref.current?.contains(target)) return;
-      // A tool's select menu is portaled into the body (controls.tsx) but belongs to the panel, as it belongs to the notch (Notch.tsx).
-      if (target instanceof Element && target.closest("[data-notch-menu]")) return;
-      if (target instanceof Element && target.closest("[aria-haspopup=dialog]")) return;
-      if (!beyond(edge, e.clientY, view.span) && e.clientX >= anchor.x && e.clientX <= anchor.x + anchor.w) return;
-      // A press on a tray icon kept on the bar may drag it into the tray's panel, which stays open for it.
-      if (tray && target instanceof Element && target.closest("[data-tray]")) return;
-      closePanel();
-    };
-    addEventListener("keydown", onKey);
-    addEventListener("pointerdown", onDown);
-    // Windows' location prompt takes the focus while the Wi-Fi page waits for it (WifiPage.tsx), and a tool's picker while it holds the
-    // notch open (holdOpen): Colour's eyedropper, the Launcher's file dialog.
-    const offBlur = onNativeBlur(() => panelHeld.get() || held() || closePanel());
-    // The bar hides with the hide hotkey or over a full-screen app, and its panel with it. On this window only: with a bar on each
-    // monitor, another bar hiding must not close this one's panel.
-    const offShown = isNative ? getCurrentWebviewWindow().listen<boolean>("taskbar://shown", (e) => !e.payload && closePanel()) : null;
-    return () => {
-      removeEventListener("keydown", onKey);
-      removeEventListener("pointerdown", onDown);
-      offBlur();
-      void offShown?.then((off) => off());
-    };
-  }, [present, edge, view.span, anchor.x, anchor.w, tray]);
+  useDismiss(open, ref, present, view, edge);
 
   return (
     <motion.div
@@ -364,7 +406,7 @@ function Panel({
                     <SearchPanel />
                   ) : open.content.kind === "start" ? (
                     <Suspense fallback={null}>
-                      <StartPanel onFail={onStartFail} />
+                      <StartPanel layout="menu" onFail={onStartFail} />
                     </Suspense>
                   ) : open.content.kind === "crypto" ? (
                     <CryptoPanel />
@@ -386,6 +428,156 @@ function Panel({
           {surface.rim && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ borderRadius: RADIUS, ...surface.rim }} />}
         </NotchShape>
       </div>
+    </motion.div>
+  );
+}
+
+/** From 0 to 1 as a panel that stands free of the bar comes, and back as it goes, which takes it off the page. */
+function useFade(present: boolean, safeToRemove: (() => void) | null | undefined): MotionValue<number> {
+  const fade = useMotionValue(0);
+  useEffect(() => {
+    const c = animate(fade, present ? 1 : 0, { ...(present ? springs.snappy : springs.close), restDelta: 0.001 });
+    let live = true;
+    if (!present) void c.then(() => live && safeToRemove?.());
+    return () => {
+      live = false;
+      c.stop();
+    };
+  }, [fade, present, safeToRemove]);
+  return fade;
+}
+
+/** The search in the middle of the screen: a pill that fades in there and grows downwards with its rows (Spotlight.tsx). */
+function SpotlightFrame({ shows, open, bar, onPlace, surface = {}, onStartFail }: { shows: "spotlight" | "clipboard"; open: OpenPanel; bar: RefObject<HTMLElement | null>; onPlace: (box: HitRect | null) => void; surface?: PanelSurface; onStartFail: (text: string) => void }) {
+  const [present, safeToRemove] = usePresence();
+  const ref = useRef<HTMLDivElement>(null);
+  const zoom = settings.use().behavior.scale / 100;
+  const edge = useBarEdge();
+  const view = useView(bar, edge);
+  const { x, y, w, pill, rows } = placeSpotlight(view, edge === "top", zoom, shows === "clipboard");
+  const [tall, setTall] = useState(0);
+  // A px more for the line between the field and the rows.
+  const h = pill + (tall ? Math.min(tall + 1, rows) * zoom : 0), radius = pill / 2;
+  useLayoutEffect(() => {
+    onPlace(present ? { x, y, w, h } : null);
+  }, [present, x, y, w, h, onPlace]);
+
+  const still = useReducedMotion() === true;
+  const fade = useFade(present, safeToRemove);
+  const scale = useTransform(fade, (v) => (still ? 1 : 0.96 + 0.04 * v));
+  const height = useMotionValue(h);
+  useEffect(() => {
+    // Off for good as it closes: no row that goes meanwhile may shrink it.
+    if (!present) return;
+    const c = animate(height, h, springs.snappy);
+    return () => c.stop();
+  }, [height, h, present]);
+
+  useLayoutEffect(() => {
+    if (ref.current) panelGlass.set({ box: { x, y, w, h }, el: ref.current, radius, fade });
+  }, [x, y, w, h, radius, fade]);
+  useEffect(() => {
+    const el = ref.current;
+    return () => panelGlass.set((g) => (g && g.el === el ? null : g));
+  }, []);
+  useDismiss(open, ref, present, view, edge);
+
+  return (
+    <motion.div
+      ref={ref}
+      data-notch-hit
+      role="dialog"
+      aria-label={shows === "clipboard" ? t("Zwischenablage") : t("Suchen oder öffnen")}
+      inert={!present}
+      className="fixed"
+      style={{ left: x, top: y, width: w, height, opacity: fade, scale, borderRadius: radius, pointerEvents: present ? undefined : "none" }}
+    >
+      <div className="absolute inset-0 overflow-clip" style={{ borderRadius: radius, background: surface.mica ?? surface.fill ?? "var(--color-notch)", boxShadow: "var(--shadow-panel)" }}>
+        <div data-theme-ink={surface.ink ? "" : undefined} style={{ zoom, ...(surface.ink && { ...surface.ink, color: "var(--color-label)" }) }}>
+          {shows === "clipboard" ? <ClipPanel room={rows - 1} onRows={setTall} onFail={onStartFail} /> : <Spotlight room={rows - 1} onRows={setTall} onFail={onStartFail} />}
+        </div>
+      </div>
+      {surface.rim && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ borderRadius: radius, ...surface.rim }} />}
+    </motion.div>
+  );
+}
+
+/**
+ * The Start menu's two large layouts, which stand free of the bar and so fade in where they are instead of growing out of it: a panel in
+ * the very middle of the monitor, or the whole of it, under the bar. The bar's window is as tall as the monitor for them (bar.rs TALL).
+ */
+function LargeStart({
+  open,
+  layout,
+  bar,
+  onPlace,
+  surface = {},
+  onStartFail,
+}: {
+  open: OpenPanel;
+  layout: Exclude<StartLayout, "menu">;
+  bar: RefObject<HTMLElement | null>;
+  onPlace: (box: HitRect | null) => void;
+  surface?: PanelSurface;
+  onStartFail: (text: string) => void;
+}) {
+  const [present, safeToRemove] = usePresence();
+  const ref = useRef<HTMLDivElement>(null);
+  const { behavior, taskbar: { startLook } } = settings.use();
+  const zoom = behavior.scale / 100, whole = layout === "full";
+  const edge = useBarEdge();
+  const view = useView(bar, edge);
+
+  // Clear of the bar on both sides, so its middle is the monitor's.
+  const taken = view.off + PANEL_GAP;
+  const fitted = fitPanel(centerSize(drawnLook(startLook)), { w: view.width - 2 * PANEL_EDGE, h: view.height - 2 * taken }, zoom);
+  const size = whole ? { w: view.width / zoom, h: view.height / zoom } : fitted;
+  const w = size.w * zoom, h = size.h * zoom;
+  const x = whole ? 0 : Math.round((view.width - w) / 2), y = whole ? 0 : Math.round((view.height - h) / 2);
+  // A drag may leave the panel's box: the whole window takes the pointer meanwhile.
+  const dragging = useSyncExternalStore(startDrag.subscribe, () => startDrag.get() !== null);
+  const box = !present ? null : dragging ? { x: 0, y: 0, w: view.width, h: view.height } : { x, y, w, h };
+  useLayoutEffect(() => {
+    onPlace(box);
+  }, [box?.x, box?.y, box?.w, box?.h, onPlace]);
+
+  const still = useReducedMotion() === true;
+  const fade = useFade(present, safeToRemove);
+  // The whole screen comes from a little nearer, the panel from a little farther.
+  const scale = useTransform(fade, (v) => (still ? 1 : whole ? 1.05 - 0.05 * v : 0.94 + 0.06 * v));
+
+  const radius = whole ? 0 : RADIUS * zoom;
+  useLayoutEffect(() => {
+    if (ref.current) panelGlass.set({ box: { x, y, w, h }, el: ref.current, radius, fade, whole });
+  }, [x, y, w, h, radius, fade, whole]);
+  useEffect(() => {
+    const el = ref.current;
+    return () => panelGlass.set((g) => (g && g.el === el ? null : g));
+  }, []);
+  useDismiss(open, ref, present, view, edge);
+
+  const start = (
+    <Suspense fallback={null}>
+      <StartPanel layout={layout} room={{ w: size.w, h: size.h - view.off / zoom }} onFail={onStartFail} />
+    </Suspense>
+  );
+  const background = surface.mica ?? surface.fill ?? "var(--color-notch)";
+  return (
+    <motion.div
+      ref={ref}
+      data-notch-hit
+      role="dialog"
+      aria-label={t("Startmenü")}
+      inert={!present}
+      className="fixed"
+      style={{ left: x, top: y, width: w, height: h, opacity: fade, scale: whole ? 1 : scale, borderRadius: radius, pointerEvents: present ? undefined : "none" }}
+    >
+      <div className="absolute inset-0 overflow-clip" style={{ borderRadius: radius, background, boxShadow: whole ? undefined : "var(--shadow-panel)" }}>
+        <motion.div data-theme-ink={surface.ink ? "" : undefined} style={{ zoom, width: size.w, height: size.h, scale: whole ? scale : 1, ...(surface.ink && { ...surface.ink, color: "var(--color-label)" }) }}>
+          <div className={`flex h-full flex-col ${edge === "top" ? "justify-end" : ""}`}>{whole ? <div style={{ height: size.h - view.off / zoom }}>{start}</div> : start}</div>
+        </motion.div>
+      </div>
+      {!whole && surface.rim && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ borderRadius: radius, ...surface.rim }} />}
     </motion.div>
   );
 }

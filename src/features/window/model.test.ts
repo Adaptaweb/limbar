@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { altGrRisk } from "./hotkeys.ts";
-import { MAX_APP_RULES, MAX_TOOL_HOTKEYS, WINDOW_DEFAULTS, addRule, cycle, exeName, islandOff, newRule, normalizeWindow, ruleKey, startTool, stripScroll } from "./model.ts";
+import { MAX_APP_RULES, MAX_TOOL_HOTKEYS, WINDOW_DEFAULTS, addRule, cycle, exeName, islandOff, newRule, normalizeWindow, ruleKey, startTool, stripScroll, withSpotlightKey } from "./model.ts";
 
 test("without a saved group the rules follow the old visibility setting", () => {
   assert.deepEqual(normalizeWindow(undefined).rules, WINDOW_DEFAULTS.rules);
@@ -68,6 +68,8 @@ test("hotkeys: missing open takes the default, an empty one stays unset, invalid
   assert.deepEqual(normalizeWindow({ hotkeys: { open: "KeyK", hide: "ctrl+alt+KeyH", resize: "Alt+Arrows" } }).hotkeys, { open: "", hide: "Ctrl+Alt+KeyH", resize: "", find: "Ctrl+Alt+Shift+KeyF", mic: "", search: "", todoDone: "" });
   // The bar search key starts unset: Alt+Space is Windows window menu and PowerToys Run, so it is asked for, never taken.
   assert.equal(normalizeWindow({}).hotkeys.search, "");
+  assert.equal(withSpotlightKey(normalizeWindow({})).hotkeys.search, "Ctrl+Space");
+  assert.equal(withSpotlightKey(normalizeWindow({ hotkeys: { search: "Alt+Space" } })).hotkeys.search, "Alt+Space");
   assert.equal(normalizeWindow({ hotkeys: { search: "alt+Space" } }).hotkeys.search, "Alt+Space");
   assert.equal(normalizeWindow({ hotkeys: { find: "" } }).hotkeys.find, "");
   // The microphone mute starts unset, keeps a good combination and drops a bare letter.

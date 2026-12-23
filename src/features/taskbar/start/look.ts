@@ -10,7 +10,20 @@ export type StartSpacing = (typeof START_SPACINGS)[number];
 export const START_PLACES = ["center", "button"] as const;
 export type StartPlace = (typeof START_PLACES)[number];
 
+/** The menu over the bar, a panel in the very middle of the screen, or the whole screen, as a Mac's Launchpad. */
+export const START_LAYOUTS = ["menu", "center", "full"] as const;
+export type StartLayout = (typeof START_LAYOUTS)[number];
+/** The grid of one layout: what fits a menu is lost on a whole screen. */
+export interface StartGrid {
+  cols: number;
+  rows: number;
+  iconSize: number;
+}
+
 export interface StartLook {
+  layout: StartLayout;
+  /** The grids of the two large layouts; the menu's own is `cols`, `rows` and `iconSize` below (drawnLook). */
+  grids: Record<Exclude<StartLayout, "menu">, StartGrid>;
   /** Apps in a row and the rows in sight: the menu grows with both, and more rows scroll. */
   cols: number;
   rows: number;
@@ -32,7 +45,7 @@ export const START_ROWS = [2, 6] as const;
 /** Up to the size the icons are read at (launcher.rs ICON_PX): past it they blur. */
 export const START_ICON = [24, 64] as const;
 
-export const START_LOOK: StartLook = { cols: 6, rows: 3, iconSize: 40, names: true, shape: "original", plate: "neutral", gray: false, spacing: "normal", place: "center" };
+export const START_LOOK: StartLook = { layout: "menu", grids: { center: { cols: 6, rows: 4, iconSize: 64 }, full: { cols: 7, rows: 4, iconSize: 64 } }, cols: 6, rows: 3, iconSize: 40, names: true, shape: "original", plate: "neutral", gray: false, spacing: "normal", place: "center" };
 
 /** Ready looks; each leaves where the menu opens as it is. */
 export const START_PRESETS = {
@@ -41,21 +54,37 @@ export const START_PRESETS = {
   large: { cols: 5, rows: 3, iconSize: 60, names: true, shape: "original", plate: "neutral", gray: false, spacing: "normal" },
   icons: { cols: 8, rows: 4, iconSize: 48, names: false, shape: "circle", plate: "neutral", gray: false, spacing: "normal" },
   colour: { cols: 6, rows: 3, iconSize: 52, names: true, shape: "round", plate: "app", gray: false, spacing: "normal" },
-} as const satisfies Record<string, Omit<StartLook, "place">>;
+} as const satisfies Record<string, Omit<StartLook, "place" | "layout" | "grids">>;
 export type StartPreset = keyof typeof START_PRESETS;
 
 /** The ready look in use, or null once anything of it was changed. */
 export const presetOf = (look: StartLook): StartPreset | null =>
-  (Object.keys(START_PRESETS) as StartPreset[]).find((k) => Object.entries(START_PRESETS[k]).every(([key, v]) => look[key as keyof StartLook] === v)) ?? null;
+  (Object.keys(START_PRESETS) as StartPreset[]).find((k) => Object.entries(START_PRESETS[k]).every(([key, v]) => drawnLook(look)[key as keyof StartLook] === v)) ?? null;
+
+/** The look with the grid of the layout in use in place of the menu's: what is drawn. */
+export const drawnLook = (look: StartLook): StartLook => (look.layout === "menu" ? look : { ...look, ...look.grids[look.layout] });
+
+/** A change to the look as it is drawn: a grid goes to the layout in use, and the other layouts keep theirs. */
+export function changeLook(look: StartLook, patch: Partial<Omit<StartLook, "grids">>): StartLook {
+  const next = { ...look, ...patch }, { layout } = next;
+  if (layout === "menu") return next;
+  const { cols, rows, iconSize } = { ...look.grids[layout], ...patch };
+  return { ...next, cols: look.cols, rows: look.rows, iconSize: look.iconSize, grids: { ...look.grids, [layout]: { cols, rows, iconSize } } };
+}
 
 export function normalizeStartLook(v: unknown): StartLook {
   const s = (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>, d = START_LOOK;
   const int = (x: unknown, [min, max]: readonly [number, number], or: number) => (typeof x === "number" && Number.isFinite(x) ? Math.round(Math.min(max, Math.max(min, x))) : or);
   const one = <T extends string>(all: readonly T[], x: unknown, or: T) => (all.includes(x as T) ? (x as T) : or);
+  const grid = (x: unknown, or: StartGrid): StartGrid => {
+    const g = (typeof x === "object" && x !== null ? x : {}) as Record<string, unknown>;
+    return { cols: int(g.cols, START_COLS, or.cols), rows: int(g.rows, START_ROWS, or.rows), iconSize: int(g.iconSize, START_ICON, or.iconSize) };
+  };
+  const grids = (typeof s.grids === "object" && s.grids !== null ? s.grids : {}) as Record<string, unknown>;
   return {
-    cols: int(s.cols, START_COLS, d.cols),
-    rows: int(s.rows, START_ROWS, d.rows),
-    iconSize: int(s.iconSize, START_ICON, d.iconSize),
+    layout: one(START_LAYOUTS, s.layout, d.layout),
+    grids: { center: grid(grids.center, d.grids.center), full: grid(grids.full, d.grids.full) },
+    ...grid(s, d),
     names: s.names !== false,
     shape: one(START_SHAPES, s.shape, d.shape),
     plate: one(START_PLATES, s.plate, d.plate),
@@ -95,6 +124,35 @@ export function startSize(look: StartLook, lists: number): { w: number; h: numbe
     w: Math.max(MIN_W, PAD + look.cols * cell.w + (look.cols - 1) * START_GAP),
     h: REST + look.rows * cell.h + (look.rows - 1) * START_GAP + lists * LIST,
   };
+}
+
+/** The centred panel: its padding at both sides, and all of it but the grid: the field, the chips and the room under them. */
+export const CENTER_PAD = 28;
+const CENTER_REST = 168;
+/** The least its field and its buttons need. */
+const CENTER_MIN = 620;
+
+/** The centred panel's size at 100 %, for a look as drawn (drawnLook), before it is held to its monitor. */
+export function centerSize(look: StartLook): { w: number; h: number } {
+  const cell = startCell(look);
+  return {
+    w: Math.max(CENTER_MIN, 2 * CENTER_PAD + look.cols * cell.w + (look.cols - 1) * START_GAP),
+    h: CENTER_REST + look.rows * cell.h + (look.rows - 1) * START_GAP,
+  };
+}
+
+/** The whole screen: the room over the grid (the field, clear of the notch), under it (the pages' dots) and at its sides, px. */
+export const FULL_TOP = 132;
+export const FULL_BOTTOM = 56;
+const FULL_SIDE = 64;
+/** How far a cell may spread on a large screen. */
+const SPREAD = 1.4;
+
+/** One page of the whole screen in `room`: as many columns and rows as asked for that fit, spread out while there is room. */
+export function fullGrid(look: StartLook, room: { w: number; h: number }): { cols: number; rows: number; cellW: number; cellH: number } {
+  const cell = startCell(look), w = room.w - 2 * FULL_SIDE, h = room.h - FULL_TOP - FULL_BOTTOM;
+  const cols = Math.max(1, Math.min(look.cols, Math.floor(w / cell.w))), rows = Math.max(1, Math.min(look.rows, Math.floor(h / cell.h)));
+  return { cols, rows, cellW: Math.floor(Math.min(w / cols, cell.w * SPREAD)), cellH: Math.floor(Math.min(h / rows, cell.h * SPREAD)) };
 }
 
 /** The columns of the lists, All apps and Recently opened, in a menu `w` wide: two, and one more for each 300 px past them. */

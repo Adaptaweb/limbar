@@ -186,7 +186,7 @@ const hotkeyLabel: Record<HotkeyKind, string> = {
   resize: "Größe ändern",
   find: "Auf dem Bildschirm suchen",
   mic: "Mikrofon stummschalten",
-  search: "Suche der Leiste öffnen",
+  search: "Suche öffnen",
   todoDone: "Nächstes To-do abhaken",
 };
 const hotkeyHint: Record<HotkeyKind, string> = {
@@ -197,7 +197,7 @@ const hotkeyHint: Record<HotkeyKind, string> = {
     : "Mit Alt, einer weiteren Taste und den Pfeiltasten: ←/→ Breite, ↑/↓ Höhe des offenen Tools",
   find: "Liest den Text auf allen Bildschirmen und öffnet die Suche darin",
   mic: "Schaltet das Standard-Mikrofon stumm und wieder ein, von überall",
-  search: "Öffnet die Suche von Crests Leiste aus jeder App; ruht, solange eine App im Vollbild läuft",
+  search: "Öffnet Crests Suche aus jeder App; ruht, solange eine App im Vollbild läuft",
   todoDone: "Hakt das nächste offene To-do im Widget „Nächstes To-do“ der Leiste als erledigt ab",
 };
 const recordErrors: Record<RecordError, string> = {
@@ -334,7 +334,7 @@ function ShortcutBox({ rec, value, name, onClear }: { rec: ReturnType<typeof use
   );
 }
 
-function HotkeyRow({ kind, icon }: { kind: HotkeyKind; icon: RowSymbol }) {
+export function HotkeyRow({ kind, icon }: { kind: HotkeyKind; icon: RowSymbol }) {
   const s = settings.use();
   const status = hotkeyStatus.use()[kind];
   const value = s.behavior.hotkeys[kind];

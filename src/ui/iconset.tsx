@@ -6,7 +6,7 @@ import {
   ArrowClockwise as PhArrowClockwise, ArrowCounterClockwise as PhArrowCounterClockwise, ArrowDown as PhArrowDown,
   ArrowLineUp as PhArrowLineUp, ArrowRight as PhArrowRight, ArrowSquareOut as PhArrowSquareOut, ArrowUp as PhArrowUp,
   ArrowUpRight as PhArrowUpRight, ArrowsClockwise as PhArrowsClockwise, ArrowsDownUp as PhArrowsDownUp,
-  ArrowsInLineHorizontal as PhArrowsInLineHorizontal, ArrowsLeftRight as PhArrowsLeftRight, ArrowsOutSimple as PhArrowsOutSimple,
+  ArrowsInLineHorizontal as PhArrowsInLineHorizontal, ArrowsInSimple as PhArrowsInSimple, ArrowsLeftRight as PhArrowsLeftRight, ArrowsOutSimple as PhArrowsOutSimple,
   BatteryFull as PhBatteryFull, BatteryHigh as PhBatteryHigh, BatteryLow as PhBatteryLow, BatteryWarning as PhBatteryWarning,
   Bed as PhBed, BellSimple as PhBellSimple, BellSimpleSlash as PhBellSimpleSlash, Bluetooth as PhBluetooth, BookOpen as PhBookOpen,
   BoundingBox as PhBoundingBox, Broom as PhBroom, Bug as PhBug, Calculator as PhCalculator, CalendarBlank as PhCalendarBlank,
@@ -109,6 +109,7 @@ export const ArrowsClockwise = material(PhArrowsClockwise, "ArrowsClockwise");
 export const ArrowsDownUp = material(PhArrowsDownUp, "ArrowsDownUp");
 export const ArrowsInLineHorizontal = material(PhArrowsInLineHorizontal, "ArrowsInLineHorizontal");
 export const ArrowsLeftRight = material(PhArrowsLeftRight, "ArrowsLeftRight");
+export const ArrowsInSimple = material(PhArrowsInSimple, "ArrowsInSimple");
 export const ArrowsOutSimple = material(PhArrowsOutSimple, "ArrowsOutSimple");
 export const BatteryFull = material(PhBatteryFull, "BatteryFull");
 export const BatteryHigh = material(PhBatteryHigh, "BatteryHigh");

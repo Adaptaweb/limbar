@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GROUP_LIMIT, aiSetupHit, arrange, firstSelected, keepSelected, settingsSearchHit, understandHit, webOrPathHit, type Hit, type HitKind } from "./model.ts";
+import { GROUP_LIMIT, aiSetupHit, arrange, clipHits, firstSelected, keepSelected, settingsSearchHit, understandHit, webOrPathHit, type Hit, type HitKind } from "./model.ts";
 
 const tr = (key: string, values?: Record<string, string | number>) => key.replace(/\{(\w+)\}/g, (_, k: string) => String(values?.[k] ?? ""));
 const hit = (kind: HitKind, key: string): Hit => ({ key, kind, title: key, icon: { glyph: "web" }, action: { do: "web", query: key } });
@@ -12,6 +12,14 @@ test("rows come in group order whatever order they arrive in, each group cut to 
   assert.deepEqual(arrange(apps).map((h) => h.key), ["p0", "p1", "p2", "p3", "p4"]);
   assert.equal(GROUP_LIMIT.app, 5);
   assert.equal(GROUP_LIMIT.answer, 1);
+});
+
+test("copies show under what is on this PC, three at most, and Enter never pastes one that was not picked", () => {
+  const items = [1, 2, 3, 4].map((id) => ({ id, kind: "text" as const, text: `a\n${id}`, thumbnail: null, folders: 0, copiedAt: id, pinned: false }));
+  const clips = arrange([hit("web", "w"), ...clipHits(items, (k) => k, tr), hit("file", "f")]);
+  assert.deepEqual(clips.map((h) => h.key), ["f", "clip:1", "clip:2", "clip:3", "w"]);
+  assert.equal(clips[1].title, "a 1");
+  assert.equal(firstSelected(clips.slice(1)), 3);
 });
 
 test("Enter runs the best row on this PC; with nothing here it goes to the AI when it is on, else opens the path or searches the web", () => {

@@ -2,18 +2,19 @@
 // put it back. Capisci's answer from Ask comes through here too, so it meets the same limits.
 
 import { t, tBackend } from "../../../i18n";
+import { clipboard } from "../../../platform/clipboard";
 import { settingsWindow } from "../../../platform/native";
-import { launcher, openFile, revealFile, systemControls, taskbar, webSearchBrowser } from "../../../platform/services";
+import { openFile, revealFile, systemControls, taskbar, webSearchBrowser } from "../../../platform/services";
 import { settings, updateSettings } from "../../../settings/store";
 import type { SearchEngine } from "../../overview/search";
 import { activeThemeId } from "../../themes/daynight";
 import { allThemes, pickTheme } from "../../themes/store";
-import { openPanel, panel } from "../panel";
+import { closePanel, openPanel, panel } from "../panel";
+import { startApp } from "../start/store";
 import { barSize, setBarSize, setBarZones, setTaskbar } from "../store";
 import { addWidget, removeWidget } from "../widgets";
 import type { SearchAction, SettingId, SettingValue } from "./model";
 import { SETTINGS, clampSetting, nudged, type SettingSpec } from "./settingsTable";
-import { launchFailed, launching } from "../window/bounce";
 
 export interface RunOutcome {
   /** What changed, for the line under the field. */
@@ -126,11 +127,7 @@ export async function runAction(action: SearchAction, engine: SearchEngine): Pro
         return { done: t("Kopiert") };
       case "app":
         // An app with a window already open comes forward instead (launcher.rs `reuse`).
-        launching(action.id, true);
-        await launcher.open(action.id, false, true).catch((code) => {
-          launchFailed(action.id);
-          throw code;
-        });
+        await startApp(action.id);
         return { close: true };
       case "tool": {
         // Over the same item: in the panel, or in the notch for a tool the panel does not show (openPanel).
@@ -153,6 +150,11 @@ export async function runAction(action: SearchAction, engine: SearchEngine): Pro
         return { close: true };
       case "web":
         await webSearchBrowser(action.query, engine);
+        return { close: true };
+      case "clip":
+        // Closed first: the paste waits for the app behind to have the keyboard.
+        closePanel();
+        await (action.paste ? clipboard.paste(action.id) : clipboard.copy(action.id));
         return { close: true };
       case "understand":
         return {};

@@ -1,18 +1,23 @@
 //! The Windows key pressed alone, for Crest's Start menu: while the bar and the menu are on (store.ts `startKeyWanted`) it opens the
-//! menu on the bar of the monitor in front, in place of Windows' Start.
+//! menu on the bar of the monitor in front, in place of Windows' Start. And Win+V, for Crest's clipboard in place of Windows' history
+//! (`clipKeyWanted`): Explorer holds that key, and giving it up would take a restart of Explorer (keys.rs).
 //!
 //! Windows offers no hotkey for the key alone, so this is the one low-level keyboard hook in Crest. It runs on a thread of its own that
-//! does nothing else, as every key of the PC waits for its answer. It only tells a Windows key from any other key: which other key it was
-//! is not kept, stored or sent anywhere. Every shortcut with the Windows key goes on to Windows untouched.
+//! does nothing else, as every key of the PC waits for its answer. It only tells a Windows key, and a V with one held, from any other
+//! key: which other key it was is not kept, stored or sent anywhere. Every other shortcut with the Windows key goes on to Windows
+//! untouched.
 //!
 //! Explorer opens Start when the key comes up with no other key pressed since it went down. So the key coming up alone is held back, and
 //! sent again behind a key code Windows assigns to nothing (`MASK`): Explorer sees a shortcut nobody has. With no bar to open the menu on
 //! (hidden, or under a full-screen app) Crest presses the key for Windows, marked as its own (`OURS`) so the hook lets it by.
 //!
+//! Win+V never reaches Windows. The Windows key would then seem to come up alone, so the mask goes out with it too.
+//!
 //! The hook dies with Crest, however it ends, and Windows has its key again at once. Windows shows it no key typed into a program running
 //! as administrator: there the key opens Windows' Start.
 
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::Mutex;
 use std::thread::JoinHandle;
@@ -23,7 +28,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_HIGHEST};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_CONTROL,
-    VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetMessageW, PeekMessageW, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_UP, MSG,
@@ -66,9 +71,46 @@ impl Tap {
     }
 }
 
+/// The V of a Win+V Crest took: its repeats and its way up are Crest's too, or the app in front would type them.
+#[derive(Default)]
+struct Paste {
+    down: bool,
+}
+
+impl Paste {
+    /// The next event of the V key: whether Crest keeps it, and whether it is a new Win+V. `win`: a Windows key is held, and no Ctrl,
+    /// Shift or Alt.
+    fn step(&mut self, up: bool, win: impl FnOnce() -> bool) -> (bool, bool) {
+        if up {
+            return (std::mem::take(&mut self.down), false);
+        }
+        if self.down {
+            return (true, false);
+        }
+        self.down = win();
+        (self.down, self.down)
+    }
+}
+
+/// What the hook tells the worker.
+enum Press {
+    Start,
+    Clipboard,
+}
+
+/// Which of the two are Crest's now.
+static START: AtomicBool = AtomicBool::new(false);
+static CLIPS: AtomicBool = AtomicBool::new(false);
+
+struct State {
+    tap: Tap,
+    paste: Paste,
+    tell: Option<Sender<Press>>,
+}
+
 thread_local! {
     /// The hook's own thread runs it: no lock.
-    static STATE: RefCell<(Tap, Option<Sender<()>>)> = const { RefCell::new((Tap { down: None, alone: false }, None)) };
+    static STATE: RefCell<State> = const { RefCell::new(State { tap: Tap { down: None, alone: false }, paste: Paste { down: false }, tell: None }) };
 }
 
 /// The hook's thread by its id, while it runs.
@@ -85,17 +127,43 @@ fn release(vk: u16) -> bool {
     sent as usize == inputs.len()
 }
 
+/// The mask alone: the Windows key coming up later is then no tap for Explorer.
+fn mask() {
+    let _ = unsafe { SendInput(&[key(MASK, KEYBD_EVENT_FLAGS(0)), key(MASK, KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32) };
+}
+
+fn tell(press: Press) {
+    STATE.with(|s| s.borrow().tell.as_ref().map(|t| t.send(press)));
+}
+
+fn down(vk: VIRTUAL_KEY) -> bool {
+    (unsafe { GetAsyncKeyState(vk.0 as i32) }) as u16 & 0x8000 != 0
+}
+
 unsafe extern "system" fn hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         let event = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
         if event.dwExtraInfo != OURS {
             let vk = event.vkCode as u16;
-            let held = || [VK_CONTROL, VK_SHIFT, VK_MENU].iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } as u16 & 0x8000 != 0);
-            let tap = STATE.with(|s| s.try_borrow_mut().is_ok_and(|mut s| s.0.step(vk, event.flags.contains(LLKHF_UP), held)));
+            let up = event.flags.contains(LLKHF_UP);
+            let held = || [VK_CONTROL, VK_SHIFT, VK_MENU].into_iter().any(down);
+            let tap = STATE.with(|s| s.try_borrow_mut().is_ok_and(|mut s| s.tap.step(vk, up, held)));
             // Not borrowed while the keys are sent: they come through this hook too.
-            if tap && release(vk) {
-                STATE.with(|s| s.borrow().1.as_ref().map(|tell| tell.send(())));
+            if tap && START.load(Ordering::Relaxed) && release(vk) {
+                tell(Press::Start);
                 return LRESULT(1);
+            }
+            if vk == VK_V.0 {
+                // The keys' state now, not `Tap`'s, which keeps a Windows key whose way up a lock screen took.
+                let win = || CLIPS.load(Ordering::Relaxed) && (down(VK_LWIN) || down(VK_RWIN)) && !held();
+                let (keep, new) = STATE.with(|s| s.try_borrow_mut().map_or((false, false), |mut s| s.paste.step(up, win)));
+                if new {
+                    mask();
+                    tell(Press::Clipboard);
+                }
+                if keep {
+                    return LRESULT(1);
+                }
             }
         }
     }
@@ -107,6 +175,13 @@ unsafe extern "system" fn hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRE
 fn tapped(app: &AppHandle) {
     if super::start::open() || !super::keys::pressed(app, "start") {
         super::start::press_windows_key();
+    }
+}
+
+/// Win+V, off the hook's thread: Crest's clipboard opens, or Windows' history where no bar can show it.
+fn pasted(app: &AppHandle) {
+    if !super::keys::pressed(app, "clipboard") {
+        super::start::press_windows_v();
     }
 }
 
@@ -122,9 +197,14 @@ fn begin(app: &AppHandle) {
         let mut msg = MSG::default();
         let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
         let _ = ready.send(GetCurrentThreadId());
-        let (tell, taps) = channel::<()>();
-        STATE.with(|s| *s.borrow_mut() = (Tap::default(), Some(tell)));
-        let worker = std::thread::spawn(move || taps.iter().for_each(|()| tapped(&app)));
+        let (tell, presses) = channel::<Press>();
+        STATE.with(|s| *s.borrow_mut() = State { tap: Tap::default(), paste: Paste::default(), tell: Some(tell) });
+        let worker = std::thread::spawn(move || {
+            presses.iter().for_each(|press| match press {
+                Press::Start => tapped(&app),
+                Press::Clipboard => pasted(&app),
+            })
+        });
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
         match GetModuleHandleW(None).and_then(|module| SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), Some(module.into()), 0)) {
             Ok(hook) => {
@@ -134,7 +214,7 @@ fn begin(app: &AppHandle) {
             Err(e) => eprintln!("taskbar: the Windows key stays with Windows: {e}"),
         }
         // The worker ends with its sender.
-        STATE.with(|s| s.borrow_mut().1 = None);
+        STATE.with(|s| s.borrow_mut().tell = None);
         drop(worker);
     });
     if let Ok(id) = id.recv() {
@@ -149,10 +229,12 @@ pub(crate) fn end() {
     }
 }
 
-/// The notch only: whether the Windows key opens Crest's Start menu.
+/// The notch only: whether the Windows key opens Crest's Start menu (`on`), and Win+V Crest's clipboard (`clips`).
 #[tauri::command(async)]
-pub fn taskbar_start_key(on: bool, app: AppHandle) {
-    if on {
+pub fn taskbar_start_key(on: bool, clips: bool, app: AppHandle) {
+    START.store(on, Ordering::Relaxed);
+    CLIPS.store(clips, Ordering::Relaxed);
+    if on || clips {
         begin(&app);
     } else {
         end();
@@ -181,6 +263,19 @@ mod tests {
         // Ctrl, Shift or Alt already down: Windows' own shortcut.
         assert_eq!(run(&[(L, false), (L, true)], true), [false, false]);
         assert_eq!(run(&[(L, true)], false), [false]);
+    }
+
+    #[test]
+    fn a_v_is_crests_only_from_a_win_v_until_it_comes_up() {
+        let mut paste = Paste::default();
+        assert_eq!(paste.step(false, || false), (false, false));
+        assert_eq!(paste.step(true, || false), (false, false));
+        assert_eq!(paste.step(false, || true), (true, true));
+        // Its repeats, and the V still down once the Windows key is up.
+        assert_eq!(paste.step(false, || true), (true, false));
+        assert_eq!(paste.step(false, || false), (true, false));
+        assert_eq!(paste.step(true, || false), (true, false));
+        assert_eq!(paste.step(false, || false), (false, false));
     }
 
     #[test]

@@ -73,7 +73,8 @@ export function editPins(edit: (p: Pins) => Pins): void {
 
 /** Reads the list and the pins' icons ahead of the first click, once the bar has settled. */
 export async function preloadStart(): Promise<void> {
-  if (!settings.get().taskbar.startMenu) return;
+  const { startMenu, spotlight } = settings.get().taskbar;
+  if (!startMenu && !spotlight) return;
   await loadApps();
   const ids = startPins(launcherApps.get().apps).map((p) => p.id).filter((id) => !(id in launcherIcons.get()));
   if (!ids.length) return;

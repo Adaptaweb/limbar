@@ -1,6 +1,7 @@
 // Settings model of Crest's bar and the rules of its buttons and menus. Pure, so the saved shape can be repaired and the rules
 // tested without the app around them.
 
+import { normalizeCategories, type OwnCategories } from "./start/categories.ts";
 import { START_LOOK, normalizeStartLook, type StartLook } from "./start/look.ts";
 import { normalizeFavorites, type Favorite } from "../launcher/apps.ts";
 import { PART_IDS, partTool, type PartId } from "../../notch/row/parts.ts";
@@ -121,6 +122,10 @@ export interface TaskbarSettings {
   statusIcons: StatusIcons;
   /** A shape other than Docked keeps its room in the work area all the same, its gaps included (bar.rs `strip`, #108). */
   keepClear: boolean;
+  /** The search's shortcut opens it in the middle of the screen (window/Spotlight.tsx), not over the bar. */
+  spotlight: boolean;
+  /** Win+V opens Crest's clipboard in the middle of the screen (window/ClipPanel.tsx), not Windows' history. */
+  clipKey: boolean;
   /** A faint glow of colour along the search panel's edge (window/SearchGlow.tsx). */
   searchGlow: boolean;
   /** The other monitors get a bar too, as Windows' "Show my taskbar on all displays". */
@@ -166,8 +171,12 @@ export interface TaskbarSettings {
   startInstalled: boolean;
   /** It shows the apps and their folders alone; the two lists keep their own switches for when it is off. */
   startOnlyApps: boolean;
+  /** The two large layouts show every installed app, not the pinned ones and their folders alone. */
+  startAllApps: boolean;
   /** Its grid, its icons and where it opens (start/look.ts). */
   startLook: StartLook;
+  /** The categories the user gave their apps in the centred panel, by app id (start/categories.ts). */
+  startCategories: OwnCategories;
   /** The bar lists the windows of every virtual desktop, as Windows' "Show taskbar apps on all desktops". */
   allDesktops: boolean;
   /** The crypto widget's coin, priced in the Depot's base currency. */
@@ -272,6 +281,8 @@ export const TASKBAR_DEFAULTS: TaskbarSettings = {
   batteryPercent: true,
   statusIcons: { net: "apple", sound: "apple", battery: "apple" },
   keepClear: false,
+  spotlight: true,
+  clipKey: true,
   searchGlow: true,
   allScreens: true,
   appsOn: "own",
@@ -294,7 +305,9 @@ export const TASKBAR_DEFAULTS: TaskbarSettings = {
   startRecent: true,
   startInstalled: true,
   startOnlyApps: false,
+  startAllApps: false,
   startLook: START_LOOK,
+  startCategories: {},
   allDesktops: false,
   coin: "BTC",
   stock: "AAPL",
@@ -506,7 +519,11 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     startRecent: s.startRecent !== false,
     startInstalled: s.startInstalled !== false,
     startOnlyApps: s.startOnlyApps === true,
+    startAllApps: s.startAllApps === true,
+    spotlight: s.spotlight !== false,
+    clipKey: s.clipKey !== false,
     startLook: normalizeStartLook(s.startLook),
+    startCategories: normalizeCategories(s.startCategories),
     allDesktops: s.allDesktops === true,
     coin: CRYPTO_COINS.includes(s.coin as CryptoCoin) ? (s.coin as CryptoCoin) : d.coin,
     stock: stockSymbol(s.stock) ?? d.stock,
@@ -580,6 +597,9 @@ export const keysWanted = (t: TaskbarSettings): boolean => t.enabled && t.winKey
 
 /** Whether the Windows key alone opens Crest's Start menu (`taskbar.startKey`): while there is a bar with that menu. */
 export const startKeyWanted = (t: TaskbarSettings): boolean => t.enabled && t.startMenu;
+
+/** Whether Win+V opens Crest's clipboard (`taskbar.startKey`'s `clips`), for which the history is recorded even with its tool off (main.tsx). */
+export const clipKeyWanted = (t: Pick<TaskbarSettings, "enabled" | "clipKey">): boolean => t.enabled && t.clipKey;
 
 /** Whether Rust follows the network and the volume for the bar (`status.barOn`): while the bar is on and a zone holds Stato. */
 export const statusWanted = (t: TaskbarSettings): boolean => t.enabled && onAnyBar(t, "status");
@@ -951,7 +971,7 @@ export function clickAction(b: BarButton, mods: ClickMods = {}, o: { active?: nu
 
 /** A Windows key Rust sends the bar (keys.rs Key): Win+number with its modifiers, Win+T (by 1) and Win+Shift+T (by -1), Win+B, the Windows key alone (winkey.rs). */
 export type BarKeyMods = "plain" | "shift" | "ctrl" | "ctrlShift" | "alt";
-export type BarKey = { kind: "number"; n: number; mods: BarKeyMods } | { kind: "apps"; by: 1 | -1 } | { kind: "tray" } | { kind: "search" } | { kind: "start" };
+export type BarKey = { kind: "number"; n: number; mods: BarKeyMods } | { kind: "apps"; by: 1 | -1 } | { kind: "tray" } | { kind: "search" } | { kind: "start" } | { kind: "clipboard" };
 
 /** The button Win+n acts on, counting every button in the bar's order, those behind "…" too, as Windows counts its own; Win+0 is the tenth. */
 export const buttonAt = (buttons: BarButton[], n: number): BarButton | undefined => buttons[n - 1];

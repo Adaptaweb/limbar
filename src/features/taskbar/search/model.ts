@@ -2,6 +2,8 @@
 // (window/SearchPanel.tsx) shows the rows and run.ts carries out their actions.
 
 import type { PartId } from "../../../notch/row/parts.ts";
+import type { ClipItem } from "../../../platform/clipboard";
+import { clipLine } from "../../clipboard/find.ts";
 import { searchTarget } from "../../overview/search.ts";
 
 /** t() handed in: the i18n module loads its dictionaries through Vite, which the tests do not have. */
@@ -38,14 +40,17 @@ export type SearchAction =
   | { do: "reveal"; path: string }
   | { do: "understand"; text: string }
   | { do: "web"; query: string }
-  | { do: "path"; path: string };
+  | { do: "path"; path: string }
+  /** A copy from the clipboard: into the app that had the keyboard, or back to the clipboard only. */
+  | { do: "clip"; id: number; paste: boolean };
 
-export type HitKind = "answer" | "app" | "tool" | "setting" | "widget" | "file" | "understand" | "settings" | "web";
+export type HitKind = "answer" | "app" | "tool" | "setting" | "widget" | "file" | "clip" | "understand" | "settings" | "web";
 export type HitIcon =
   | { app: string }
   | { tool: string }
   | { part: PartId }
   | { file: string; folder: boolean }
+  | { clip: ClipItem["kind"]; src: string | null }
   | { glyph: "calc" | "clock" | "setting" | "sparkle" | "web" | "gear" | "path" };
 
 /** One row: `action` on Enter or a click, `alt` on Ctrl+Enter. */
@@ -62,8 +67,8 @@ export interface Hit {
 }
 
 /** The groups top to bottom, and the most rows each shows. */
-const ORDER: HitKind[] = ["answer", "app", "tool", "setting", "widget", "file", "understand", "settings", "web"];
-export const GROUP_LIMIT: Record<HitKind, number> = { answer: 1, app: 5, tool: 3, setting: 4, widget: 3, file: 6, understand: 1, settings: 1, web: 1 };
+const ORDER: HitKind[] = ["answer", "app", "tool", "setting", "widget", "file", "clip", "understand", "settings", "web"];
+export const GROUP_LIMIT: Record<HitKind, number> = { answer: 1, app: 5, tool: 3, setting: 4, widget: 3, file: 6, clip: 3, understand: 1, settings: 1, web: 1 };
 
 /** The rows in group order, each group cut to its limit, in the order its source gave them. */
 export const arrange = (hits: Hit[]): Hit[] => ORDER.flatMap((kind) => hits.filter((h) => h.kind === kind).slice(0, GROUP_LIMIT[kind]));
@@ -112,6 +117,19 @@ export const aiSetupHit = (text: string, tr: Tr): Hit => ({
   icon: { glyph: "sparkle" },
   action: AI_SETTINGS,
 });
+
+/** Copies whose text holds what is typed (clipboard/find.ts); weak, so Enter never pastes one that was not picked. */
+export const clipHits = (items: ClipItem[], kindName: (kind: ClipItem["kind"]) => string, tr: Tr): Hit[] =>
+  items.slice(0, GROUP_LIMIT.clip).map((item) => ({
+    key: `clip:${item.id}`,
+    kind: "clip",
+    title: clipLine(item) || kindName(item.kind),
+    subtitle: tr("Aus der Zwischenablage; Enter fügt es ein"),
+    icon: { clip: item.kind, src: item.thumbnail },
+    action: { do: "clip", id: item.id, paste: true },
+    alt: { do: "clip", id: item.id, paste: false },
+    weak: true,
+  }));
 
 /** The Settings window opened on its own search with the text, for the settings the search does not change itself. */
 export const settingsSearchHit = (query: string, tr: Tr): Hit => ({

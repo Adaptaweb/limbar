@@ -2,7 +2,7 @@
 // The window behaviour settings group: its shape, defaults and the repair of saved values. Pure.
 // The rules themselves are resolved in Rust (src-tauri/src/screen_policy.rs), which reads the same shape.
 
-import { normalize, type HotkeyKind } from "./hotkeys.ts";
+import { SPOTLIGHT_KEY, normalize, type HotkeyKind } from "./hotkeys.ts";
 import { fitScale, normalizeSizes, normalizeTextSizes, type PanelScale, type Size } from "./panelSize.ts";
 
 /** What the notch does in a context: keep its style, switch to the line, or hide. */
@@ -69,7 +69,7 @@ export type RulesPayload = WindowSettings["rules"] & { apps: AppRule[] };
 export const WINDOW_DEFAULTS: WindowSettings = {
   rules: { maximized: "normal", borderless: "normal", exclusive: "normal", background: true },
   apps: [],
-  hotkeys: { open: "Ctrl+Alt+Space", hide: "", resize: "", find: "Ctrl+Alt+Shift+KeyF", mic: "", search: "", todoDone: "" },
+  hotkeys: { open: "Ctrl+Alt+Space", hide: "", resize: "", find: "Ctrl+Alt+Shift+KeyF", mic: "", search: SPOTLIGHT_KEY, todoDone: "" },
   toolHotkeys: {},
   sizes: {},
   textSizes: {},
@@ -137,6 +137,9 @@ export function addRule(apps: AppRule[], rule: AppRule): AppRule[] {
  * Saved settings repaired. Without a saved group the rules come from the old `display.visibility`:
  * "hide-fullscreen" hid borderless and exclusive full screen and left maximized windows alone.
  */
+/** The search's shortcut for settings that never had the search in the middle of the screen: its key, unless one was chosen. */
+export const withSpotlightKey = (w: WindowSettings): WindowSettings => (w.hotkeys.search ? w : { ...w, hotkeys: { ...w.hotkeys, search: SPOTLIGHT_KEY } });
+
 export function normalizeWindow(saved: unknown, legacyVisibility?: string): WindowSettings {
   const d = WINDOW_DEFAULTS;
   if (!saved || typeof saved !== "object") {
@@ -168,7 +171,7 @@ export function normalizeWindow(saved: unknown, legacyVisibility?: string): Wind
       resize: normalize("resize", text(h.resize)),
       find: typeof h.find === "string" ? normalize("find", h.find) : d.hotkeys.find,
       mic: normalize("mic", text(h.mic)),
-      // Unset unless asked for: the offer in the bar's search panel sets Alt+Space, which Windows and PowerToys Run use too.
+      // Settings from before the search in the middle of the screen get its key once (withSpotlightKey).
       search: normalize("search", text(h.search)),
       todoDone: normalize("todoDone", text(h.todoDone)),
     },

@@ -43,12 +43,14 @@ export function pressPin(e: ReactPointerEvent<HTMLElement>, id: string, folder: 
   // A finger scrolls the grid; its pins move from their menu.
   if (!grid || e.pointerType === "touch") return;
   const rtl = document.documentElement.dir === "rtl";
-  const cells = [...grid.querySelectorAll<HTMLElement>("[data-cell]")];
+  const cells = [...grid.querySelectorAll<HTMLElement>("[data-cell]:not([data-loose])")];
   const keys = cells.map((c) => c.dataset.cell ?? "");
   const from = keys.indexOf(id);
   if (from < 0) return;
   const folds = !folder && !id.startsWith("folder:");
-  const spots = cells.map((c) => ({ x: c.offsetLeft - grid.offsetLeft, y: c.offsetTop - grid.offsetTop, w: c.offsetWidth, h: c.offsetHeight }));
+  // A positioned grid (the whole screen's) is what its cells' offsets count from; any other shares its own origin with them.
+  const origin = cells[from].offsetParent === grid ? { x: 0, y: 0 } : { x: grid.offsetLeft, y: grid.offsetTop };
+  const spots = cells.map((c) => ({ x: c.offsetLeft - origin.x, y: c.offsetTop - origin.y, w: c.offsetWidth, h: c.offsetHeight }));
   // The middle of the icon in its cell, where the dragged one settles. As a share of the cell on screen: the pressed cell is scaled, which
   // also makes it what its icon's `offsetTop` counts from.
   const cellBox = cells[from].getBoundingClientRect(), iconBox = cells[from].firstElementChild?.getBoundingClientRect();
@@ -150,7 +152,7 @@ export function pressPin(e: ReactPointerEvent<HTMLElement>, id: string, folder: 
         makeWay(from);
       } else aim(true);
       const ring = cancelled ? null : (startDrag.get()?.ring ?? null);
-      const into = target, before = moved(keys, from, pos)[pos + 1] ?? null, same = pos === from;
+      const into = target, before = moved(keys, from, pos)[pos + 1] ?? grid.dataset.next ?? null, same = pos === from;
       const write = cancelled
         ? null
         : into === "out"

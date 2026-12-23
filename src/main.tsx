@@ -38,6 +38,7 @@ import { startCapture } from "./features/capture/store";
 import { startDownloads } from "./features/downloads/store";
 import { startPlugins } from "./features/plugins/store";
 import { startMeeting } from "./features/meeting/store";
+import { clipKeyWanted } from "./features/taskbar/model";
 import { startTaskbar } from "./features/taskbar/store";
 import { startBarPanels } from "./features/taskbar/barPanels";
 import { WidgetSources, startBarShare } from "./features/taskbar/feed";
@@ -115,11 +116,11 @@ focusMode.subscribe(syncDisplay);
 closedLive.subscribe(syncDisplay);
 screen.subscribe(syncDisplay);
 
-// Clipboard history only records what an enabled tool uses (Ask: the latest text).
+// Clipboard history only records what an enabled tool uses (Ask: the latest text), or Win+V with Crest's clipboard on it.
 let lastClipMode = "";
 const syncClipboardMode = () => {
   const on = (id: string) => settings.get().tools.some((t) => t.id === id && t.enabled);
-  const mode = on("clipboard") ? "all" : on("ask") ? "text" : "off";
+  const mode = on("clipboard") || clipKeyWanted(settings.get().taskbar) ? "all" : on("ask") ? "text" : "off";
   if (mode === lastClipMode) return;
   lastClipMode = mode;
   clipboard.mode(mode);
