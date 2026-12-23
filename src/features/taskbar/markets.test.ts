@@ -39,7 +39,7 @@ test("a change is up or down as it shows at two decimals, flat below that or unk
   assert.equal(changeTone(null), "flat");
 });
 
-test("the bar draws the line's last day: the coin's 24 hours, the stock's session, all of the Depot's today", () => {
+test("the bar draws the line's last day: the coin's 24 hours, the stock's session", () => {
   assert.deepEqual(dayLine({ line: [1, 2, 3, 4, 5], day: 2 }), [4, 5]);
   assert.deepEqual(dayLine({ line: [1, 2, 3], day: 3 }), [1, 2, 3]);
   assert.deepEqual(dayLine({ line: [1, 2, 3], day: 9 }), [1, 2, 3]);

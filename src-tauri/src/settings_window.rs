@@ -71,7 +71,7 @@ pub async fn settings_window_open(section: Option<String>, query: Option<String>
             None => builder,
         })
         .map(|builder| {
-            let glass = cfg!(windows) && GLASS.load(Ordering::SeqCst);
+            let glass = GLASS.load(Ordering::SeqCst);
             BUILT_GLASS.store(glass, Ordering::SeqCst);
             if !glass {
                 return builder;
@@ -90,10 +90,7 @@ pub async fn settings_window_open(section: Option<String>, query: Option<String>
         .and_then(|b| b.build())
         .map_err(|e| e.to_string())?;
     // Opened during a recording or screenshot, or while Crest is hidden from screen sharing: left out of it like the notch.
-    #[cfg(windows)]
     crate::capture::exclude_if_capturing(&app);
-    #[cfg(not(windows))]
-    crate::sharing::protect_new(&app);
     if let Some((x, y)) = spot(&app) {
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }

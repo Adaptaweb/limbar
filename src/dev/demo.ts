@@ -1,7 +1,7 @@
 import { demoOpen } from "../platform/native";
 import { bare, sampleAvatar } from "./showcase-data";
 import { media } from "../platform/media";
-import { mockAsk, mockDiscord, mockDownload, mockNotice, mockPrivacy, mockStatus, demoOffer, secrets } from "../platform/services";
+import { mockAsk, mockDiscord, mockDownload, mockNotice, mockPrivacy, mockStatus, demoOffer } from "../platform/services";
 import { settings, updateSettings, type Settings } from "../settings/store";
 import { nav, navigate } from "../notch/nav";
 import { pinned } from "../notch/useNotchState";
@@ -24,7 +24,7 @@ import { recording, startRecording, stopRecording, takeShot } from "../features/
 import { checkForUpdate, update } from "../lib/update";
 import { setFocusMode } from "../notch/focus";
 import { QUOTA } from "../notch/row/notices";
-import { PART_IDS, PET_IDS } from "../notch/row/parts";
+import { PART_IDS } from "../notch/row/parts";
 import { viewZoom } from "../notch/viewZoom";
 import { PANEL_SCALES } from "../features/window/panelSize";
 import { normalizeSearch } from "../features/overview/search";
@@ -51,7 +51,7 @@ import { TIMER_LOOKS } from "../features/timer/looks";
  *                               water calendar quota live song whatsnew recording
  *   { cmd: "play" } { cmd: "pause" }
  *   { cmd: "lang", code } { cmd: "style", style: notch | capsule | line } { cmd: "edge", edge: top | bottom | left | right }
- *   { cmd: "theme", id } { cmd: "pet", on, kind? }   kind: cat cocker monkey sloth samurai robot flame zombie (omitted: keep, else cat)
+ *   { cmd: "theme", id } 
  *   { cmd: "scale", value }      panel scale in %, one of PANEL_SCALES
  *   { cmd: "cover", on }         the Music tool's cover behind the whole panel
  *   { cmd: "search", engine }    Overview's web search line: google | bing | duckduckgo | brave | off
@@ -63,15 +63,15 @@ import { TIMER_LOOKS } from "../features/timer/looks";
  *   { event: "tool", tool }    the visible tool changed
  *   { event: "open", open }    the notch opened or closed
  *   { event: "size", w, h }    the notch's outer size in CSS px (follows its spring)
- *   { event: "state", lang, theme, style, edge, pet, scale, cover, search }   after "ready" and on every change, from any source (pet: kind id or null)
+ *   { event: "state", lang, theme, style, edge, scale, cover, search }   after "ready" and on every change, from any source
  */
 
 const params = new URLSearchParams(location.search);
 
 /** The dock, in an order that shows the best first. Every tool is on, the Windows-only ones included. */
 const DEMO_TOOLS = [
-  "overview", "media", "timer", "todos", "notes", "clipboard", "shelf", "ask", "convert", "weather", "usage", "trading", "system",
-  "calendar", "github", "leetcode", "discord", "notices", "capture", "recorder", "camera", "launcher", "vault", "terminal", "water", "scratchpad",
+  "overview", "media", "timer", "todos", "notes", "clipboard", "shelf", "ask", "convert", "weather", "usage", "system",
+  "calendar", "discord", "notices", "capture", "recorder", "camera", "launcher", "vault", "water",
 ];
 
 /** A finger has no hover: the notch opens on a tap, and an open one stays until a tap outside. */
@@ -101,12 +101,10 @@ export function startDemo() {
     hoverDelay: "normal",
     setup: { done: true },
     tools: [...DEMO_TOOLS.map((id) => ({ id, enabled: true })), ...s.tools.filter((x) => !DEMO_TOOLS.includes(x.id)).map((x) => ({ ...x, enabled: x.id.startsWith("plugin:") }))],
-    trading: { env: "live", base: "EUR" },
+    trading: { base: "EUR" },
     weather: { name: "Amsterdam", lat: 52.37, lon: 4.89, auto: false },
     ask: { provider: "anthropic", configs: { ...s.ask.configs, anthropic: { model: "claude-opus-5-5", effort: "high", baseUrl: "" } } },
     usage: { ...s.usage, cursor: true },
-    github: { user: "andrealo20", repo: "" },
-    leetcode: { user: "coder" },
     privacyDots: true,
     // Every tool in its own colour, the way the website shows them, and the timer in its pixel look.
     themes: { ...s.themes, iconColors: true },
@@ -133,15 +131,12 @@ export function startDemo() {
       ...s.closed,
       // The equalizer right after the cover, so the song reads as one group.
       order: ["equalizer", ...PART_IDS.filter((id) => id !== "equalizer")],
-      parts: { ...s.closed.parts, timer: true, discord: true, rings: true, title: false, readings: true, equalizer: true, clock: true, github: false, calendar: false, script: true, downloads: true, weather: true },
+      parts: { ...s.closed.parts, timer: true, discord: true, rings: true, title: false, readings: true, equalizer: true, clock: true, calendar: false, script: true, downloads: true, weather: true },
       readings: { ...s.closed.readings, cpu: true, ram: true, gpu: true },
       // ?eyes shows the eyes (#91), following the pointer over the page; the site's stage keeps its row as it is.
       eyes: params.has("eyes"),
     },
   }));
-  // Keys the tools look for, so the portfolio shows its accounts.
-  void secrets.set("t212.key", "demo");
-  void secrets.set("kraken.key", "demo");
   // A focus timer already running, the way the closed row looks in use.
   timerActions.select("focus", 25 * 60);
   timerActions.start();
@@ -228,13 +223,13 @@ function sendReadyOnChange() {
   };
 }
 
-/** Language, theme, closed style, edge, pet and the 1.1 settings the page shows, so the page's chips follow what the visitor changes in Settings. */
+/** Language, theme, closed style, edge and the 1.1 settings the page shows, so the page's chips follow what the visitor changes in Settings. */
 function sendStateOnChange() {
   let last = "";
   return (force?: boolean) => {
     const s = settings.get();
     const state = {
-      lang: language.get(), theme: s.themes.id, style: s.display.idleStyle, edge: s.dock.edge, pet: s.closed.pet.id,
+      lang: language.get(), theme: s.themes.id, style: s.display.idleStyle, edge: s.dock.edge,
       scale: s.behavior.scale, cover: s.music.coverBackground, search: s.productivity.search,
     };
     const key = JSON.stringify(state);
@@ -296,10 +291,6 @@ function onMessage(e: MessageEvent) {
       return void ((EDGES as readonly unknown[]).includes(m.edge) && updateSettings((s) => ({ dock: { ...s.dock, edge: m.edge as (typeof EDGES)[number] } })));
     case "theme":
       return void (BUILT_IN_THEMES.some((x) => x.id === m.id) && updateSettings((s) => ({ themes: { ...s.themes, id: String(m.id) } })));
-    case "pet": {
-      const kind = PET_IDS.find((x) => x === m.kind);
-      return void updateSettings((s) => ({ closed: { ...s.closed, pet: { ...s.closed.pet, id: m.on ? (kind ?? s.closed.pet.id ?? "cat") : null } } }));
-    }
     case "scale":
       return void ((PANEL_SCALES as readonly unknown[]).includes(m.value) && updateSettings((s) => ({ behavior: { ...s.behavior, scale: m.value as (typeof PANEL_SCALES)[number] } })));
     case "cover":

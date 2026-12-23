@@ -1,4 +1,4 @@
-import { locale, t } from "../../../i18n";
+import { locale } from "../../../i18n";
 import { formatMoney, formatPercent } from "../../../lib/format";
 import { CAPTION_FONT, measureTabular, measureText } from "../../../notch/row/measure";
 import type { BarFeed } from "../barStores";
@@ -8,8 +8,8 @@ import { SAMPLE_MARKETS } from "../sampleFeed";
 import type { Body, WidgetContext } from "./Widget";
 
 /*
- * The faces of the bar's Exchange rate and Crypto widgets: the rate of one unit over its pair, and a coin's, a stock's or the
- * Depot's last day as a small line beside its price over its symbol and change. Each as wide as its widest figures, every digit
+ * The faces of the bar's Exchange rate and Crypto widgets: the rate of one unit over its pair, and a coin's or a stock's
+ * last day as a small line beside its price over its symbol and change. Each as wide as its widest figures, every digit
  * an 8, so a new reading moves nothing.
  */
 
@@ -37,18 +37,15 @@ function CurrencyFace({ rate: c }: { rate: Rate }) {
   );
 }
 
-/** The amounts of a masked portfolio, as the Depot masks them while the screen is shared. */
-export const MASK = "••••••";
+/** The price as the bar shows it: whole units from 1,000 up, where the cents only take room. */
+export const priceText = (c: Coin, compact = true) => formatMoney(c.price, c.base, { compact: compact && c.price >= 1000 });
 
-/** The price as the bar shows it: whole units from 1,000 up, where the cents only take room; masked while hidden. */
-export const priceText = (c: Coin, compact = true) => (c.hidden ? MASK : formatMoney(c.price, c.base, { compact: compact && c.price >= 1000 }));
-
-/** What the change follows: the coin's or the stock's symbol, or the Depot's name. */
-export const marketLabel = (c: Coin) => (c.kind === "portfolio" ? t("Depot") : c.symbol);
+/** What the change follows: the coin's or the stock's symbol. */
+export const marketLabel = (c: Coin) => c.symbol;
 
 const cryptoWidth = (c: Coin) => LINE_W + GAP + Math.max(widest(priceText(c)), measureText(`${marketLabel(c)} `, CAPTION_FONT) + widest(formatPercent(-88.88), CAPTION_FONT));
 
-/** The last day as a line in its change's colour (dayLine: the coin's 24 hours, the stock's session, the Depot's today), then the
+/** The last day as a line in its change's colour (dayLine: the coin's 24 hours, the stock's session), then the
  *  price over the symbol and the change. */
 function CryptoFace({ coin: c }: { coin: Coin }) {
   const tone = TONE[changeTone(c.change)];
@@ -75,7 +72,7 @@ function CryptoFace({ coin: c }: { coin: Coin }) {
 }
 
 /**
- * The exchange rate, or the coin, stock or portfolio of the crypto widget's version over its range, as the bar draws it; null before
+ * The exchange rate, or the coin or stock of the crypto widget's version over its range, as the bar draws it; null before
  * the first read or while the slice is still another version's or range's, and the bar draws its icon. The Widgets page's previews
  * draw each version's sample.
  */

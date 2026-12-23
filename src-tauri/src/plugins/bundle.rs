@@ -314,10 +314,7 @@ mod tests {
         fs::write(src.join(MANIFEST), MANIFEST_JSON).unwrap();
         fs::write(src.join("index.html"), "x").unwrap();
         let link = src.join("assets");
-        #[cfg(windows)]
         let made = std::process::Command::new("cmd").args(["/d", "/c", "mklink", "/J"]).arg(&link).arg(&outside).output().is_ok_and(|o| o.status.success());
-        #[cfg(unix)]
-        let made = std::os::unix::fs::symlink(&outside, &link).is_ok();
         assert!(made, "link not created");
         assert!(from_dir(&src).is_err_and(|e| e.starts_with("symlink")), "link followed");
         assert!(from_dir(&link).is_err_and(|e| e == "symlink"), "a link as the folder itself");

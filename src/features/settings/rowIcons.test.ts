@@ -13,12 +13,10 @@ const FILES = [
   "features/themes/ThemeSettings.tsx",
   "features/now-playing/MusicSettings.tsx",
   "features/window/WindowSettings.tsx",
-  "features/trading/TradingSettings.tsx",
   "features/calendar/CalendarSettings.tsx",
   "features/notices/NoticesSettings.tsx",
   "features/water/WaterSettings.tsx",
   "features/vault/VaultSettings.tsx",
-  "features/terminal/TerminalSettings.tsx",
   "features/system/SystemSettings.tsx",
   "features/breaks/BreaksSettings.tsx",
   "features/settings/BackupSettings.tsx",
@@ -31,16 +29,12 @@ const FILES = [
   "features/launcher/LauncherSettings.tsx",
   "features/files/FilesSettings.tsx",
   "features/files/LicenseRows.tsx",
-  "features/pomelo/PomeloSettings.tsx",
   "features/clipboard/ClipboardSettings.tsx",
   "features/translate/TranslateSettings.tsx",
   "features/notes/NotesSettings.tsx",
   "features/usage/UsageSettings.tsx",
   "features/portable/PortableNote.tsx",
   "features/meeting/HideFromSharingRow.tsx",
-  "features/leetcode/LeetcodeSettings.tsx",
-  "features/github/GithubSettings.tsx",
-  "features/cloudflare/CloudflareSettings.tsx",
   "features/taskbar/TaskbarSettings.tsx",
   "features/taskbar/ScreensPage.tsx",
 ];
@@ -110,8 +104,8 @@ test("the Widgets page gives each widget the Material name of the icon the notch
   const map = page.slice(page.indexOf("const SYMBOL"), page.indexOf("};", page.indexOf("const SYMBOL")));
   const symbol = Object.fromEntries([...map.matchAll(/^\s*(\w+): "([^"]*)",/gm)].map((m) => [m[1], m[2]]));
   assert.deepEqual(Object.keys(symbol).sort(), Object.keys(icon).sort());
-  // The brand logos have no Material glyph; their rows keep a symbol of their own.
+  // The brand logo has no Material glyph; its row keeps a symbol of its own.
   const drift = Object.keys(icon).filter((id) => MATERIAL_NAMES[icon[id]] && symbol[id] !== MATERIAL_NAMES[icon[id]]).map((id) => `${id}: ${symbol[id]}, not ${MATERIAL_NAMES[icon[id]]}`);
   assert.deepEqual(drift, []);
-  assert.deepEqual(Object.keys(icon).filter((id) => !MATERIAL_NAMES[icon[id]]).sort(), ["discord", "github", "leetcode"]);
+  assert.deepEqual(Object.keys(icon).filter((id) => !MATERIAL_NAMES[icon[id]]).sort(), ["discord"]);
 });

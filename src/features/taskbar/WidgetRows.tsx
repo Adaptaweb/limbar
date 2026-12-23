@@ -21,8 +21,6 @@ const MAIN_READINGS = ["cpu", "ram", "gpu", "net"] as const;
 
 /** What a widget shows nothing without, in the words of the notch's settings; false when it has it. `zoned`: Clocks has a zone. */
 export const widgetNeeds = (s: Settings, zoned: boolean): Partial<Record<Removable, string | false>> => ({
-  github: !s.github.user.trim() && t("Braucht deinen GitHub-Namen"),
-  leetcode: !s.leetcode.user.trim() && t("Braucht deinen LeetCode-Namen"),
   script: !(s.notices.enabled && s.notices.cli) && t("Braucht Live-Mitteilungen und crest-notify"),
   calendar: !s.calendar.sources.length && t("Kein Kalender verbunden"),
   rings: !shownIds(s.aiUsage.order, s.usage).length && t("Keine Anbieter aktiv"),
@@ -30,7 +28,6 @@ export const widgetNeeds = (s: Settings, zoned: boolean): Partial<Record<Removab
   world: !zoned && t("Braucht eine Zeitzone in Uhren"),
   unread: !(s.notices.enabled && s.notices.windows) ? t("Braucht Live-Mitteilungen von Windows") : !s.taskbar.unread.length && t("Keine App gewählt"),
   screentime: !s.screenTime.on && t("Bildschirmzeit ist aus"),
-  cloudflare: !s.cloudflare.zone && t("Braucht eine Zone in Verbindungen"),
 });
 
 /**
@@ -64,7 +61,7 @@ export function WidgetOptions({ id }: { id: PartId }) {
   const caption =
     id === "readings" || id === "title"
       ? t("Gilt auch für die Notch")
-      : id === "crypto" && crypto !== "coin" && t(crypto === "stock" ? "Symbol wie bei Yahoo Finance, etwa VWCE.DE" : "Aus dem Depot");
+      : id === "crypto" && crypto === "stock" && t("Symbol wie bei Yahoo Finance, etwa VWCE.DE");
   if (!switches && !caption) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">

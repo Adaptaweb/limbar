@@ -331,7 +331,6 @@ pub async fn launcher_icons(ids: Vec<String>, app: AppHandle) -> Result<HashMap<
 pub async fn launcher_open(id: String, admin: Option<bool>, reuse: Option<bool>, window: WebviewWindow, app: AppHandle) -> Result<(), String> {
     let monitor = launch_monitor(&window);
     // From a bar: its first window grows out of the pin's button (taskbar/genie/triggers.rs), when the option is on.
-    #[cfg(windows)]
     if let Some(m) = crate::taskbar::genie::triggers::expects_from(monitor, reuse == Some(true)) {
         crate::taskbar::genie::triggers::expect_launch(&id, m);
     }

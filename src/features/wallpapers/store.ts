@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { t } from "../../i18n";
 import { createStore } from "../../lib/store";
-import { isNative, noWinApis } from "../../platform/native";
+import { isNative } from "../../platform/native";
 import { wallpapers, type WallNow, type WallScreen } from "../../platform/services";
 import { settings, updateSettings } from "../../settings/store";
 import { COLLECTION } from "./collection";
@@ -86,7 +86,7 @@ async function step(by: 1 | -1): Promise<void> {
 }
 
 /**
- * The automatic change, run by the notch on Windows and on a Mac. It never waits more than a minute at a time, so a PC back from
+ * The automatic change, run by the notch. It never waits more than a minute at a time, so a PC back from
  * sleep catches up. A change that fails also restarts the wait: offline, the next try comes an interval later, not every minute.
  */
 export function startWallpaperShow(): void {
@@ -117,7 +117,7 @@ export function startWallpaperShow(): void {
 
 /** Hands the chosen videos and their fit to Rust, at the start and at each change; the notch on Windows runs it. */
 export function startLiveWallpapers(): void {
-  if (!isNative || noWinApis) return;
+  if (!isNative) return;
   let last = "";
   const sync = () => {
     const { live, fit } = settings.get().wallpapers;

@@ -1,6 +1,6 @@
-//! Public prices without keys: CoinGecko for crypto (by symbol, the coin with the largest
+//! The rates of the Converter, the Calculator and the bar's currency and crypto widgets: public prices without keys: CoinGecko for crypto (by symbol, the coin with the largest
 //! market cap wins when a symbol is shared) and Frankfurter (central bank reference rates, the ECB's among them) for currencies.
-//! Cached per symbol for a minute, so asking again as accounts arrive only fetches what is new. The bar's crypto widget asks
+//! Cached per symbol for a minute, so asking again only fetches what is new. The bar's crypto widget asks
 //! CoinGecko's markets for one coin's day and week (`coin_day`), and Yahoo Finance's chart for one stock's last 5 days
 //! (`stock_day`), cached the same way.
 
@@ -8,8 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-
-use super::send_json;
+use tauri::State;
 
 const FRESH: Duration = Duration::from_secs(60);
 /// Symbols CoinGecko does not know are not asked for again for a while.
@@ -42,6 +41,59 @@ pub struct Cache {
     days: HashMap<String, (Instant, Option<CoinDay>)>,
     /// Its stocks by upper-case symbol and range, None for one Yahoo Finance does not know.
     stocks: HashMap<String, (Instant, Option<StockDay>)>,
+}
+
+#[derive(Default)]
+pub struct RatesState(tokio::sync::Mutex<Cache>);
+
+/// Crypto prices in `base` and FX rates (units of a currency per 1 `base`). Public, no keys.
+/// Cached per symbol, so asking again only fetches what is new.
+#[tauri::command]
+pub async fn rates_fetch(base: String, crypto: Vec<String>, fiats: Vec<String>, state: State<'_, RatesState>) -> Result<Rates, String> {
+    let mut cache = state.0.lock().await;
+    fetch(&client()?, &mut cache, &base, &crypto, &fiats).await
+}
+
+/// One coin's price in `base`, its change and its line over the widget's `range` ("1d", "1w", "1m" or "1y"), for the bar's crypto
+/// widget, which the notch reads for it; None for a coin CoinGecko does not know. Public, no key, cached as the prices are.
+#[tauri::command]
+pub async fn rates_coin(base: String, symbol: String, range: String, state: State<'_, RatesState>) -> Result<Option<CoinDay>, String> {
+    let mut cache = state.0.lock().await;
+    coin_day(&client()?, &mut cache, &base, &symbol, &range).await
+}
+
+/// One stock, fund or index by its Yahoo Finance symbol ("AAPL", "VWCE.DE", "^GSPC"): its price, its change and its line over the
+/// widget's `range`, for the bar's crypto widget, which the notch reads for it; None for a symbol Yahoo does not know. Public, no
+/// key, cached as the prices are.
+#[tauri::command]
+pub async fn rates_stock(symbol: String, range: String, state: State<'_, RatesState>) -> Result<Option<StockDay>, String> {
+    let mut cache = state.0.lock().await;
+    stock_day(&client()?, &mut cache, &symbol, &range).await
+}
+
+fn client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .user_agent("Crest")
+        .build()
+        .map_err(|e| format!("network:{e}"))
+}
+
+/// Error text without the URL: query strings carry tokens and signatures.
+fn net(e: reqwest::Error) -> String {
+    format!("network:{}", e.without_url())
+}
+
+/// Sends a request and maps the status to the shared error codes.
+async fn send_json<T: for<'de> Deserialize<'de>>(req: reqwest::RequestBuilder) -> Result<T, String> {
+    let res = req.send().await.map_err(net)?;
+    match res.status().as_u16() {
+        200..=299 => res.json::<T>().await.map_err(|e| format!("network:unreadable response ({})", e.without_url())),
+        401 => Err("unauthorized".into()),
+        403 => Err("forbidden".into()),
+        429 => Err("rate".into()),
+        code => Err(format!("network:HTTP {code}")),
+    }
 }
 
 /// The crypto widget's ranges: a day, a week, a month, a year.
@@ -124,7 +176,7 @@ fn day_of(markets: Vec<Market>, range: &str) -> Option<(CoinDay, Option<String>)
 /// One coin over `range` in `base` (`day_of`; a month or a year then reads its chart too), cached for a minute, and for a while as
 /// unknown when CoinGecko has no such coin; a symbol, base or range refused is unknown at once. A failed request is an error, so
 /// the widget keeps its last value.
-pub async fn coin_day(client: &reqwest::Client, cache: &mut Cache, base: &str, symbol: &str, range: &str) -> Result<Option<CoinDay>, String> {
+async fn coin_day(client: &reqwest::Client, cache: &mut Cache, base: &str, symbol: &str, range: &str) -> Result<Option<CoinDay>, String> {
     let Some(url) = coin_url(base, symbol).filter(|_| RANGES.contains(&range)) else { return Ok(None) };
     let (base, key) = (base.to_uppercase(), format!("{}:{range}", symbol.to_uppercase()));
     if cache.base != base {
@@ -149,7 +201,7 @@ pub async fn coin_day(client: &reqwest::Client, cache: &mut Cache, base: &str, s
     Ok(day)
 }
 
-pub async fn fetch(client: &reqwest::Client, cache: &mut Cache, base: &str, crypto: &[String], fiats: &[String]) -> Result<Rates, String> {
+async fn fetch(client: &reqwest::Client, cache: &mut Cache, base: &str, crypto: &[String], fiats: &[String]) -> Result<Rates, String> {
     let base = base.to_uppercase();
     if cache.base != base {
         *cache = Cache { base: base.clone(), ..Default::default() };
@@ -361,7 +413,7 @@ fn stock_of(chart: Chart, range: &str) -> Option<StockDay> {
 
 /// One symbol over `range` (`stock_of`), cached for a minute, and for a while as unknown when Yahoo Finance has no such symbol (its
 /// 404); a symbol or range `stock_url` refuses is unknown at once. A failed request is an error, so the widget keeps its last value.
-pub async fn stock_day(client: &reqwest::Client, cache: &mut Cache, symbol: &str, range: &str) -> Result<Option<StockDay>, String> {
+async fn stock_day(client: &reqwest::Client, cache: &mut Cache, symbol: &str, range: &str) -> Result<Option<StockDay>, String> {
     let Some(url) = stock_url(symbol, range) else { return Ok(None) };
     let key = format!("{}:{range}", symbol.to_uppercase());
     if let Some((at, day)) = cache.stocks.get(&key) {
@@ -369,7 +421,7 @@ pub async fn stock_day(client: &reqwest::Client, cache: &mut Cache, symbol: &str
             return Ok(day.clone());
         }
     }
-    let res = client.get(url).send().await.map_err(super::net)?;
+    let res = client.get(url).send().await.map_err(net)?;
     let day = match res.status().as_u16() {
         200..=299 => stock_of(res.json::<Chart>().await.map_err(|e| format!("network:unreadable response ({})", e.without_url()))?, range),
         404 => None,

@@ -6,8 +6,8 @@ import { t } from "../../i18n";
 import { update } from "../../lib/update";
 import { liveSupport } from "../../notch/glass/live";
 import { nav } from "../../notch/nav";
-import { isNative, noWinApis } from "../../platform/native";
-import { build, taskbar, type KeysStatus } from "../../platform/services";
+import { isNative } from "../../platform/native";
+import { taskbar, type KeysStatus } from "../../platform/services";
 import { settings } from "../../settings/store";
 import { Button, Group, Row, Segmented, Select, Slider, StyleCards, Switch } from "../../ui/controls";
 import type { RowSymbol } from "../../ui/materialNames";
@@ -20,7 +20,7 @@ import { ColorPicker } from "../themes/ColorPicker";
 import { parseColor, toHex, WHITE } from "../themes/color";
 import { barLook, barVeil, themeVeils } from "./look";
 import { normalizeFolders } from "./folderModel";
-import { fitIcon, HEIGHT, ICON, START_ICONS, taskbarShown, TRANSPARENCY, WIDGET_SIZE, STATUS_STYLES, type BarSize, type AppsOn, type BarEdge, type BarShape, type Combine, type EmptyDouble, type MarkStyle, type MarkColor, type BarBorder, type BarShadow, type BarSpacing, type StartIcon, type StatusIcons, type StatusStyle } from "./model";
+import { fitIcon, HEIGHT, ICON, START_ICONS, TRANSPARENCY, WIDGET_SIZE, STATUS_STYLES, type BarSize, type AppsOn, type BarEdge, type BarShape, type Combine, type EmptyDouble, type MarkStyle, type MarkColor, type BarBorder, type BarShadow, type BarSpacing, type StartIcon, type StatusIcons, type StatusStyle } from "./model";
 import { ownSize, sizeFor, withScreen, withSize } from "./screens";
 import { barScreen, demoBarOffered, setTaskbar } from "./store";
 import { StartLookSettings, StartLayoutSettings } from "./StartLookSettings";
@@ -31,13 +31,10 @@ import { StartMark } from "./window/StartMark";
  * only save: the notch applies the bar's settings to Rust (store.ts) and the bar redraws on them.
  */
 
-/** Whether the Taskbar settings show here (model.ts taskbarShown); as in a build without the bar until the build has answered. */
+/** Whether the Taskbar settings show here: in the app always, in the browser only in the site's full-screen demo, which offers a bar of its own (src/dev/demoBar.tsx). */
 export function useTaskbarShown(): boolean {
-  const enabled = settings.use().taskbar.enabled;
   const demo = demoBarOffered.use();
-  const [offered, setOffered] = useState(false);
-  useEffect(() => void build.info().then((b) => setOffered(b.taskbar)), []);
-  return taskbarShown({ native: isNative, mac: noWinApis, dev: import.meta.env.DEV, offered, enabled, demo });
+  return isNative || demo;
 }
 
 const SHAPE_LABEL: Record<BarShape, string> = { docked: "Angedockt", floating: "Schwebend", capsule: "Kapsel", tiles: "Kacheln" };
@@ -235,15 +232,13 @@ export function TaskbarHiding() {
           />
         </Row>
       )}
-      {!noWinApis && (
-        <Row
-          icon="auto_awesome"
-          label={t("Fensteranimation")}
-          hint={t("Fenster, die du über die Leiste minimierst und wiederherstellst, schrumpfen in ihr Symbol und wachsen daraus")}
-        >
-          <Switch label={t("Fensteranimation")} checked={windowAnimation === "genie"} onChange={(on) => setTaskbar({ windowAnimation: on ? "genie" : "off" })} />
-        </Row>
-      )}
+      <Row
+        icon="auto_awesome"
+        label={t("Fensteranimation")}
+        hint={t("Fenster, die du über die Leiste minimierst und wiederherstellst, schrumpfen in ihr Symbol und wachsen daraus")}
+      >
+        <Switch label={t("Fensteranimation")} checked={windowAnimation === "genie"} onChange={(on) => setTaskbar({ windowAnimation: on ? "genie" : "off" })} />
+      </Row>
     </Group>
   );
 }
@@ -661,7 +656,7 @@ export function BarSurface() {
   const { glassFps: fps, backdrop } = settings.use().themes;
   const theme = activeTheme.use();
   // The glass's switch only where the live glass can run (src/notch/glass/live.ts), as in Notch → Themes.
-  const support = liveSupport.use(), live = !noWinApis && support?.supported === true;
+  const support = liveSupport.use(), live = support?.supported === true;
   const plus = backdrop === "none" && barLook({ glass, glassLook }, live) === "plus";
   // A name in Latin letters, isolated left to right, so in Arabic its plus stays after it.
   const name = "\u2066" + t("Liquid Glass +") + "\u2069";

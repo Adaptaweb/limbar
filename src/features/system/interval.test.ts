@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { INTERVALS, addGpuLines, historySteps, normalizeInterval, normalizeRowInterval } from "./interval.ts";
 
 test("the Hardware tool reads every half second up to every 5 seconds, once a second unless one of those is saved (#180)", () => {
@@ -29,17 +28,6 @@ test("the history gains one value a second, whether the reads come every half se
   assert.deepEqual(run(1000, [990, 1010, 1000, 1004, 996]), [1, 1, 1, 1, 1]);
   assert.deepEqual(run(3000, [3000, 12000, 3000]), [3, 3, 3]);
   assert.deepEqual(run(1000, [7000, 1000]), [1, 1]);
-});
-
-test("the Hardware header holds the interval and the ports button in one group, so neither lies over the other", () => {
-  // Each HeaderActions is a layer of its own in the header's one grid cell: two of them in one tool overlap, and the top one takes
-  // the clicks (the interval under the ports button, 1.4.1).
-  const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
-  for (const view of ["./SystemView.tsx", "./MaterialSystem.tsx"]) assert.ok(!read(view).includes("<HeaderActions"), view);
-  const ports = read("../ports/PortsPanel.tsx");
-  assert.equal(ports.split("<HeaderActions").length - 1, 1);
-  assert.match(read("./SystemView.tsx"), /<PortsEntry before=\{<IntervalSwitch \/>\} \/>/);
-  assert.match(read("./MaterialSystem.tsx"), /<PortsEntry before=\{<IntervalSwitch \/>\} \/>/);
 });
 
 test("every GPU keeps its own minute: a read adds its load, one not read leaves a gap, and a line of gaps goes (#194)", () => {

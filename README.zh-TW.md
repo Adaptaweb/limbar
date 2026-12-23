@@ -242,7 +242,6 @@ Crest 是 Linux5Real 開發的 [L4-Notchbar](https://github.com/Linux5Real/L4-Wi
 - 工作列的 Liquid Glass +（也用於瀏海工具列）改編自 pxlkeshi 的 [LiquidGlassWindows](https://github.com/pxlkeshi/LiquidGlassWindows)：包含透鏡、色彩分離、玻璃色彩與邊緣光（MIT，[licenses/LiquidGlassWindows-MIT.txt](licenses/LiquidGlassWindows-MIT.txt)）。
 - 工作列決定哪些視窗顯示按鈕、最小化、前景視窗、閃爍和幽靈視窗的規則，改編自 [ManagedShell](https://github.com/cairoshell/ManagedShell)（Apache-2.0，授權文字見 [licenses/ManagedShell-LICENSE](licenses/ManagedShell-LICENSE)）。系統匣也採用其做法：在 Explorer 前接收 App 傳給 Windows 系統匣的內容並轉送所有訊息的視窗、訊息格式、圖示清單與點擊訊息，以及 AppBar 呼叫的共享記憶體。通知徽章也同樣參考其實作：`TaskbandHWND` 屬性、工作列清單訊息、進度與覆蓋資料，以及 `TaskbarButtonCreated` 廣播。
 - 瀏海比例參考 [NotchDrop](https://github.com/Lakr233/NotchDrop)（MIT）。
-- 終端機使用 [xterm.js](https://github.com/xtermjs/xterm.js)（MIT，[licenses/xterm-MIT.txt](licenses/xterm-MIT.txt)）。
 - 中文歌詞拼音來自 [rust-pinyin](https://github.com/mozillazg/rust-pinyin)（MIT，[licenses/pinyin-MIT.txt](licenses/pinyin-MIT.txt)）。漢字讀音使用 Electronic Dictionary Research and Development Group 的 [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project)（CC BY-SA 4.0），採用 [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) 格式，按需求下載，不隨 Crest 附帶。
 - 文字使用 [Inter](https://github.com/rsms/inter) 字型（SIL Open Font License 1.1，[licenses/Inter-OFL.txt](licenses/Inter-OFL.txt)），透過 Fontsource 打包。
 - 圖示使用 [Phosphor](https://github.com/phosphor-icons/react)（MIT，[licenses/Phosphor-MIT.txt](licenses/Phosphor-MIT.txt)）。

@@ -1,5 +1,4 @@
 import { settings, updateSettings, type Settings } from "../../settings/store";
-import { noWinApis, isNative } from "../../platform/native";
 import { liveSupport } from "../../notch/glass/live";
 import { WarningCircle } from "../../ui/iconset";
 import { Group, Row, Slider, StyleCards } from "../../ui/controls";
@@ -31,7 +30,6 @@ export function SurfaceSettings() {
   const s = settings.use();
   const support = liveSupport.use(), live = support?.supported === true;
   activeTheme.use(); // the drawings follow the theme
-  if (noWinApis && isNative) return null;
   const surface = surfaceOf(s);
   const { backdropClear } = s.themes;
   const over = surface === "mica" || surface === "acrylic";

@@ -7,19 +7,14 @@ import {
   BellSimple,
   CheckCircle,
   CaretLeft,
-  CircleNotch,
   DeviceMobile,
   DotsSixVertical,
-  Files,
-  Folder,
   GearSix,
   ImageSquare,
   Keyboard,
-  Leaf,
   LockSimple,
   MagnifyingGlass,
   Monitor,
-  PaintBrush,
   Palette,
   Play,
   Plugs,
@@ -65,18 +60,14 @@ import { Contours } from "./Contours.tsx";
 import { brandOf, styledPoints } from "../system/hero";
 import { MorphPath } from "../system/Morph";
 import { diagnosticsText } from "./diagnostics";
-import { cascades, scopeOptions, shellLayout, showsHeaderTitle } from "./shell";
+import { cascades, shellLayout, showsHeaderTitle } from "./shell";
 import { cascadeDelay } from "../../ui/cascade";
 import { searchSettings, type SearchEntry } from "./search";
-import { github } from "../github/store";
-import { leetcode } from "../leetcode/store";
 import { settings, updateAsk, updateSettings, type AskProvider } from "../../settings/store";
 import { Button, Group, RoomyContext, Row, Segmented, Select, Slider, StyleCards, SubSwitch, Switch, TextField } from "../../ui/controls";
 import type { RowSymbol } from "../../ui/materialNames";
-import { BAR_ONLY, PET_IDS, PET_SIZE, closedLyrics, closedLyricsPatch, type ClosedSettings, type PartId, type PetId } from "../../notch/row/parts";
+import { BAR_ONLY, closedLyrics, closedLyricsPatch, type ClosedSettings, type PartId } from "../../notch/row/parts";
 import { partInfo } from "../../notch/row/partInfo";
-import { PetArt } from "../../notch/pet/Nest";
-import { PET_NAMES } from "../../notch/pet/art";
 import { effortLevels, providerInfo } from "../ask/providers";
 import { discordState, reconnectDiscord } from "../discord/store";
 import { fps, useFpsPolling } from "../system/gaming";
@@ -87,23 +78,17 @@ import { focusSounds, type FocusSound } from "../timer/focusSound";
 import { ProductivitySettings } from "../water/WaterSettings";
 import { ScreenTimeSettings } from "../screentime/ScreenTimeSettings";
 import { BreaksSettings } from "../breaks/BreaksSettings";
-import { TerminalSettings } from "../terminal/TerminalSettings";
 import { MusicSettings } from "../now-playing/MusicSettings";
 import { setMusic } from "../now-playing/music";
 import { UsageSettings } from "../usage/UsageSettings";
 import { SystemSettings } from "../system/SystemSettings";
 import { LauncherSettings } from "../launcher/LauncherSettings";
 import { FilesSettings } from "../files/FilesSettings";
-import { GithubSettings } from "../github/GithubSettings";
-import { RevenueSettings } from "../revenue/RevenueSettings";
-import { CloudflareSettings } from "../cloudflare/CloudflareSettings";
-import { LeetcodeSettings } from "../leetcode/LeetcodeSettings";
 import { CalendarSettings } from "../calendar/CalendarSettings";
 import { NoticesSettings } from "../notices/NoticesSettings";
 import { WindowSettings, keyText } from "../window/WindowSettings";
 import { keycaps } from "../window/hotkeys";
 import { hotkeyStatus } from "../window/store";
-import { TradingSettings } from "../trading/TradingSettings";
 import { detectPlace } from "../weather/store";
 import { checkForUpdate, installUpdate, update } from "../../lib/update";
 import { across } from "../../notch/edge";
@@ -112,9 +97,8 @@ import { SizeSettings } from "../../notch/SizeSettings";
 import { PortableNote } from "../portable/PortableNote";
 import { between, changelog, markSeen, useUnseen } from "../../lib/changelog";
 import { privacy, togglePresentation, usePresenting } from "../privacy/store";
-import { english, language, LANGUAGE_NAMES, LANGUAGES, t, tBackend, type LanguageSetting } from "../../i18n";
+import { english, LANGUAGE_NAMES, LANGUAGES, t, tBackend, type LanguageSetting } from "../../i18n";
 import { ChangelogList } from "../whatsnew/ChangelogList";
-import { isMac, noWinApis, isLinux } from "../../platform/native";
 import { BRIGHTNESS_STEPS, normalizeBrightnessStep } from "../overview/brightness";
 import { ThemeSettings } from "../themes/ThemeSettings";
 import { HideFromSharingRow } from "../meeting/HideFromSharingRow";
@@ -130,9 +114,6 @@ import type { BarItem } from "../taskbar/model";
 import { ScreensIndex, ScreensPage } from "../taskbar/ScreensPage";
 import { NotchStage } from "../taskbar/NotchStage";
 import { barPick } from "../taskbar/store";
-import { PomeloMain, PomeloSchemaPage } from "../pomelo/PomeloSettings";
-import { loadSchema, pomeloOffered, schema } from "../pomelo/store";
-import { engine, loadEngine } from "../files/store";
 
 type PageId =
   | "general"
@@ -151,14 +132,11 @@ type PageId =
   | "taskbar-items"
   | "taskbar-start"
   | "taskbar-notch"
-  | "taskbar-crest"
-  | "pomelo"
-  // The pages of Pomelo's settings schema, by their id.
-  | `pomelo-${string}`;
+  | "taskbar-crest";
 
-/** A page of the navigation; `raw`: its label is already in the interface language (the Pomelo schema's titles). */
-type NavPage = { id: PageId; label: string; icon: Icon; hue: Hue; raw?: boolean };
-const pageName = (p: NavPage) => (p.raw ? p.label : t(p.label));
+/** A page of the navigation. */
+type NavPage = { id: PageId; label: string; icon: Icon; hue: Hue };
+const pageName = (p: NavPage) => t(p.label);
 
 const allPages: NavPage[] = [
   { id: "general", label: "Allgemein", icon: SlidersHorizontal, hue: "slate" },
@@ -179,9 +157,9 @@ const allPages: NavPage[] = [
   { id: "taskbar", label: "Alle Leisten", icon: SlidersHorizontal, hue: "pink" },
   { id: "taskbar-crest", label: APP_NAME, icon: GearSix, hue: "slate" },
 ];
-/** The navigation shows one scope's pages: the notch's, with those of the whole app, the taskbar's, or Pomelo's. */
-type Scope = "notch" | "taskbar" | "pomelo";
-const scopeOf = (page: PageId): Scope => (page.startsWith("taskbar") ? "taskbar" : page.startsWith("pomelo") ? "pomelo" : "notch");
+/** The navigation shows one scope's pages: the notch's, with those of the whole app, or the taskbar's. */
+type Scope = "notch" | "taskbar";
+const scopeOf = (page: PageId): Scope => (page.startsWith("taskbar") ? "taskbar" : "notch");
 
 /** The Taskbar's navigation: each monitor's own bar, the Start menu, the notch, what every bar shares, the whole app's theme, and Crest's. */
 const BAR_NAV: PageId[] = ["taskbar-items", "taskbar-start", "taskbar-notch", "taskbar", "themes", "taskbar-crest"];
@@ -194,61 +172,10 @@ const CREST_PAGES: PageId[] = ["tools", "timer", "ai", "notices", "plugins", "re
 /** With the bar on, the page the notch's own look is on: the Notch tab of the bar's navigation. */
 const NOTCH_TAB: Partial<Record<PageId, PageId>> = { display: "taskbar-notch" };
 /** Whether the bar's navigation holds every page (the bar can run and is on). */
-const barNav = () => !noWinApis && settings.get().taskbar.enabled;
+const barNav = () => settings.get().taskbar.enabled;
 /** An entry of the navigation that leads to another scope, at its last page. */
 type NavJump = { to: Scope; label: string; icon: Icon; hue: Hue };
-const JUMPS: Record<Scope, NavJump> = {
-  notch: { to: "notch", label: "Notch", icon: DeviceMobile, hue: "blue" },
-  taskbar: { to: "taskbar", label: "Taskleiste", icon: CaretLeft, hue: "blue" },
-  pomelo: { to: "pomelo", label: "Pomelo", icon: Leaf, hue: "lime" },
-};
-
-const POMELO_MAIN: NavPage = { id: "pomelo", label: "Pomelo", icon: Leaf, hue: "lime" };
-/** The schema's page icons, generic names, as Crest's icon and a hue of its own, as Crest's pages have; any other is a gear. */
-const POMELO_ICONS: Record<string, [Icon, Hue]> = {
-  settings: [GearSix, "slate"],
-  general: [GearSix, "slate"],
-  palette: [Palette, "pink"],
-  appearance: [PaintBrush, "pink"],
-  wheel: [CircleNotch, "orange"],
-  sliders: [SlidersHorizontal, "blue"],
-  files: [Files, "teal"],
-  folders: [Folder, "teal"],
-  recipes: [Sparkle, "violet"],
-  keyboard: [Keyboard, "indigo"],
-  notifications: [BellSimple, "red"],
-};
-
-/** Pomelo's pages where the scope is offered: its first page, then the schema's once loaded. */
-function usePomeloPages(): NavPage[] {
-  const loaded = schema.use();
-  if (!pomeloOffered) return [];
-  const own = (loaded?.pages ?? []).map((p): NavPage => {
-    const [icon, hue] = POMELO_ICONS[p.icon ?? ""] ?? POMELO_ICONS[p.id] ?? [GearSix, "slate"];
-    return { id: `pomelo-${p.id}`, label: p.title, icon, hue, raw: true };
-  });
-  return [POMELO_MAIN, ...own];
-}
-
-/** The switch between the scopes, in the window's title row where the bar cannot run; where it can, the navigation leads from one to the other (JUMPS). */
-export function ScopeSwitch({ scopes }: { scopes: Scope[] }) {
-  const { scope } = savedPage.use();
-  const label: Record<Scope, string> = { notch: t("Notch"), taskbar: t("Taskleiste"), pomelo: t("Pomelo") };
-  return (
-    <Segmented
-      id="settings-scope"
-      label={t("Einstellungen")}
-      value={scope}
-      onChange={(next) => savedPage.set((s) => ({ ...s, scope: next }))}
-      options={scopes.map((value) => ({ value, label: label[value] }))}
-    />
-  );
-}
-
-/** The scopes this window offers. */
-export function useScopes(): Scope[] {
-  return scopeOptions(useTaskbarShown(), pomeloOffered, savedPage.use().scope === "pomelo");
-}
+const TO_BAR: NavJump = { to: "taskbar", label: "Taskleiste", icon: CaretLeft, hue: "blue" };
 
 /** Deep links from other tools (`navigate("settings", "<section>")`) → page holding that section. Every page's own id opens it too, at its top. */
 const sectionPage: Record<string, PageId> = {
@@ -266,11 +193,9 @@ const sectionPage: Record<string, PageId> = {
   accounts: "accounts",
   tools: "tools",
   discord: "accounts",
-  trading: "accounts",
   vault: "tools",
   todos: "tools",
   water: "tools",
-  terminal: "tools",
   themes: "themes",
   design: "themes",
   surface: "themes",
@@ -279,10 +204,6 @@ const sectionPage: Record<string, PageId> = {
   launcher: "tools",
   translate: "tools",
   files: "tools",
-  github: "accounts",
-  stripe: "accounts",
-  cloudflare: "accounts",
-  leetcode: "accounts",
   calendar: "accounts",
   notices: "notices",
   plugins: "plugins",
@@ -302,18 +223,15 @@ const sectionPage: Record<string, PageId> = {
   // The notch's look and its closed row, which the drawn notch leads to (NotchStage).
   "notch-shape": "display",
   "notch-parts": "display",
-  pomelo: "pomelo",
-  // A crest://license link (src-tauri/src/pomelo_engine/link.rs), before the schema's `pomelo-<id>` pages below.
-  "pomelo-license": "pomelo",
 };
 
 /** The item a section asks for on the bar's page (`taskbar-item-<id>`, from the right-click menus). */
 const itemOfSection = (section: string) => /^taskbar-item-([a-z0-9-]+)$/.exec(section)?.[1] as BarItem | undefined;
-/** The page of a section: one of the list, an item of the bar, or a page of Pomelo's schema (`pomelo-<id>`, which Pomelo asks for itself). */
-const pageOfSection = (section: string): PageId | undefined => sectionPage[section] ?? (itemOfSection(section) && "taskbar-items") ?? (/^pomelo-[a-z0-9-]+$/.test(section) ? (section as PageId) : undefined);
+/** The page of a section: one of the list, or an item of the bar. */
+const pageOfSection = (section: string): PageId | undefined => sectionPage[section] ?? (itemOfSection(section) && "taskbar-items");
 
 /**
- * The open scope and the last page of each, which the settings window's switch reads and sets. They survive closing/opening the
+ * The open scope and the last page of each, which survive closing/opening the
  * notch (the component is rebuilt).
  */
 export const savedPage = createStore<{ scope: Scope } & Record<Scope, PageId>>({
@@ -321,7 +239,6 @@ export const savedPage = createStore<{ scope: Scope } & Record<Scope, PageId>>({
   scope: settings.get().taskbar.enabled ? "taskbar" : "notch",
   notch: "general",
   taskbar: "taskbar-items",
-  pomelo: "pomelo",
 });
 
 /** Opens a page, which becomes the last one of its scope; one the bar's Crest page leads to stays in it. */
@@ -404,11 +321,8 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
   const taskbarShown = useTaskbarShown();
   const material = design.use() === "material";
   const reduced = useReducedMotion() === true;
-  const pomeloPages = usePomeloPages();
-  // Plugin pages are served over http://crestplugin.localhost, which only works on Windows, and live notices have no Mac
-  // version (the tool is in WINDOWS_ONLY, src/notch/tabs.ts). The Taskbar's pages show only where the bar can run.
-  const pages = [...allPages.filter((p) => (scopeOf(p.id) === "taskbar" ? taskbarShown : !(noWinApis && (p.id === "plugins" || p.id === "resources")) && !(isMac && p.id === "notices") && !(isLinux && p.id === "wallpapers"))), ...pomeloPages];
-  // A page the list does not show (the Taskbar's, once they hide; a schema page not loaded yet) falls back to its scope's first, then General.
+  const pages = allPages.filter((p) => scopeOf(p.id) !== "taskbar" || taskbarShown);
+  // A page the list does not show (the Taskbar's, once they hide) falls back to its scope's first, then General.
   // With the bar on, the notch's pages are the bar's (its Notch tab and Crest page): there is no scope of their own to show.
   const scope: Scope = saved.scope === "taskbar" && !taskbarShown ? "notch" : saved.scope === "notch" && taskbarShown && barNav() ? "taskbar" : saved.scope;
   const page = pages.some((p) => p.id === saved[scope]) ? saved[scope] : (pages.find((p) => scopeOf(p.id) === scope)?.id ?? "general");
@@ -425,18 +339,6 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
   const hidden = useRef<HTMLDivElement>(null);
   const searching = query.trim() !== "";
   const results = searching ? searchSettings(rows, query) : [];
-  // Pomelo's schema is asked for only once its scope is opened or a search would look into it: nothing runs for the others.
-  const lang = language.use();
-  const wheelPackage = engine.use()?.wheel;
-  // The search never starts the engine: it finds Pomelo's rows only once the scope was opened in this window (the schema is in memory).
-  const wantsSchema = pomeloOffered && scope === "pomelo";
-  const schemaRead = !!schema.use()?.pages.length;
-  const indexed = pages.filter((p) => (scopeOf(p.id) !== "pomelo" || schemaRead));
-  useEffect(() => {
-    if (!wantsSchema) return;
-    if (wheelPackage === undefined) void loadEngine();
-    else loadSchema(lang);
-  }, [wantsSchema, wheelPackage, lang]);
   // Text the bar's search sent: into the field, once.
   const asked = settingsQuery.use();
   useEffect(() => {
@@ -591,9 +493,9 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
     linkedPage = null;
     savedPage.set((s) => ({ ...s, scope: to }));
   };
-  // The bar's three pages, whose last leads to the other scopes; the others' under the way back to them.
+  // The bar's three pages; the others under the way back to them.
   const barPages = BAR_NAV.flatMap((id) => pages.find((p) => p.id === id) ?? []);
-  const before = scope !== "taskbar" && taskbarShown ? JUMPS.taskbar : null;
+  const before = scope !== "taskbar" && taskbarShown ? TO_BAR : null;
   const shownPages = scope === "taskbar" ? barPages : pages.filter((p) => scopeOf(p.id) === scope);
   const navPage = scope === "taskbar" && CREST_PAGES.includes(page) ? "taskbar-crest" : page;
   // Material's items: pills with their name in the list, round icons in the rail and the row on top.
@@ -731,7 +633,7 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
           ) : scope === "taskbar" ? (
             <>
               {navPage !== page && <BackToCrest page={info} named={!material || !chrome} onBack={() => show("taskbar-crest")} />}
-              {page === "taskbar-crest" ? <CrestHub pages={pages} bug={!material && CREST_SERVICES} onOpen={show} onJump={jump} /> : <PageContent page={page} />}
+              {page === "taskbar-crest" ? <CrestHub pages={pages} bug={!material && CREST_SERVICES} onOpen={show} /> : <PageContent page={page} />}
             </>
           ) : (
             <PageContent page={page} />
@@ -745,7 +647,7 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
     // Every page, never shown: only read for the index. The LayoutGroup keeps their layoutIds apart from the visible ones.
     <div ref={hidden} hidden inert>
       <LayoutGroup id="settings-search">
-        {indexed.map((p) => (
+        {pages.map((p) => (
           <div key={p.id} data-page={p.id}>
             {/* Wallpapers has no rows, and would read the folder's pictures: its name stands for it. */}
             {p.id === "wallpapers" ? <Row icon="wallpaper" label={pageName(p)} /> : p.id === "taskbar-items" ? <ScreensIndex /> : p.id === "taskbar-notch" ? <NotchIndex /> : <PageContent page={p.id} />}
@@ -864,8 +766,8 @@ function BackToCrest({ page, named, onBack }: { page: NavPage; named: boolean; o
   );
 }
 
-/** The bar's Crest page: the whole app's pages, the other scopes and, where the navigation has no place for it, the bug report. */
-function CrestHub({ pages, bug, onOpen, onJump }: { pages: NavPage[]; bug: boolean; onOpen: (p: PageId) => void; onJump: (to: Scope) => void }) {
+/** The bar's Crest page: the whole app's pages and, where the navigation has no place for it, the bug report. */
+function CrestHub({ pages, bug, onOpen }: { pages: NavPage[]; bug: boolean; onOpen: (p: PageId) => void }) {
   const iconColors = useIconColors();
   const about: Partial<Record<PageId, string>> = {
     accounts: "Konten und Schlüssel für die Widgets",
@@ -894,7 +796,6 @@ function CrestHub({ pages, bug, onOpen, onJump }: { pages: NavPage[]; bug: boole
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
       {CREST_PAGES.flatMap((id) => pages.find((p) => p.id === id) ?? []).map((p) => card(p.id, p.icon, p.hue, pageName(p), t(about[p.id] ?? ""), () => onOpen(p.id)))}
-      {pomeloOffered && card("pomelo", JUMPS.pomelo.icon, JUMPS.pomelo.hue, t("Pomelo"), t("Das Rad für Dateien im Explorer"), () => onJump("pomelo"))}
       {bug && card("bug", Bug, "rose", t("Fehler melden"), t("Öffnet das Formular auf GitHub, mit deiner Crest-Version schon eingetragen"), openBugReport)}
     </div>
   );
@@ -909,7 +810,7 @@ function SearchResults({ hits, pages, onOpen }: { hits: Hit[]; pages: NavPage[];
         const name = found ? pageName(found) : "";
         // The Taskbar's General and the Notch's would read alike.
         const scope = scopeOf(h.page);
-        const scopeName = scope === "taskbar" ? t("Taskleiste") : scope === "pomelo" && h.page !== "pomelo" ? t("Pomelo") : "";
+        const scopeName = scope === "taskbar" ? t("Taskleiste") : "";
         return (
           <button
             key={`${h.page}|${h.groupId}|${h.label}`}
@@ -949,7 +850,7 @@ function NavMark({ id, size }: { id: string; size: 40 | 54 }) {
  */
 function NotchPage() {
   const s = settings.use();
-  const on = noWinApis || !s.taskbar.enabled || s.behavior.island;
+  const on = !s.taskbar.enabled || s.behavior.island;
   return (
     <>
       <NotchStage />
@@ -993,11 +894,10 @@ function PageContent({ page }: { page: PageId }) {
       {page === "tools" && (
         <>
           <Tools />
-          {!isMac && <SystemSettings />}
+          <SystemSettings />
           {findTab("vault") && <VaultSettings />}
           <ProductivitySettings />
           <ScreenTimeSettings />
-          {findTab("terminal") && <TerminalSettings />}
           {findTab("launcher") && <LauncherSettings />}
           {findTab("files") && <FilesSettings />}
           <ClipboardSettings />
@@ -1027,12 +927,6 @@ function PageContent({ page }: { page: PageId }) {
       {page === "accounts" && (
         <>
           {findTab("discord") && <Discord />}
-          <TradingSettings />
-          <GithubSettings />
-          {/* Their widgets are the Windows bar's alone. */}
-          {!noWinApis && <RevenueSettings />}
-          {!noWinApis && <CloudflareSettings />}
-          <LeetcodeSettings />
           <CalendarSettings />
           <KeysNote />
         </>
@@ -1044,8 +938,6 @@ function PageContent({ page }: { page: PageId }) {
       {page === "taskbar" && <AllBars />}
       {page === "taskbar-items" && <ScreensPage />}
       {page === "taskbar-notch" && <NotchPage />}
-      {page === "pomelo" && <PomeloMain />}
-      {page.startsWith("pomelo-") && <PomeloSchemaPage id={page.slice("pomelo-".length)} />}
     </>
   );
 }
@@ -1177,8 +1069,6 @@ function DiagnosticsRow() {
         anchor: s.dock.anchor,
         errors: [
           ["update", u.phase === "error" ? "check-failed" : null],
-          ["github", github.get().error],
-          ["leetcode", leetcode.get().error],
           ["fps", fps.get().error],
           ["discord", discordState.get().error],
         ],
@@ -1225,7 +1115,7 @@ function KeysNote() {
   return (
     <div className="flex items-start gap-1.5 px-3 pb-1 text-caption text-label-4">
       <LockSimple size={11} weight="bold" className="mt-0.5 shrink-0" />
-      {isMac ? t("Schlüssel liegen im Schlüsselbund von macOS. Alles bleibt auf diesem Mac.") : isLinux ? t("Schlüssel liegen im Schlüsselbund des Desktops (GNOME-Schlüsselbund, KWallet oder KeePassXC). Alles bleibt auf diesem Computer.") : t("Schlüssel liegen in der Windows-Anmeldeinformationsverwaltung. Alles bleibt auf diesem PC.")}
+      {t("Schlüssel liegen in der Windows-Anmeldeinformationsverwaltung. Alles bleibt auf diesem PC.")}
     </div>
   );
 }
@@ -1339,11 +1229,9 @@ export function OpenRows() {
               />
             </Row>
             {/* Only Windows tells when an app is full screen (display.rs). */}
-            {!noWinApis && (
-              <Row icon="sports_esports" label={t("Im Vollbild nur mit Klick")} hint={t("Solange eine App im Vollbild vorne ist, etwa ein Spiel, öffnet nur ein Klick die Notch; beim Darüberfahren zeigt sie sich nur")}>
-                <Switch label={t("Im Vollbild nur mit Klick")} checked={s.fullscreenClick} onChange={(fullscreenClick) => updateSettings({ fullscreenClick })} />
-              </Row>
-            )}
+            <Row icon="sports_esports" label={t("Im Vollbild nur mit Klick")} hint={t("Solange eine App im Vollbild vorne ist, etwa ein Spiel, öffnet nur ein Klick die Notch; beim Darüberfahren zeigt sie sich nur")}>
+              <Switch label={t("Im Vollbild nur mit Klick")} checked={s.fullscreenClick} onChange={(fullscreenClick) => updateSettings({ fullscreenClick })} />
+            </Row>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1387,7 +1275,7 @@ export function ShortcutRow({ icon }: { icon?: RowSymbol }) {
 function General() {
   const s = settings.use();
   const [auto, setAuto] = useState<boolean | null>(null);
-  const autostartLabel = noWinApis ? t("Bei der Anmeldung öffnen") : t("Mit Windows starten");
+  const autostartLabel = t("Mit Windows starten");
   const [autoError, setAutoError] = useState<string | null>(null);
   useEffect(() => {
     void autostart.get().then(setAuto);
@@ -1480,7 +1368,7 @@ function Display() {
   const d = s.display;
   const fpsError = fps.use().error;
   // The unlock row shows once the counter has answered "no-admin", so ask while gaming mode is on, not only when a game is up.
-  useFpsPolling(!noWinApis && s.gaming.mode !== "off");
+  useFpsPolling(s.gaming.mode !== "off");
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   useEffect(() => {
     void display.monitors().then(setMonitors);
@@ -1507,30 +1395,28 @@ function Display() {
               }))
             }
             options={[
-              ...(noWinApis ? [] : [{ value: "follow", label: t("Dem Mauszeiger folgen") }, { value: "all", label: t("Alle Monitore") }]),
+              ...[{ value: "follow", label: t("Dem Mauszeiger folgen") }, { value: "all", label: t("Alle Monitore") }],
               ...monitors.map((m, i) => ({ value: m.name, label: label(m, i) })),
             ]}
           />
         </Row>
       )}
-      {/* Linux has no brightness backend (brightness.rs, macos/brightness.rs). With one screen the switch shows only while on, so it can go off. */}
-      {!isLinux && (monitors.length > 1 || d.brightnessAll) && (
-        <Row icon="brightness_5" label={t("Gleiche Helligkeit auf allen Bildschirmen")} hint={noWinApis ? undefined : t("Der Helligkeitsregler stellt jeden Bildschirm ein: externe Monitore über DDC/CI, den Laptop-Bildschirm über Windows")}>
+      {/* With one screen the switch shows only while on, so it can go off. */}
+      {(monitors.length > 1 || d.brightnessAll) && (
+        <Row icon="brightness_5" label={t("Gleiche Helligkeit auf allen Bildschirmen")} hint={t("Der Helligkeitsregler stellt jeden Bildschirm ein: externe Monitore über DDC/CI, den Laptop-Bildschirm über Windows")}>
           <Switch label={t("Gleiche Helligkeit auf allen Bildschirmen")} checked={d.brightnessAll} onChange={(brightnessAll) => updateSettings((cur) => ({ display: { ...cur.display, brightnessAll } }))} />
         </Row>
       )}
-      {!isLinux && (
-        <Row icon="mouse" label={t("Mausrad am Helligkeitsregler")} hint={t("So weit bewegt eine Raste die Helligkeit")}>
-          <Segmented
-            label={t("Mausrad am Helligkeitsregler")}
-            id="brightness-step"
-            size="sm"
-            value={String(d.brightnessStep)}
-            onChange={(v) => updateSettings((cur) => ({ display: { ...cur.display, brightnessStep: normalizeBrightnessStep(Number(v)) } }))}
-            options={BRIGHTNESS_STEPS.map((n) => ({ value: String(n), label: `${n} %` }))}
-          />
-        </Row>
-      )}
+      <Row icon="mouse" label={t("Mausrad am Helligkeitsregler")} hint={t("So weit bewegt eine Raste die Helligkeit")}>
+        <Segmented
+          label={t("Mausrad am Helligkeitsregler")}
+          id="brightness-step"
+          size="sm"
+          value={String(d.brightnessStep)}
+          onChange={(v) => updateSettings((cur) => ({ display: { ...cur.display, brightnessStep: normalizeBrightnessStep(Number(v)) } }))}
+          options={BRIGHTNESS_STEPS.map((n) => ({ value: String(n), label: `${n} %` }))}
+        />
+      </Row>
       <EdgeSettings />
       {(d.offset !== 0 || d.y !== 5) && (
         <Row icon="open_with" label={t("Position")} hint={t("Notch an der Kopfzeile oder geschlossen ziehen, um sie zu verschieben")}>
@@ -1541,18 +1427,15 @@ function Display() {
           </Button>
         </Row>
       )}
-      {/* A Windows appbar (src-tauri/src/notch_strip.rs); a Mac and Linux have none. */}
-      {!noWinApis && (
-        <Row icon="fit_screen" label={t("Platz für die Notch freihalten")} hint={t("Maximierte Fenster enden an der geschlossenen Notch, am oberen oder unteren Rand. Der Streifen geht über die ganze Breite des Bildschirms; Spiele im Vollbild decken ihn weiter ab")}>
-          <Switch label={t("Platz für die Notch freihalten")} checked={s.behavior.keepRoom} onChange={(keepRoom) => updateSettings((cur) => ({ behavior: { ...cur.behavior, keepRoom } }))} />
-        </Row>
-      )}
+      {/* A Windows appbar (src-tauri/src/notch_strip.rs). */}
+      <Row icon="fit_screen" label={t("Platz für die Notch freihalten")} hint={t("Maximierte Fenster enden an der geschlossenen Notch, am oberen oder unteren Rand. Der Streifen geht über die ganze Breite des Bildschirms; Spiele im Vollbild decken ihn weiter ab")}>
+        <Switch label={t("Platz für die Notch freihalten")} checked={s.behavior.keepRoom} onChange={(keepRoom) => updateSettings((cur) => ({ behavior: { ...cur.behavior, keepRoom } }))} />
+      </Row>
       <ClosedStyle />
       {/* Closed, on hover and open together (#162). */}
       <OpenRows />
       <SizeSettings />
       <ClosedParts />
-      <PetSettingsRows />
       {/* Inside the closed row (src/notch/eyes): the line and the side column have no room for them. */}
       <Row
         icon="visibility"
@@ -1560,9 +1443,7 @@ function Display() {
         hint={
           s.display.idleStyle === "line" || across(s.dock.edge)
             ? t("Braucht Notch oder Kapsel oben oder unten: auf der Linie und an der Seite ist kein Platz für die Augen")
-            : isLinux
-              ? t("Leuchten in der geschlossenen Notch und blinzeln ab und zu")
-              : t("Leuchten in der geschlossenen Notch, blinzeln ab und zu und schauen zum Mauszeiger")
+            : t("Leuchten in der geschlossenen Notch, blinzeln ab und zu und schauen zum Mauszeiger")
         }
       >
         <Switch label={t("Augen in der Notch")} checked={s.closed.eyes} onChange={(eyes) => updateSettings((cur) => ({ closed: { ...cur.closed, eyes } }))} />
@@ -1573,89 +1454,68 @@ function Display() {
       <Row icon="data_usage" label={t("Hinweis bei Kontingent 70 und 90 %")} hint={t("Braucht den Teil AI-Nutzung")}>
         <Switch label={t("Hinweis bei Kontingent 70 und 90 %")} checked={s.closed.quotaAlerts} onChange={(quotaAlerts) => updateSettings((cur) => ({ closed: { ...cur.closed, quotaAlerts } }))} />
       </Row>
-      {/* The download watcher is Windows' only. */}
-      {!noWinApis && (
-        <Row icon="download_done" label={t("Hinweis bei fertigem Download")} hint={t("Mit Im Ordner zeigen und Zur Ablage, nicht in den Ruhezeiten")}>
-          <Switch label={t("Hinweis bei fertigem Download")} checked={s.closed.downloadAlerts} onChange={(downloadAlerts) => updateSettings((cur) => ({ closed: { ...cur.closed, downloadAlerts } }))} />
+      <Row icon="download_done" label={t("Hinweis bei fertigem Download")} hint={t("Mit Im Ordner zeigen und Zur Ablage, nicht in den Ruhezeiten")}>
+        <Switch label={t("Hinweis bei fertigem Download")} checked={s.closed.downloadAlerts} onChange={(downloadAlerts) => updateSettings((cur) => ({ closed: { ...cur.closed, downloadAlerts } }))} />
+      </Row>
+      <Row icon="notification_important" label={t("Statusmeldungen")} />
+      {statusAlerts.map(([k, label, hint, icon]) => (
+        <Row key={k} icon={icon} label={t(label)} hint={t(hint)}>
+          <Switch label={t(label)} checked={s.closed.statusAlerts[k]} onChange={(v) => updateSettings((cur) => ({ closed: { ...cur.closed, statusAlerts: { ...cur.closed.statusAlerts, [k]: v } } }))} />
         </Row>
-      )}
-      {/* The status events (power, network, Bluetooth, volume, brightness, lock keys) have no Mac backend; hiding Windows' own flyout is Windows' only. */}
-      {!isMac && (
-        <>
-          <Row icon="notification_important" label={t("Statusmeldungen")} />
-          {statusAlerts.filter(([k]) => !(isLinux && k === "hideOsd")).map(([k, label, hint, icon]) => (
-            <Row key={k} icon={icon} label={t(label)} hint={t(hint)}>
-              <Switch label={t(label)} checked={s.closed.statusAlerts[k]} onChange={(v) => updateSettings((cur) => ({ closed: { ...cur.closed, statusAlerts: { ...cur.closed.statusAlerts, [k]: v } } }))} />
-            </Row>
-          ))}
-        </>
-      )}
+      ))}
       <Row icon="arrow_range" label={t("Federnde Notch")} hint={t("Beim Öffnen und beim Wechsel des Tools schwingen die Notch und die Fenster der Leiste kurz nach")}>
         <Switch label={t("Federnde Notch")} checked={d.bounce} onChange={(bounce) => updateSettings((cur) => ({ display: { ...cur.display, bounce } }))} />
       </Row>
       <Row icon="graphic_eq" label={t("Animationen immer zeigen")} hint={t("Equalizer und laufende Titel bewegen sich, auch wenn das System Animationen ausschaltet")}>
         <Switch label={t("Animationen immer zeigen")} checked={d.keepMotion} onChange={(keepMotion) => updateSettings((cur) => ({ display: { ...cur.display, keepMotion } }))} />
       </Row>
-      {/* Click-through needs the pointer polled, which Linux does not (linux/input.rs). */}
-      {!isLinux && (
-        <>
-          <Row icon="filter_center_focus" label={t("Fokus-Modus mit drei Klicks")} hint={t("Drei schnelle Klicks auf die geschlossene Notch machen sie halb durchsichtig oder zur Linie und lassen Klicks durch. Drei weitere Klicks, das Öffnen per Tastenkürzel oder ein Neustart holen sie zurück.")}>
-            <Switch label={t("Fokus-Modus mit drei Klicks")} checked={d.focusClicks} onChange={(focusClicks) => updateSettings((cur) => ({ display: { ...cur.display, focusClicks } }))} />
-          </Row>
-          {d.focusClicks && (
-            <Row icon="opacity"
-              label={t("Fokus-Darstellung")}
-              hint={d.focusStyle === "line" ? t("Nur eine dünne Linie am Rand, ohne Musik und Co.") : t("Halb durchsichtig")}
-            >
-              <Segmented
-                id="focus-style"
-                label={t("Fokus-Darstellung")}
-                size="sm"
-                value={d.focusStyle}
-                onChange={(focusStyle) => updateSettings((cur) => ({ display: { ...cur.display, focusStyle } }))}
-                options={[
-                  { value: "dim", label: t("Durchsichtig") },
-                  { value: "line", label: t("Linie") },
-                ]}
-              />
-            </Row>
-          )}
-        </>
-      )}
-      {/* Hardware readings and FPS have no Mac backend yet. */}
-      {!noWinApis && (
-        <>
-          <Row icon="sports_esports"
-            label={t("Gaming-Modus")}
-            hint={t("FPS und Auslastung in der geschlossenen Notch")}
-          >
-            <Segmented
-              id="gaming-mode"
-              label={t("Gaming-Modus")}
-              size="sm"
-              value={s.gaming.mode}
-              onChange={(mode) => updateSettings({ gaming: { mode } })}
-              options={[
-                { value: "off", label: t("Aus") },
-                { value: "fullscreen", label: t("Bei Vollbild") },
-                { value: "on", label: t("Immer") },
-              ]}
-            />
-          </Row>
-          {fpsError === "no-admin" && <FpsUnlockRow />}
-          {fpsError === "relogin" && (
-            <Row icon="speed" label={t("FPS freischalten")} hint={t("Fertig: einmal ab- und wieder anmelden, dann laufen die FPS")}>
-              <SignOut size={18} weight="bold" className="text-orange" />
-            </Row>
-          )}
-        </>
-      )}
-      {/* macOS shows its own recording dots, and Crest cannot read the state there. */}
-      {!isMac && (
-        <Row icon="fiber_manual_record" label={t("Aufnahme-Punkte")} hint={t("Grün: Mikrofon/Kamera aktiv · Rot: Bildschirm wird aufgenommen")}>
-          <Switch label={t("Aufnahme-Punkte")} checked={s.privacyDots} onChange={(privacyDots) => updateSettings({ privacyDots })} />
+      <Row icon="filter_center_focus" label={t("Fokus-Modus mit drei Klicks")} hint={t("Drei schnelle Klicks auf die geschlossene Notch machen sie halb durchsichtig oder zur Linie und lassen Klicks durch. Drei weitere Klicks, das Öffnen per Tastenkürzel oder ein Neustart holen sie zurück.")}>
+        <Switch label={t("Fokus-Modus mit drei Klicks")} checked={d.focusClicks} onChange={(focusClicks) => updateSettings((cur) => ({ display: { ...cur.display, focusClicks } }))} />
+      </Row>
+      {d.focusClicks && (
+        <Row icon="opacity"
+          label={t("Fokus-Darstellung")}
+          hint={d.focusStyle === "line" ? t("Nur eine dünne Linie am Rand, ohne Musik und Co.") : t("Halb durchsichtig")}
+        >
+          <Segmented
+            id="focus-style"
+            label={t("Fokus-Darstellung")}
+            size="sm"
+            value={d.focusStyle}
+            onChange={(focusStyle) => updateSettings((cur) => ({ display: { ...cur.display, focusStyle } }))}
+            options={[
+              { value: "dim", label: t("Durchsichtig") },
+              { value: "line", label: t("Linie") },
+            ]}
+          />
         </Row>
       )}
+      <Row icon="sports_esports"
+        label={t("Gaming-Modus")}
+        hint={t("FPS und Auslastung in der geschlossenen Notch")}
+      >
+        <Segmented
+          id="gaming-mode"
+          label={t("Gaming-Modus")}
+          size="sm"
+          value={s.gaming.mode}
+          onChange={(mode) => updateSettings({ gaming: { mode } })}
+          options={[
+            { value: "off", label: t("Aus") },
+            { value: "fullscreen", label: t("Bei Vollbild") },
+            { value: "on", label: t("Immer") },
+          ]}
+        />
+      </Row>
+      {fpsError === "no-admin" && <FpsUnlockRow />}
+      {fpsError === "relogin" && (
+        <Row icon="speed" label={t("FPS freischalten")} hint={t("Fertig: einmal ab- und wieder anmelden, dann laufen die FPS")}>
+          <SignOut size={18} weight="bold" className="text-orange" />
+        </Row>
+      )}
+      <Row icon="fiber_manual_record" label={t("Aufnahme-Punkte")} hint={t("Grün: Mikrofon/Kamera aktiv · Rot: Bildschirm wird aufgenommen")}>
+        <Switch label={t("Aufnahme-Punkte")} checked={s.privacyDots} onChange={(privacyDots) => updateSettings({ privacyDots })} />
+      </Row>
     </Group>
   );
 }
@@ -1716,82 +1576,27 @@ function ShapePreview({ d }: { d: string }) {
   );
 }
 
-/** The nest beside the closed notch: which pet (or none), its size, independent of the notch's, and the side it sits on. */
-function PetSettingsRows() {
-  const { closed: { pet }, dock, display } = settings.use();
-  const setPet = (patch: Partial<ClosedSettings["pet"]>) => updateSettings((cur) => ({ closed: { ...cur.closed, pet: { ...cur.closed.pet, ...patch } } }));
-  // The line has no nest beside it (Notch.tsx), so the row stays, switched off, to say why (issue #80); the chosen pet
-  // is kept and comes back with the notch or the capsule.
-  const line = display.idleStyle === "line";
-  return (
-    <>
-      <Row icon="pets"
-        label={t("Haustier")}
-        hint={
-          line
-            ? t("Braucht Notch oder Kapsel: neben der Linie ist kein Platz für das Nest")
-            : noWinApis
-              ? t("Neben der Notch: tanzt zur Musik, freut sich über Erledigtes und schläft, wenn nichts los ist")
-              : t("Neben der Notch: tanzt zur Musik, rennt mit der CPU, freut sich über Erledigtes und schläft, wenn nichts los ist")
-        }
-      >
-        <div className="flex items-center gap-2">
-          {pet.id && !line && <PetArt id={pet.id} mood="idle" pace=".5s" size={30} />}
-          <Select
-            value={pet.id ?? "none"}
-            width="w-48"
-            disabled={line}
-            options={[{ value: "none", label: t("Aus") }, ...PET_IDS.map((p) => ({ value: p, label: t(PET_NAMES[p]) }))]}
-            onChange={(v) => setPet({ id: v === "none" ? null : (v as PetId) })}
-          />
-        </div>
-      </Row>
-      {pet.id && !line && (
-        <>
-          <Row icon="aspect_ratio" label={t("Größe des Haustiers")} hint={t("Unabhängig von der Größe der Notch")}>
-            <div className="flex w-52 items-center gap-2">
-              <Slider label={t("Größe des Haustiers")} value={pet.size} min={PET_SIZE.min} max={PET_SIZE.max} step={2} onChange={(size) => setPet({ size })} />
-              <span className="tabular w-8 text-end text-caption text-label-2">{pet.size}</span>
-            </div>
-          </Row>
-          <Row icon="swap_horiz" label={t("Seite")}>
-            <Segmented label={t("Seite")} id="pet-side" size="sm" value={pet.side} options={across(dock.edge) ? [{ value: "left", label: t("Oben") }, { value: "right", label: t("Unten") }] : [{ value: "left", label: t("Linke Seite") }, { value: "right", label: t("Rechte Seite") }]} onChange={(side) => setPet({ side })} />
-          </Row>
-        </>
-      )}
-    </>
-  );
-}
-
-/** Closed-row parts fed by Windows-only code (hardware readings, the Discord tool, the download watcher, the Bluetooth batteries). */
-const NO_MAC_PARTS = new Set<PartId>(["readings", "discord", "downloads", "bluetooth"]);
-/** On Linux the hardware readings and the Bluetooth batteries have a backend; the Discord tool and the download watcher do not. */
-const NO_LINUX_PARTS = new Set<PartId>(["discord", "downloads"]);
-
 /** Parts of the closed row (notch and capsule share them): drag to reorder, switch on/off. Same pattern as `Tools()`. */
 function ClosedParts() {
-  const { closed: c, music, tools, notices, github, leetcode: lcSettings, dock, screenTime } = settings.use();
+  const { closed: c, music, tools, notices, dock, screenTime } = settings.use();
   const [dragging, setDragging] = useState<PartId | null>(null);
   const setClosed = (patch: (cur: ClosedSettings) => Partial<ClosedSettings>) => updateSettings((cur) => ({ closed: { ...cur.closed, ...patch(cur.closed) } }));
   // Only these always show; battery, power and temperature can be missing, so they cannot keep the part alone. The network
   // counts too, so the part can show only the download and upload speed (issue #11).
   const mainReadings = ["cpu", "ram", "gpu", "net"] as const;
-  const shown = c.order.filter((id) => !BAR_ONLY.includes(id) && !(isMac && NO_MAC_PARTS.has(id)) && !(isLinux && NO_LINUX_PARTS.has(id)));
+  const shown = c.order.filter((id) => !BAR_ONLY.includes(id));
   const readingsOn = mainReadings.filter((k) => c.readings[k]).length;
   const iconColors = useIconColors();
   // What a part shows nothing without; the part itself says so while it is on.
   const needs: Partial<Record<PartId, string | false>> = {
     calendar: !tools.some((x) => x.id === "calendar" && x.enabled) && t("Braucht das Tool Kalender"),
     script: !(notices.enabled && notices.cli) && t("Braucht Live-Mitteilungen und crest-notify"),
-    github: !github.user.trim() && t("Braucht deinen GitHub-Namen"),
-    leetcode: !lcSettings.user.trim() && t("Braucht deinen LeetCode-Namen"),
     screentime: !screenTime.on && t("Bildschirmzeit ist aus"),
   };
 
   return (
     <div id="settings-notch-parts" className="scroll-mt-2">
       <Row icon="widgets" label={t("Inhalt")} hint={t("Gilt für Notch und Kapsel, zum Sortieren ziehen")} />
-      {/* Parts a Mac does not show keep their place at the end of the order. */}
       <Reorder.Group
         as="div"
         axis="y"
@@ -1861,20 +1666,17 @@ function Presentation() {
       >
         <Switch label={t("Präsentationsmodus")} checked={presenting} onChange={togglePresentation} />
       </Row>
-      {!noWinApis && (
-        <Row icon="screen_record" label={t("Bei Bildschirmaufnahme")} hint={t("Teams, Discord, OBS … schaltet sich danach wieder ab")}>
-          <Switch
-            label={t("Bei Bildschirmaufnahme")}
-            checked={auto}
-            onChange={(on) => updateSettings((cur) => ({ presentation: { ...cur.presentation, auto: on } }))}
-          />
-        </Row>
-      )}
+      <Row icon="screen_record" label={t("Bei Bildschirmaufnahme")} hint={t("Teams, Discord, OBS … schaltet sich danach wieder ab")}>
+        <Switch
+          label={t("Bei Bildschirmaufnahme")}
+          checked={auto}
+          onChange={(on) => updateSettings((cur) => ({ presentation: { ...cur.presentation, auto: on } }))}
+        />
+      </Row>
       {auto && recording && !presenting && (
         <Row icon="stop_screen_share" label={t("Für diese Aufnahme aus")} hint={t("Schaltet sich bei der nächsten wieder ein")} />
       )}
-      {/* Linux can't keep a window out of what other apps capture. */}
-      {!isLinux && <HideFromSharingRow />}
+      <HideFromSharingRow />
     </Group>
   );
 }
@@ -2098,7 +1900,7 @@ function Tools() {
   const s = settings.use();
   // Plugin tools are listed once their list has been read.
   plugins.use();
-  // Only tools this platform lists count: one hidden on a Mac cannot be the one that stays on.
+  // Only listed tools count: one from a plugin that is gone cannot be the one that stays on.
   const enabledCount = s.tools.filter((x) => x.enabled && findTab(x.id)).length;
   const [dragging, setDragging] = useState<string | null>(null);
 

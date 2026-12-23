@@ -138,7 +138,7 @@ Limbar busca versiones nuevas en las releases de este repositorio al arrancar y 
 
 ### Y todo lo que ya traía Crest
 
-Panel con herramientas (música con letras, temporizador, notas, portapapeles, terminal, clima, calendario, monitor del sistema y más), temas de color, estilo Material, efecto cristal, reglas para juegos y pantalla completa, atajos de teclado y 12 idiomas. El detalle completo está en [docs/features.md](docs/features.md) (en inglés).
+Panel con herramientas (música con letras, temporizador, notas, portapapeles, clima, calendario, monitor del sistema y más), temas de color, estilo Material, efecto cristal, reglas para juegos y pantalla completa, atajos de teclado y 12 idiomas. El detalle completo está en [docs/features.md](docs/features.md) (en inglés).
 
 ## Instalación
 
@@ -192,7 +192,7 @@ Crest y Limbar incluyen código y recursos de otros proyectos, cada uno con su l
 - [Screen+](https://github.com/CoolNinja2009/ScreenPlus) (MIT): cómo se colocan y pausan los fondos en movimiento.
 - [Stellaria](https://github.com/SMIDR76/stellaria-windows) (GPL-3.0), [Caelestia](https://github.com/caelestia-dots/shell) (GPL-3.0) y [material-color-utilities](https://github.com/material-foundation/material-color-utilities) (Apache-2.0): el estilo Material.
 - [NotchDrop](https://github.com/Lakr233/NotchDrop) (MIT): proporciones de la notch.
-- [xterm.js](https://github.com/xtermjs/xterm.js), [rust-pinyin](https://github.com/mozillazg/rust-pinyin), [jiff](https://github.com/BurntSushi/jiff), [qrcodegen](https://www.nayuki.io/page/qr-code-generator-library) y Hash without Sine de David Hoskins ([licenses/HashWithoutSine-MIT.txt](licenses/HashWithoutSine-MIT.txt)) (MIT).
+- [rust-pinyin](https://github.com/mozillazg/rust-pinyin), [jiff](https://github.com/BurntSushi/jiff), [qrcodegen](https://www.nayuki.io/page/qr-code-generator-library) y Hash without Sine de David Hoskins ([licenses/HashWithoutSine-MIT.txt](licenses/HashWithoutSine-MIT.txt)) (MIT).
 - Tipografías [Inter](https://github.com/rsms/inter) y [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) (OFL 1.1); iconos [Phosphor](https://github.com/phosphor-icons/react) (MIT) y [Material Symbols](https://github.com/google/material-design-icons) (Apache-2.0).
 - Lecturas de kanji con [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) (CC BY-SA 4.0), descargado bajo demanda.
 - Datos del clima de [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).

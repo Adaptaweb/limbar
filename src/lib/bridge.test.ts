@@ -148,10 +148,10 @@ test("only the known actions reach the notch", () => {
   const bus = memoryBus();
   const ran: unknown[] = [];
   onActions(bus, (a) => ran.push(a));
-  sendAction(bus, { kind: "refresh", what: "github", force: true });
+  sendAction(bus, { kind: "refresh", what: "calendar", force: true });
   bus.emit("bridge://action", { kind: "deleteEverything" });
   bus.emit("bridge://action", { kind: "refresh", what: "vault" });
-  assert.deepEqual(ran, [{ kind: "refresh", what: "github", force: true }]);
+  assert.deepEqual(ran, [{ kind: "refresh", what: "calendar", force: true }]);
 });
 
 test("a notices status check reaches the notch", () => {
@@ -177,11 +177,10 @@ test("the bar's requests reach the notch field for field, and nothing in a wrong
   const ran: unknown[] = [];
   onActions(bus, (a) => ran.push(a));
   const kept = [
-    { kind: "refresh", what: "github" },
-    { kind: "refresh", what: "github", force: true },
+    { kind: "refresh", what: "calendar" },
+    { kind: "refresh", what: "calendar", force: true },
     ...[1, 30, 1440, null].map((minutes) => ({ kind: "awake", minutes })),
     { kind: "awakeOff" },
-    { kind: "renewClaude" },
     { kind: "noticesClear" },
     { kind: "timerSilence" },
     { kind: "presentation" },

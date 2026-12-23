@@ -32,17 +32,11 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::Emitter;
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow};
-#[cfg(windows)]
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-#[cfg(windows)]
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
-#[cfg(windows)]
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST};
-#[cfg(windows)]
 use windows::Win32::System::Threading::GetCurrentProcessId;
-#[cfg(windows)]
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SHQueryUserNotificationState, SetWindowSubclass, QUNS_RUNNING_D3D_FULL_SCREEN};
-#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetAncestor, GetClassNameW, GetCursorPos, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindow, GetWindowLongPtrW,
     GetWindowRect, GetWindowTextLengthW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, SetWindowLongPtrW, SetWindowPos, WindowFromPoint,
@@ -50,24 +44,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOZORDER, WINDOWPOS, WM_NCDESTROY, WM_STYLECHANGING, WM_WINDOWPOSCHANGING, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     WS_EX_TRANSPARENT, WS_THICKFRAME,
 };
-#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::FindWindowExW;
-#[cfg(windows)]
 use windows::core::{w, PCWSTR};
 
 use crate::hit_test::HitState;
-#[cfg(windows)]
 use crate::screen_policy::Context;
 use crate::screen_policy::{self, Behavior, Rules};
 
-#[cfg(windows)]
 const POLL: Duration = Duration::from_millis(400);
 /// The poll's thread, so Start showing or hiding (taskbar/start.rs) runs it at once: the bars come up with Start, not a poll later.
-#[cfg(windows)]
 static POLLER: std::sync::OnceLock<thread::Thread> = std::sync::OnceLock::new();
 
 /// Runs the display poll now rather than at its next tick.
-#[cfg(windows)]
 pub(crate) fn wake() {
     if let Some(t) = POLLER.get() {
         t.unpark();
@@ -157,14 +145,12 @@ pub struct Config {
     /// Keep room for the notch (#63, Windows): the monitors that keep a strip on the notch's edge and how far the closed notch
     /// reaches in there (src/notch/room.ts); empty with the option off.
     #[serde(default)]
-    #[cfg_attr(not(windows), allow(dead_code))]
     strips: Vec<Room>,
 }
 
 /// One monitor's strip in Config: how far the closed notch reaches in from its edge, CSS px, and whether that edge is the top one.
 /// The chosen closed look's edge, which `edge` (the look shown now) may not be.
 #[derive(Clone, Deserialize)]
-#[cfg_attr(not(windows), allow(dead_code))]
 pub struct Room {
     monitor: String,
     reach: f64,
@@ -251,7 +237,7 @@ pub struct Area {
     h: u32,
 }
 
-/// The name each monitor goes by, in the order given. A Mac names a display by its model, so two of one model share a name:
+/// The name each monitor goes by, in the order given. When two share a name,
 /// the later one (by position, left to right) gets a number, and the first keeps the plain name it was saved under.
 /// `monitors`: name, x and y of each.
 fn unique_names(monitors: &[(String, i32, i32)]) -> Vec<String> {
@@ -277,7 +263,6 @@ pub fn display_monitors(window: WebviewWindow, state: State<'_, DisplayState>) -
     let zoom = state.config.lock().unwrap().zoom * crate::text_scale::get();
     let primary = window.primary_monitor().ok().flatten().map(|m| *m.position());
     // Crest's bar stands on every monitor's work area and takes its band off each, on the bar's edge, in the notch's CSS px.
-    #[cfg(windows)]
     let top = crate::taskbar::bar::top();
     named_monitors(&window)
         .into_iter()
@@ -286,7 +271,6 @@ pub fn display_monitors(window: WebviewWindow, state: State<'_, DisplayState>) -
             let wa = m.work_area();
             let (wx, wy, ww, wh) = (wa.position.x, wa.position.y, wa.size.width as i32, wa.size.height as i32);
             // Without the notch's own strips, so it keeps hanging from the edge it had (notch_strip.rs).
-            #[cfg(windows)]
             let (wx, wy, ww, wh) = {
                 let (p, s) = (m.position(), m.size());
                 let monitor = RECT { left: p.x, top: p.y, right: p.x + s.width as i32, bottom: p.y + s.height as i32 };
@@ -295,7 +279,6 @@ pub fn display_monitors(window: WebviewWindow, state: State<'_, DisplayState>) -
             };
             let primary = primary == Some(*m.position());
             let (work_top, work_height) = ((wy - m.position().y) as f64 / scale, wh as f64 / scale);
-            #[cfg(windows)]
             let (work_top, work_height) = crate::taskbar::bar::band_off(top, (work_top, work_height), crate::taskbar::bar::band(&name, primary) / zoom);
             MonitorInfo {
                 primary,
@@ -326,7 +309,6 @@ pub fn display_apply(mut config: Config, window: WebviewWindow, state: State<'_,
     };
     let zoom = config.zoom;
     hit.set_edge(&config.edge);
-    #[cfg(windows)]
     crate::notch_strip::wish(config.strips.iter().map(|r| (r.monitor.clone(), r.reach)).collect(), zoom, config.strips.first().is_none_or(|r| r.top));
     *state.config.lock().unwrap() = config;
     // The window's size follows the edge and the zoom in `place`.
@@ -357,12 +339,9 @@ pub fn display_rescale(window: WebviewWindow, state: State<'_, DisplayState>) {
     crate::mirror::wake(window.app_handle());
     crate::timer_window::follow_text_size(window.app_handle());
     // The bars' windows and the strip they keep are sized in their pages' px too.
-    #[cfg(windows)]
-    {
-        crate::taskbar::bar::place(window.app_handle());
-        // The notch's strips too (reserve.rs `refresh`).
-        crate::taskbar::reserve::refresh();
-    }
+    crate::taskbar::bar::place(window.app_handle());
+    // The notch's strips too (reserve.rs `refresh`).
+    crate::taskbar::reserve::refresh();
     let _ = window.emit("notch://monitors", ());
 }
 
@@ -440,7 +419,6 @@ pub fn display_alert(app: AppHandle, on: bool) {
 
 /// Hidden the way `show_quietly` showed it. tao keeps its own visible flag, which that raw show never set: its hide() would find the
 /// window already hidden and do nothing, leaving the notch over the game or the hidden state until the reason to hide changed.
-#[cfg(windows)]
 fn hide_quietly(window: &WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
     if let Ok(hwnd) = window.hwnd() {
@@ -448,13 +426,7 @@ fn hide_quietly(window: &WebviewWindow) {
     }
 }
 
-#[cfg(not(windows))]
-fn hide_quietly(window: &WebviewWindow) {
-    let _ = window.hide();
-}
-
 /// Shown without activation and click-through, on top of the other topmost windows: an indicator over the app in front.
-#[cfg(windows)]
 fn show_quietly(window: &WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
     let _ = window.set_ignore_cursor_events(true);
@@ -464,23 +436,17 @@ fn show_quietly(window: &WebviewWindow) {
     raise_topmost(window);
 }
 
-/// The Mac has no status alerts.
-#[cfg(not(windows))]
-fn show_quietly(_window: &WebviewWindow) {}
-
 /// "Raise now": shows Crest if the hide hotkey hid it and puts it on top of the topmost windows, or with Behind on back under every
 /// window (`restack`).
 #[tauri::command]
 pub fn display_raise(app: AppHandle) {
     bring_back(&app);
     // The bar first, so the notch stays above it.
-    #[cfg(windows)]
     crate::taskbar::bar::raise(&app);
     restack(&app);
 }
 
 /// Puts the window on top of the other topmost windows. `set_always_on_top(true)` does nothing on a window that is already topmost.
-#[cfg(windows)]
 pub(crate) fn raise_topmost(window: &WebviewWindow) {
     if let Ok(hwnd) = window.hwnd() {
         let _ = unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
@@ -510,33 +476,17 @@ pub(crate) fn restack(app: &AppHandle) {
     BOTTOM.store(below, Ordering::Relaxed);
     if let Some(window) = app.get_webview_window("notch") {
         if !state.hidden.load(Ordering::Relaxed) || revealed {
-            #[cfg(windows)]
             if below {
                 to_bottom(&window);
             } else {
                 raise_topmost(&window);
             }
-            #[cfg(target_os = "macos")]
-            if below {
-                crate::macos::sink(&window);
-            } else {
-                let _ = window.set_always_on_top(true);
-                crate::macos::raise(&window);
-            }
-            // The Linux notch has no Behind: it stays on top.
-            #[cfg(target_os = "linux")]
-            {
-                let _ = window.set_always_on_top(true);
-                crate::native::raise(&window);
-            }
         }
     }
-    #[cfg(windows)]
     crate::mirror::restack(app);
 }
 
 /// Under every window, the topmost flag dropped with it (HWND_BOTTOM does both).
-#[cfg(windows)]
 fn to_bottom(window: &WebviewWindow) {
     if let Ok(hwnd) = window.hwnd() {
         let _ = unsafe { SetWindowPos(hwnd, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
@@ -544,7 +494,6 @@ fn to_bottom(window: &WebviewWindow) {
 }
 
 /// A copy on another monitor: under every window while Behind is on, else on top of the topmost ones.
-#[cfg(windows)]
 pub(crate) fn stack(window: &WebviewWindow) {
     if BEHIND.load(Ordering::Relaxed) {
         to_bottom(window);
@@ -555,7 +504,6 @@ pub(crate) fn stack(window: &WebviewWindow) {
 
 /// While the notch rests below (`BOTTOM`), any move of it in the z-order goes to the bottom instead: a click activates it, which
 /// would bring it up, and so would a raise of Crest's own or of tao's.
-#[cfg(windows)]
 unsafe extern "system" fn below_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _: usize, _: usize) -> LRESULT {
     if msg == WM_WINDOWPOSCHANGING && BOTTOM.load(Ordering::Relaxed) {
         let pos = unsafe { &mut *(lparam.0 as *mut WINDOWPOS) };
@@ -568,11 +516,9 @@ unsafe extern "system" fn below_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
     unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
 }
 
-#[cfg(windows)]
 const BELOW_SUBCLASS: usize = 2;
 
 /// Gives the notch's window `below_proc`, on the window's own thread, where SetWindowSubclass has to run.
-#[cfg(windows)]
 pub(crate) fn keep_below(window: &WebviewWindow) {
     let Ok(hwnd) = window.hwnd() else { return };
     let hwnd = hwnd.0 as isize;
@@ -585,7 +531,6 @@ pub(crate) fn keep_below(window: &WebviewWindow) {
 
 /// With the notch resting below, whether another window is over the pointer, so the pointer is no hover for the notch: what is under it
 /// is neither the notch (skipped while it lets clicks through) nor the desktop behind it.
-#[cfg(windows)]
 pub(crate) fn covered(notch: isize) -> bool {
     let mut p = POINT::default();
     if !BOTTOM.load(Ordering::Relaxed) || unsafe { GetCursorPos(&mut p) }.is_err() {
@@ -602,7 +547,6 @@ pub(crate) fn covered(notch: isize) -> bool {
 
 /// A tool window and not an app window: out of Alt+Tab, Task View and the taskbar. Every other bit stays as tao and hit_test.rs
 /// set it, so click-through, NOACTIVATE and topmost do not change, and the notch and the bars still take the keyboard.
-#[cfg(windows)]
 fn out_of_alt_tab(ex: u32) -> u32 {
     (ex | WS_EX_TOOLWINDOW.0) & !WS_EX_APPWINDOW.0
 }
@@ -611,7 +555,6 @@ fn out_of_alt_tab(ex: u32) -> u32 {
 /// change, and set_click_through writes it from the poll thread. Both send WM_STYLECHANGING on the window's thread before the
 /// write lands, and nothing in tao, wry or tauri handles it, so the style is fixed up here. tao reads the ex style back only to
 /// size the frame, and these windows are undecorated: TOOLWINDOW changes only the caption height, which they have none of.
-#[cfg(windows)]
 unsafe extern "system" fn alt_tab_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _: usize, _: usize) -> LRESULT {
     if msg == WM_STYLECHANGING && wparam.0 as i32 == GWL_EXSTYLE.0 {
         let style = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };
@@ -622,12 +565,10 @@ unsafe extern "system" fn alt_tab_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpa
     unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
 }
 
-#[cfg(windows)]
 const ALT_TAB_SUBCLASS: usize = 1;
 
 /// On the window's own thread: SetWindowSubclass refuses any other. Twice is harmless, the same proc and id only replace the
 /// ref data and the style is already forced.
-#[cfg(windows)]
 fn subclass_out_of_alt_tab(hwnd: HWND) {
     if !unsafe { SetWindowSubclass(hwnd, Some(alt_tab_proc), ALT_TAB_SUBCLASS, 0) }.as_bool() {
         eprintln!("alt-tab subclass: SetWindowSubclass failed");
@@ -644,7 +585,6 @@ fn subclass_out_of_alt_tab(hwnd: HWND) {
 
 /// Keeps one of Crest's windows other than settings out of Alt+Tab and Task View (#78). Called before the window's first show:
 /// on the main thread it runs at once, from another thread it is queued in the same order as any show() that thread sends later.
-#[cfg(windows)]
 pub(crate) fn keep_out_of_alt_tab(window: &WebviewWindow) {
     let Ok(hwnd) = window.hwnd() else { return };
     let hwnd = hwnd.0 as isize;
@@ -658,7 +598,6 @@ pub struct RunningApp {
 }
 
 /// Apps with a visible window, for adding an app rule. Each executable once.
-#[cfg(windows)]
 #[tauri::command]
 pub async fn display_apps() -> Vec<RunningApp> {
     let own = unsafe { GetCurrentProcessId() };
@@ -681,13 +620,6 @@ pub async fn display_apps() -> Vec<RunningApp> {
     }
     apps.sort_by_key(|a| a.name.to_lowercase());
     apps
-}
-
-/// App rules need the foreground window's app, which the Mac does not read yet: nothing to pick from.
-#[cfg(not(windows))]
-#[tauri::command]
-pub async fn display_apps() -> Vec<RunningApp> {
-    Vec::new()
 }
 
 /// Hide hotkey: hides Crest, or shows it again.
@@ -748,7 +680,6 @@ fn sync_timer(app: &AppHandle) {
         let _ = timer.hide();
     } else {
         // Queued ahead of this show from any thread, in case it comes before the one timer_window_open queued after build().
-        #[cfg(windows)]
         keep_out_of_alt_tab(&timer);
         let _ = timer.show();
     }
@@ -760,7 +691,6 @@ pub fn timer_opened(app: &AppHandle) {
     let state = app.state::<DisplayState>();
     state.timer_hidden.store(false, Ordering::Relaxed);
     state.timer_block.store(false, Ordering::Relaxed);
-    #[cfg(windows)]
     state.timer_grace.store(unsafe { GetForegroundWindow() }.0 as isize, Ordering::Relaxed);
 }
 
@@ -776,7 +706,6 @@ fn hide_still(hidden: bool, revealed: bool) -> bool {
 /// Shows or hides the window (and the floating timer with it) to match the hotkey and the rules; only acts on a change.
 fn sync(app: &AppHandle) {
     // The bar follows the hotkey on its own, whatever the notch does (taskbar/bar.rs).
-    #[cfg(windows)]
     crate::taskbar::bar::sync(app);
     // The timer has its own rule reading on top of the notch's (`sync_timer`), so it is checked on every call.
     sync_timer(app);
@@ -893,7 +822,6 @@ impl Placement<'_> {
     }
 }
 
-#[cfg(windows)]
 pub fn spawn(app: AppHandle, window: WebviewWindow) {
     thread::spawn(move || {
         let Ok(own) = window.hwnd() else { return };
@@ -1013,7 +941,6 @@ fn behavior_from(v: u8) -> Behavior {
     }
 }
 
-#[cfg(windows)]
 /// One window as the rules see it.
 struct Seen {
     context: Context,
@@ -1021,14 +948,12 @@ struct Seen {
     path: String,
 }
 
-#[cfg(windows)]
 impl Seen {
     fn desktop() -> Seen {
         Seen { context: Context::Desktop, name: String::new(), path: String::new() }
     }
 }
 
-#[cfg(windows)]
 /// The last window's app, so the executable is read once per window instead of every poll.
 #[derive(Default)]
 struct Known {
@@ -1038,7 +963,6 @@ struct Known {
     path: String,
 }
 
-#[cfg(windows)]
 impl Known {
     fn describe(&mut self, hwnd: HWND, pid: u32) -> (String, String) {
         if self.hwnd != hwnd.0 as isize || self.pid != pid {
@@ -1049,7 +973,6 @@ impl Known {
     }
 }
 
-#[cfg(windows)]
 /// The window the rules read: the one in front, unless that is one of Crest's bars (`is_bar`) or the notch's own window (`own`),
 /// which a click on it or one of its menus brings to front. The rules then stay on the window in front `before` it, as the bars'
 /// lists do (tasks.rs): read as the window in front, the notch would answer for whatever is behind it (#111).
@@ -1057,7 +980,6 @@ fn ruled_front(foreground: HWND, own: HWND, is_bar: bool, before: HWND) -> HWND 
     if is_bar || foreground == own { before } else { foreground }
 }
 
-#[cfg(windows)]
 fn read_foreground(hwnd: HWND, own: HWND, monitor: HMONITOR, known: &mut Known) -> Seen {
     if hwnd.is_invalid() || hwnd == own || !candidate(hwnd) || unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) } != monitor {
         return Seen::desktop();
@@ -1080,7 +1002,6 @@ fn read_foreground(hwnd: HWND, own: HWND, monitor: HMONITOR, known: &mut Known) 
     Seen { context, name, path }
 }
 
-#[cfg(windows)]
 /// Windows' window switcher: Alt+Tab, Explorer's island over the whole monitor on Windows 11 (`frame` covers `monitor`; the same
 /// class as a small flyout, the volume or a calendar, is not it), the 0x0 staging window Explorer brings to the front as a switch
 /// ends, and Windows 10's switcher. It holds no bar up (taskbar/front.rs, #168) and is no full-screen app a bar hides over (`fills`,
@@ -1090,7 +1011,6 @@ fn switching(class: &str, frame: RECT, monitor: RECT) -> bool {
     matches!(class, "ForegroundStaging" | "MultitaskingViewFrame") || class == "XamlExplorerHostIslandWindow" && covers
 }
 
-#[cfg(windows)]
 /// Whether `hwnd` is Windows' window switcher (`switching`), from its class and its frame against its monitor's.
 pub(crate) fn switcher(hwnd: HWND) -> bool {
     let mut frame = RECT::default();
@@ -1098,7 +1018,6 @@ pub(crate) fn switcher(hwnd: HWND) -> bool {
     unsafe { GetWindowRect(hwnd, &mut frame) }.is_ok() && switching(&class_name(hwnd), frame, monitor)
 }
 
-#[cfg(windows)]
 /// Whether a window fills `monitor` as a full-screen app, for Crest's bars (taskbar/front.rs): `read_foreground`'s reading
 /// without the rules' names. False for an invalid window, one of Crest's, one that is not a `candidate`, one on another
 /// monitor, or Windows' window switcher (`switcher`: a bar hidden and shown again around Alt+Tab could take the front from it,
@@ -1112,7 +1031,6 @@ pub(crate) fn fills(hwnd: HWND, monitor: HMONITOR, exclusive: bool) -> bool {
     screen_policy::classify(exclusive, covers(frame, m), has_caption(hwnd), unsafe { IsZoomed(hwnd) }.as_bool(), within(frame, work), has_resize_frame(hwnd)).is_fullscreen()
 }
 
-#[cfg(windows)]
 /// A maximized or frameless full-monitor window on our monitor behind the foreground one (a browser left
 /// maximized behind another app, a borderless game in the background). Skips tool and cloaked windows
 /// (other virtual desktops) and our own.
@@ -1144,7 +1062,6 @@ fn read_background(foreground: HWND, own: HWND, monitor: HMONITOR, known: &mut K
     None
 }
 
-#[cfg(windows)]
 /// Visible, not minimized, not cloaked, not the desktop or taskbar.
 fn candidate(hwnd: HWND) -> bool {
     unsafe {
@@ -1157,7 +1074,6 @@ fn candidate(hwnd: HWND) -> bool {
     }
 }
 
-#[cfg(windows)]
 pub(crate) fn top_windows() -> Vec<HWND> {
     unsafe extern "system" fn collect(hwnd: HWND, list: LPARAM) -> windows::core::BOOL {
         (*(list.0 as *mut Vec<HWND>)).push(hwnd);
@@ -1168,14 +1084,12 @@ pub(crate) fn top_windows() -> Vec<HWND> {
     list
 }
 
-#[cfg(windows)]
 pub(crate) fn window_pid(hwnd: HWND) -> u32 {
     let mut pid = 0u32;
     unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
     pid
 }
 
-#[cfg(windows)]
 /// The app behind a window: a UWP app's frame belongs to ApplicationFrameHost, its CoreWindow child to the app.
 pub(crate) fn app_pid(hwnd: HWND) -> u32 {
     if class_name(hwnd) == "ApplicationFrameWindow" {
@@ -1188,36 +1102,30 @@ pub(crate) fn app_pid(hwnd: HWND) -> u32 {
     window_pid(hwnd)
 }
 
-#[cfg(windows)]
 fn has_ex_style(hwnd: HWND, bits: u32) -> bool {
     unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & bits != 0 }
 }
 
-#[cfg(windows)]
 pub(crate) fn class_name(hwnd: HWND) -> String {
     let mut buf = [0u16; 64];
     let len = unsafe { GetClassNameW(hwnd, &mut buf) }.max(0) as usize;
     String::from_utf16_lossy(&buf[..len])
 }
 
-#[cfg(windows)]
 /// "C:\…\Game.exe" → "Game".
 fn exe_name(path: &str) -> String {
     let file = path.rsplit(['\\', '/']).next().unwrap_or(path);
     file.strip_suffix(".exe").or_else(|| file.strip_suffix(".EXE")).unwrap_or(file).to_string()
 }
 
-#[cfg(windows)]
 fn has_caption(hwnd: HWND) -> bool {
     unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & WS_CAPTION.0 != 0 }
 }
 
-#[cfg(windows)]
 fn has_resize_frame(hwnd: HWND) -> bool {
     unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & WS_THICKFRAME.0 != 0 }
 }
 
-#[cfg(windows)]
 /// The visible frame (without the invisible resize borders), else the window rect.
 pub(crate) fn frame_rect(hwnd: HWND) -> RECT {
     let mut rect = RECT::default();
@@ -1229,20 +1137,17 @@ pub(crate) fn frame_rect(hwnd: HWND) -> RECT {
     rect
 }
 
-#[cfg(windows)]
 /// The monitor's rect and its work area (`rcMonitor`, `rcWork`).
 pub(crate) fn monitor_rect(monitor: HMONITOR) -> Option<(RECT, RECT)> {
     let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
     unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool().then_some((info.rcMonitor, info.rcWork))
 }
 
-#[cfg(windows)]
 /// Covers the whole monitor, give or take 2 px.
 fn covers(r: RECT, m: RECT) -> bool {
     r.left <= m.left + 2 && r.top <= m.top + 2 && r.right >= m.right - 2 && r.bottom >= m.bottom - 2
 }
 
-#[cfg(windows)]
 /// `screen_policy::under_notch` for this window and the notch's own window (`own`), whose size never changes with its look.
 fn under_notch(frame: RECT, own: HWND, m: RECT) -> bool {
     let mut notch = RECT::default();
@@ -1254,17 +1159,14 @@ fn under_notch(frame: RECT, own: HWND, m: RECT) -> bool {
     screen_policy::under_notch(edges(frame), edges(notch), edges(m), UNDER_NOTCH_BAND * dpi / 96)
 }
 
-#[cfg(windows)]
 /// How far below the top edge, in CSS px at 100 %, a window's top counts as under the notch: about the closed notch's height.
 const UNDER_NOTCH_BAND: i32 = 40;
 
-#[cfg(windows)]
 /// Inside the work area, give or take 2 px.
 fn within(r: RECT, work: RECT) -> bool {
     r.left >= work.left - 2 && r.top >= work.top - 2 && r.right <= work.right + 2 && r.bottom <= work.bottom + 2
 }
 
-#[cfg(windows)]
 /// Desktop and taskbar never count as fullscreen.
 pub(crate) fn is_desktop(hwnd: HWND) -> bool {
     if unsafe { hwnd == GetDesktopWindow() || hwnd == GetShellWindow() } {
@@ -1276,7 +1178,6 @@ pub(crate) fn is_desktop(hwnd: HWND) -> bool {
 mod tests {
     use super::*;
 
-    #[cfg(windows)]
     #[test]
     fn the_window_switcher_is_alt_tab_and_its_staging_window_but_not_a_flyout() {
         let screen = RECT { left: 0, top: 0, right: 2880, bottom: 1800 };
@@ -1419,7 +1320,6 @@ mod tests {
         assert_eq!(at(-50.0).1, 0);
     }
 
-    #[cfg(windows)]
     #[test]
     fn a_frame_over_the_taskbar_band_is_outside_the_work_area() {
         let rect = |left, top, right, bottom| RECT { left, top, right, bottom };
@@ -1443,7 +1343,6 @@ mod tests {
         assert!(sync.contains("thread::sleep(HIDE_AFTER)") && sync.contains("hide_still("), "{sync}");
     }
 
-    #[cfg(windows)]
     #[test]
     fn the_rules_show_the_notch_through_tao_so_its_visible_flag_follows() {
         // Shown by a raw ShowWindow, tao still thought the notch hidden, and its next flag change (click-through as the pointer
@@ -1454,7 +1353,6 @@ mod tests {
         assert!(sync.contains("let _ = window.show();") && !sync.contains("SW_SHOWNOACTIVATE"), "{sync}");
     }
 
-    #[cfg(windows)]
     #[test]
     fn the_bar_or_the_notch_in_front_leaves_the_rules_on_the_window_before_it() {
         let h = |n: isize| HWND(n as _);
@@ -1469,10 +1367,8 @@ mod tests {
 
     // The ex styles tao and hit_test give a bar or the notch while click-through (read on the PC), the notch taking the pointer,
     // a mirror and the timer, each with the style it should end up with.
-    #[cfg(windows)]
     const STYLES: [(u32, u32); 4] = [(0xC0138, 0x801B8), (0x40118, 0x198), (0x080C0138, 0x080801B8), (0x08040118, 0x08000198)];
 
-    #[cfg(windows)]
     #[test]
     fn crest_windows_become_tool_windows_and_keep_their_other_bits() {
         use windows::Win32::UI::WindowsAndMessaging::{WS_EX_ACCEPTFILES, WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_WINDOWEDGE};
@@ -1486,7 +1382,6 @@ mod tests {
 
     /// tao writes the whole ex style at every show, hide and click-through change, and set_click_through reads and writes it
     /// back from the poll thread: the subclass keeps the window a tool window through both.
-    #[cfg(windows)]
     #[test]
     fn a_subclassed_window_stays_out_of_alt_tab_whatever_is_written() {
         use windows::core::w;
@@ -1503,29 +1398,6 @@ mod tests {
         unsafe { SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style & !through) };
         assert_eq!(bits(hwnd), tool, "set_click_through's read-modify-write");
         unsafe { DestroyWindow(hwnd) }.unwrap();
-    }
-
-    /// display.rs builds on every platform, but HWND and the rules' Win32 helpers only on Windows: a test that uses them without the
-    /// cfg breaks the Mac and Linux builds, as the_bar_or_the_notch_in_front_... did from 29/11 to 1/12.
-    #[cfg(windows)]
-    #[test]
-    fn every_test_using_a_window_handle_is_windows_only() {
-        let code = include_str!("display.rs");
-        let tests = &code[code.find("mod tests {").unwrap()..];
-        // Attributes only, at the start of a line: this test's own text names #[test] too.
-        let mark = "\n    #[test]";
-        let mut from = 0;
-        while let Some(at) = tests[from..].find(mark) {
-            let start = from + at;
-            let end = tests[start + mark.len()..].find(mark).map_or(tests.len(), |n| start + mark.len() + n);
-            let body = &tests[start..end];
-            let before = &tests[start.saturating_sub(40)..start];
-            if body.contains("HWND(") {
-                let name = body.split("fn ").nth(1).and_then(|r| r.split('(').next()).unwrap_or("?");
-                assert!(before.contains("#[cfg(windows)]"), "{name} uses HWND without #[cfg(windows)]");
-            }
-            from = start + mark.len();
-        }
     }
 
     /// The island off (#137) hides the notch as a "hide" rule does: opening it on purpose (a tool only the notch has, the tray) shows it

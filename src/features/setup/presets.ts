@@ -9,7 +9,7 @@ export type PresetFields = Pick<Settings, "tools" | "closed" | "music">;
 export const PRESETS: Record<Exclude<PresetId, "custom">, { tools: string[]; parts: PartId[] }> = {
   music: { tools: ["overview", "media", "timer"], parts: ["title", "equalizer", "timer", "downloads"] },
   productivity: { tools: ["overview", "timer", "todos", "notes", "clipboard", "shelf", "convert", "weather"], parts: ["timer", "equalizer", "downloads"] },
-  ai: { tools: ["overview", "ask", "usage", "terminal"], parts: ["rings", "equalizer", "downloads"] },
+  ai: { tools: ["overview", "ask", "usage"], parts: ["rings", "equalizer", "downloads"] },
 };
 
 /**
@@ -33,8 +33,8 @@ export type StepId = "preset" | "look" | "bar" | "notices" | "open";
  * The setup's steps: the bar's only where it is offered (Windows, not the Store build), the notifications' only on Windows; how to open
  * comes last, after what Crest shows. Pure.
  */
-export function setupSteps(offered: { bar: boolean; notices: boolean }): StepId[] {
-  return ["preset", "look", ...(offered.bar ? (["bar"] as const) : []), ...(offered.notices ? (["notices"] as const) : []), "open"];
+export function setupSteps(offered: { bar: boolean }): StepId[] {
+  return ["preset", "look", ...(offered.bar ? (["bar"] as const) : []), "notices", "open"];
 }
 
 /** The preset the settings match exactly, else Custom (the card shown as picked when the setup opens again). */

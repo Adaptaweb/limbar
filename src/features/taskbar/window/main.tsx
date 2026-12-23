@@ -6,7 +6,7 @@ import "../../../styles/global.css";
 import { settings } from "../../../settings/store";
 import { language, startLanguage } from "../../../i18n";
 import { receiveLive, restartLive, startGlassLive } from "../../../notch/glass/live";
-import { isNative, onSharedBuffer, noWinApis } from "../../../platform/native";
+import { isNative, onSharedBuffer } from "../../../platform/native";
 import { startThemes } from "../../themes/store";
 import { startCrashLog } from "../../window/store";
 import { taskbar } from "../../../platform/services";
@@ -71,7 +71,7 @@ if (import.meta.env.DEV && !isNative) void import("../../../dev/barSample").then
 startGlassLive(() => backdropBar(settings.get().taskbar, settings.get().themes).glass);
 // Mica, the desktop's picture behind the bar and its panels (mica.ts).
 startMica();
-if (isNative && !noWinApis) {
+if (isNative) {
   onSharedBuffer((meta, data) => {
     if ((meta as { kind?: unknown } | null)?.kind === "glass-live") receiveLive(meta, data);
   });

@@ -12,7 +12,7 @@ fn version() -> &'static str {
     v.split(['-', '+']).next().unwrap_or(v)
 }
 
-/// "store" for the Microsoft Store build, "portable" for the portable zip, "github" for the installer and every Mac build.
+/// "store" for the Microsoft Store build, "portable" for the portable zip, "github" for the installer.
 fn channel() -> &'static str {
     if cfg!(feature = "store") {
         "store"
@@ -24,8 +24,7 @@ fn channel() -> &'static str {
 }
 
 fn body() -> serde_json::Value {
-    let platform = if cfg!(target_os = "macos") { "macos" } else { "windows" };
-    serde_json::json!({ "version": version(), "platform": platform, "channel": channel() })
+    serde_json::json!({ "version": version(), "platform": "windows", "channel": channel() })
 }
 
 /// True only on a counted ping (204). Any other answer or a network error is false, and the interface tries again at its next
@@ -51,7 +50,7 @@ mod tests {
         keys.sort();
         assert_eq!(keys, ["channel", "platform", "version"]);
         assert!(b["version"].as_str().unwrap().split('.').all(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())));
-        assert!(["windows", "macos"].contains(&b["platform"].as_str().unwrap()));
+        assert_eq!(b["platform"], "windows");
         assert!(["store", "portable", "github"].contains(&b["channel"].as_str().unwrap()));
     }
 }

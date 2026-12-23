@@ -157,13 +157,9 @@ impl Tracker {
 /// From the settings: watch while the Downloads part or the notice is on.
 #[tauri::command]
 pub fn downloads_configure(app: tauri::AppHandle, on: bool) {
-    #[cfg(windows)]
     watch::configure(app, on);
-    #[cfg(not(windows))]
-    let _ = (app, on);
 }
 
-#[cfg(windows)]
 mod watch {
     use super::{Outcome, Tracker};
     use std::path::{Path, PathBuf};

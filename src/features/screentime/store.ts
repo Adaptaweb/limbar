@@ -76,7 +76,7 @@ export function startScreenTime() {
 
 /**
  * The user's switch, in the settings or on the tool's page: on is the consent to record, and it also shows the tool, so the part and
- * the widget have a page to open on a Mac and in the Store build too (as Live notices turn Notices on).
+ * the widget have a page to open too (as Live notices turn Notices on).
  */
 export function setScreenTime(on: boolean) {
   updateSettings((cur) => ({

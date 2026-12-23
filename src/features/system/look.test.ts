@@ -85,7 +85,7 @@ test("the hardware view picks the Material layout after its hooks, and Crest's l
   const decided = sv.indexOf('const material = design.use() === "material"');
   const empty = sv.indexOf("if (!s) return null");
   assert.ok(decided > 0 && decided < empty, "decided before the early return, so the hooks stay in order");
-  // Both layouts take the interval switch in the ports button's header group (#103; interval.test.ts).
+  // Both layouts take the interval switch in their header (#103).
   const choice = sv.indexOf("if (material) return <MaterialSystemLayout");
   const crest = sv.indexOf("return (", choice);
   assert.ok(choice > empty && crest > choice, "the Material layout returns before Crest's");

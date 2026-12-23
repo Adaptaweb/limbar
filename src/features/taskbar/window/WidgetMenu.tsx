@@ -20,8 +20,8 @@ import { WallpaperRows } from "./WallpaperFace";
 
 /** Where a widget's settings are, when that is not its own panel on the bar's page: the section that has its account, its place or its sources. */
 const SECTION: Partial<Record<Removable, string>> = {
-  timer: "timer", stopwatch: "timer", discord: "discord", rings: "usage", github: "github", leetcode: "leetcode", calendar: "calendar", weather: "weather",
-  todo: "todos", revenue: "stripe", cloudflare: "cloudflare", wallpaper: "taskbar-wallpapers",
+  timer: "timer", stopwatch: "timer", discord: "discord", rings: "usage", calendar: "calendar", weather: "weather",
+  todo: "todos", wallpaper: "taskbar-wallpapers",
 };
 
 /**

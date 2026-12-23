@@ -19,7 +19,7 @@ const base: Diagnostics = {
   anchor: "auto",
   errors: [
     ["update", "check-failed"],
-    ["github", "token-rejected"],
+    ["fps", "token-rejected"],
     ["fps", null],
   ],
 };
@@ -34,7 +34,7 @@ test("diagnostics list the build, Windows, monitors and settings", () => {
   assert.match(text, /Text size: 125 %/);
   assert.match(text, /Tools: overview, now-playing, timer/);
   assert.match(text, /Closed: notch, edge top \(auto\)/);
-  assert.match(text, /Errors: update check-failed; github token-rejected\n$/);
+  assert.match(text, /Errors: update check-failed; fps token-rejected\n$/);
   assert.match(diagnosticsText({ ...base, errors: [], scales: [], tools: [], os: null }), /Errors: none/);
 });
 
@@ -47,13 +47,12 @@ test("diagnostics never carry the user name, the PC name or a path", () => {
     ...base,
     errors: [
       ["discord", `Could not open ${home}\\AppData\\Roaming\\discord`],
-      ["github", user.toLowerCase()],
       ["fps", `\\\\${pc}\\share`],
       ["update", "C:\\Users\\Someone\\file.txt"],
     ],
   });
   for (const secret of [user, home, pc, "Someone", "\\Users\\", "AppData"]) assert.ok(!text.includes(secret), `${secret} leaked:\n${text}`);
-  assert.match(text, /Errors: discord other; github other; fps other; update other\n$/);
+  assert.match(text, /Errors: discord other; fps other; update other\n$/);
   assert.doesNotMatch(text, /[A-Za-z]:\\/);
 });
 

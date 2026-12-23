@@ -1,16 +1,15 @@
-import { useEffect, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { type CSSProperties, type KeyboardEvent } from "react";
 import { AnimatePresence } from "motion/react";
-import { Check } from "../../ui/iconset";
 import { t } from "../../i18n";
 import { fontEpoch } from "../../notch/row/measure";
-import { nav } from "../../notch/nav";
-import { secrets } from "../../platform/services";
 import type { PartId } from "../../notch/row/parts";
-import { settings, type Settings } from "../../settings/store";
+import { settings, updateSettings, type Settings } from "../../settings/store";
 import type { RowSymbol } from "../../ui/materialNames";
-import { Button, Segmented, Select } from "../../ui/controls";
+import { Segmented, Select } from "../../ui/controls";
 import { liveSupport } from "../../notch/glass/live";
 import { darkInk, useClosedInk } from "../themes/store";
+import { effectiveBase } from "../convert/base";
+import { BASES } from "../convert/rates";
 import { barLook } from "./look";
 import { RANGE_LABEL } from "./markets";
 import { CRYPTO_COINS, MARKET_RANGES, variantOf, type SysId } from "./model";
@@ -36,8 +35,6 @@ export const SYMBOL: Record<PartId, RowSymbol> = {
   readings: "memory",
   equalizer: "graphic_eq",
   clock: "schedule",
-  github: "trending_up",
-  leetcode: "data_object",
   calendar: "calendar_today",
   script: "terminal",
   downloads: "download",
@@ -61,8 +58,6 @@ export const SYMBOL: Record<PartId, RowSymbol> = {
   screentime: "hourglass_top",
   timeline: "wb_twilight",
   wallpaper: "image",
-  revenue: "attach_money",
-  cloudflare: "cloud",
 };
 /** Each Windows button's row symbol under Material: the Material glyph of its own icon (SysItems.tsx SYS_INFO). */
 export const SYS_SYMBOL: Record<SysId, RowSymbol> = {
@@ -141,13 +136,6 @@ export function Versions({ id, s, zones }: { id: PartId; s: Settings; zones: rea
       ))}
     </div>
   );
-  if (id === "revenue" || id === "cloudflare")
-    return (
-      <>
-        {radios}
-        <KeyGuide service={id === "revenue" ? "stripe" : "cloudflare"} />
-      </>
-    );
   return id === "crypto" ? (
     <>
       {radios}
@@ -158,72 +146,21 @@ export function Versions({ id, s, zones }: { id: PartId; s: Settings; zones: rea
   );
 }
 
-/** Each service's key: its name in Crest's store and the three steps, where to make it, what it may read, where it goes in Crest. */
-const KEY_GUIDES = {
-  stripe: {
-    name: "Stripe",
-    secret: "stripe.key",
-    steps: [
-      "Öffne im Stripe-Dashboard Entwickler → API-Schlüssel und erstelle einen eingeschränkten Schlüssel",
-      "Gib ihm nur Leserechte für Balance und Subscriptions",
-      "Füge ihn in Crest unter Einstellungen → Verbindungen → Stripe ein",
-    ],
-  },
-  cloudflare: {
-    name: "Cloudflare",
-    secret: "cloudflare.token",
-    steps: [
-      "Öffne im Cloudflare-Dashboard Mein Profil → API-Tokens und erstelle einen eigenen Token",
-      "Gib ihm nur Leserechte: Zone Read und Analytics Read, für Workers auch Account Analytics Read",
-      "Füge ihn in Crest unter Einstellungen → Verbindungen → Cloudflare ein und wähle die Website",
-    ],
-  },
-} as const;
-
 /**
- * Under Revenue's and Cloudflare's versions: how to make the key the widget reads and where it goes in Crest, with the way there,
- * and once it is saved, that it is.
- */
-function KeyGuide({ service }: { service: keyof typeof KEY_GUIDES }) {
-  const guide = KEY_GUIDES[service];
-  const [stored, setStored] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void secrets.has(guide.secret).then((has) => live && setStored(has), () => {});
-    return () => {
-      live = false;
-    };
-  }, [guide.secret]);
-  return (
-    <div className="mx-3 mb-3 flex flex-col gap-2 rounded-[10px] bg-fill-2 p-3">
-      <p className="text-footnote font-medium text-label">{t("{name} verbinden", { name: guide.name })}</p>
-      <ol className="flex list-decimal flex-col gap-1 ps-4 text-caption text-label-2">
-        {guide.steps.map((step) => (
-          <li key={step}>{t(step)}</li>
-        ))}
-      </ol>
-      <div className="flex items-center gap-3">
-        <Button onClick={() => nav.set({ tabId: "settings", section: service })}>{t("Zu den Verbindungen")}</Button>
-        {stored && (
-          <span className="flex items-center gap-1 text-caption text-label-2">
-            <Check size={12} weight="bold" className="text-green" />
-            {t("Schlüssel gespeichert")}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Under the crypto widget's versions: the coin of the Coin version or the stock of the Stock version (both also in its row in Items),
- * and the range every version's line and change span.
+ * Under the crypto widget's versions: the coin of the Coin version with the currency it is priced in, or the stock of the Stock version (both
+ * also in its row in Items), and the range every version's line and change span.
  */
 function MarketOptions({ s }: { s: Settings }) {
   const v = variantOf(s.taskbar.variants, "crypto");
   return (
     <div className="flex flex-wrap items-center gap-3 px-3 pb-3">
       {v === "coin" && <Select value={s.taskbar.coin} options={CRYPTO_COINS.map((c) => ({ value: c, label: c }))} onChange={(coin) => setTaskbar({ coin })} width="w-24" />}
+      {v === "coin" && (
+        <label className="flex items-center gap-2 text-caption text-label-2">
+          {t("Basiswährung")}
+          <Select value={effectiveBase(s.trading.base)} options={BASES.map((b) => ({ value: b, label: b }))} onChange={(base) => updateSettings({ trading: { base } })} width="w-24" />
+        </label>
+      )}
       {v === "stock" && <StockField value={s.taskbar.stock} />}
       <Segmented
         id="market-range"

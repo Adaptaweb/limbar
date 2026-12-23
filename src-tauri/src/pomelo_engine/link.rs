@@ -1,5 +1,5 @@
 //! `crest://license?key=<key>`, the link of pomeloapp.net's thanks page after a purchase: the key lands in the licence field of
-//! the Pomelo scope, where only the user's click on Activate sends it to the engine. Never in the Store build.
+//! the Files settings, where only the user's click on Activate sends it to the engine. Never in the Store build.
 //!
 //! The installer registers the scheme (tauri.windows.conf.json, plugins.deep-link), and the Store package declares it in its
 //! manifest (packaging/store/AppxManifest.xml, windows.protocol). A portable or test copy points it at its own exe for the
@@ -18,7 +18,7 @@ const ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 /// Far above any real link; a longer argument is not read.
 const MAX_LINK: usize = 256;
 
-/// The key of the last link, until the settings window's Pomelo licence panel takes it.
+/// The key of the last link, until the settings window's licence panel takes it.
 static PENDING: Mutex<Option<String>> = Mutex::new(None);
 
 /// A key in its one form: upper case, spaces taken out, then exactly the four groups of ALPHABET.
@@ -51,7 +51,7 @@ pub fn parse(link: &str) -> Option<String> {
 }
 
 /// A start's arguments (this process's, or a second start's): false without a `crest:` one. With one, a good key opens the
-/// settings on the Pomelo licence panel; anything else is left there and logged, without the link, which may hold a key.
+/// settings on the licence panel; anything else is left there and logged, without the link, which may hold a key.
 pub fn handle(app: &AppHandle, args: impl IntoIterator<Item = String>) -> bool {
     let Some(link) = args.into_iter().find(|a| a.get(..6).is_some_and(|p| p.eq_ignore_ascii_case("crest:"))) else {
         return false;
@@ -63,9 +63,9 @@ pub fn handle(app: &AppHandle, args: impl IntoIterator<Item = String>) -> bool {
     *PENDING.lock().unwrap() = Some(key);
     // The settings window's panel takes it now if open, or as its page loads; never a panel elsewhere.
     let _ = app.emit_to("settings", "licence://key", ());
-    // The Pomelo scope is offered wherever links are (Windows, not the Store). Without the package its panel keeps the key
+    // The Files settings are offered wherever links are (not the Store). Without the package its panel keeps the key
     // until the download beside it is done.
-    crate::settings_window::open_settings(app, Some("pomelo-license".into()));
+    crate::settings_window::open_settings(app, Some("files".into()));
     true
 }
 
@@ -95,7 +95,7 @@ fn holder(command: Option<&str>, me: &Path, exists: impl Fn(&Path) -> bool) -> H
     }
 }
 
-/// The key of the last link, once, when `take` (the settings window's Pomelo licence panel). Every licence panel asks, and the
+/// The key of the last link, once, when `take` (the settings window's licence panel). Every licence panel asks, and the
 /// first ask points the scheme at this exe for the current user when it is free.
 #[tauri::command]
 pub fn files_link_key(app: AppHandle, take: bool) -> Option<String> {

@@ -4,7 +4,6 @@ import { ArrowCounterClockwise, WarningCircle } from "../../ui/iconset";
 import { Button, Group, Row, Segmented, Select, Slider, StyleCards, Switch, TextField } from "../../ui/controls";
 import type { RowSymbol } from "../../ui/materialNames";
 import { formatTime } from "../../lib/format";
-import { noWinApis } from "../../platform/native";
 import { windowKind } from "../../lib/windowKind";
 import { openFile, revealFile } from "../../platform/services";
 import { demo } from "../../dev/showcase-data";
@@ -262,9 +261,9 @@ function ThemeChoice() {
   };
   // For the saved look; a window rule can change it for a while (Notch.tsx works from the look on screen).
   const fits = glassShape(s.display.idleStyle, s.dock.edge);
-  const following = !noWinApis && notchFollowsBar(s.taskbar);
+  const following = notchFollowsBar(s.taskbar);
   // Under Mica or Acrylic (SurfaceSettings) the glass is the surface's: its own settings wait for it to go off.
-  const ownGlass = !noWinApis && !demo && themes.backdrop === "none";
+  const ownGlass = !demo && themes.backdrop === "none";
   // The live glass's switch only where it can run: Windows 11 24H2 on x64, not the Store build (capture/glass_live.rs).
   const support = liveSupport.use();
 
@@ -316,7 +315,7 @@ function ThemeChoice() {
           </Button>
         </Row>
       )}
-      <Row icon="font_download" label={t("Schrift")} hint={t("Für die ganze App. Terminal und Timer behalten ihre Schrift")}>
+      <Row icon="font_download" label={t("Schrift")} hint={t("Für die ganze App. Der Timer behält seine Schrift")}>
         <Select
           // Wide enough for "Automatic (Google Sans Flex)" in Russian, the longest.
           width="w-60"
@@ -362,7 +361,7 @@ function ThemeChoice() {
       {ownGlass && themes.glass && <GlassLook />}
       {ownGlass && themes.glass && support?.supported === true && <GlassLive />}
       {ownGlass && themes.glass && support?.supported === true && <GlassAlerts />}
-      {!noWinApis && !demo && (themes.glass || themes.backdrop === "acrylic") && support?.supported === true && <GlassFps />}
+      {!demo && (themes.glass || themes.backdrop === "acrylic") && support?.supported === true && <GlassFps />}
     </Group>
   );
 }

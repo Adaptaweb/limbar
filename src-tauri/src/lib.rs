@@ -1,145 +1,80 @@
 mod accent;
-mod agents;
 pub mod ai;
-#[cfg(windows)]
 mod audio;
 mod backup;
-#[cfg(windows)]
 mod banners;
-#[cfg(windows)]
 mod brightness;
 mod browser_search;
 mod calendar;
-#[cfg(windows)]
 mod camera;
-#[cfg(windows)]
 mod capture;
 mod clipboard;
-#[cfg(windows)]
 mod controls;
 mod count;
-#[cfg(windows)]
 mod quick;
 pub mod convert;
-#[cfg(windows)]
 mod discord;
-// On a Mac these keep parts only Windows reads yet (screen rules, mirrors, the launcher keys).
-#[cfg_attr(not(windows), allow(dead_code))]
 mod display;
-// Only Windows watches the folder yet; the Mac keeps the command as a no-op.
-#[cfg_attr(not(windows), allow(dead_code))]
 mod downloads;
-#[cfg(windows)]
 mod drop;
-#[cfg(windows)]
 mod file_search;
-#[cfg(windows)]
 mod fps;
-mod github;
 mod map_tiles;
-mod leetcode;
-mod stripe;
-mod cloudflare;
 mod hit_test;
-#[cfg(windows)]
 mod resources;
 mod idle;
-#[cfg(windows)]
+mod job;
 mod loopback;
 mod lyrics;
-#[cfg(windows)]
 mod launcher;
-#[cfg(windows)]
 mod media;
-#[cfg(windows)]
 mod media_pick;
-#[cfg(windows)]
 mod memory;
-#[cfg(windows)]
 mod mirror;
-#[cfg(windows)]
 mod mixer;
-#[cfg(windows)]
 mod notch_strip;
-#[cfg(windows)]
 mod notice_sound;
-#[cfg(windows)]
 mod notices;
 mod notify_wire;
-#[cfg(windows)]
 mod osd;
 mod picker;
 mod plugins;
-#[cfg(windows)]
 mod pomelo_engine;
 pub mod portable;
-mod ports;
-#[cfg(windows)]
 mod power;
-#[cfg(windows)]
 mod privacy;
 mod phone_share;
 mod qr;
+mod rates;
 mod romanize;
 mod screentime;
 mod standby;
 mod translate;
-#[cfg_attr(not(windows), allow(dead_code))]
 mod screen_policy;
 pub mod secrets;
 mod settings_window;
-#[cfg(windows)]
 mod shelf;
-#[cfg_attr(not(windows), allow(dead_code))]
 mod shell;
 mod startup;
-#[cfg(windows)]
 mod system;
-#[cfg(windows)]
 mod sysevents;
-#[cfg(windows)]
 mod taskbar;
 mod text_scale;
 mod timer_window;
-#[cfg(windows)]
-mod terminal;
 mod themes;
-mod trading;
 pub mod usage;
-#[cfg(windows)]
 mod vault;
 mod mic;
 mod sharing;
 mod wallpaper;
 mod wallpaper_live;
 
-// The Mac's own versions of what the shared modules call into (src/macos/); the other Windows modules have no Mac
-// counterpart yet and their tools are hidden there.
-#[cfg(target_os = "macos")]
-mod macos;
-#[cfg(target_os = "macos")]
-use macos::{audio, media, mirror};
-// Linux (src/linux/): the same stand-ins, until each tool has its own version there.
-#[cfg(target_os = "linux")]
-mod linux;
-#[cfg(target_os = "linux")]
-use linux::{audio, media, mirror};
-// The shared code calls whichever of the two this build has.
-#[cfg(target_os = "macos")]
-use macos as native;
-#[cfg(target_os = "linux")]
-use linux as native;
-#[cfg(target_os = "linux")]
-pub use linux::prefer_x11;
-
 use std::sync::Mutex;
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Manager, State, WebviewWindow};
-#[cfg(windows)]
 use windows::Win32::Foundation::HWND;
-#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow, SetForegroundWindow};
 
 /// Milliseconds since 1970 (0 if the clock is before it).
@@ -163,8 +98,8 @@ pub(crate) fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Res
 }
 
 /// Crest's windows only ever show its own pages: a dropped link or a script must not navigate one elsewhere, above all
-/// not to a plugin page, which as the top frame would get the app's commands. Plugins run in their iframe (on Windows
-/// this check only sees the top frame; on a Mac it sees frames too, where plugins don't load anyway).
+/// not to a plugin page, which as the top frame would get the app's commands. Plugins run in their iframe (this
+/// check only sees the top frame).
 pub(crate) fn own_page(url: &tauri::Url) -> bool {
     match url.scheme() {
         "tauri" | "about" => true,
@@ -176,7 +111,7 @@ pub(crate) fn own_page(url: &tauri::Url) -> bool {
 /// What the settings window may not call: commands that act on the window calling them (its hit zone, its focus, its
 /// glass) or apply the settings to the system. The notch applies what the settings window saves, so only it does that.
 const SETTINGS_DENIED: &[&str] = &[
-    "display_apply", "keyboard_focus", "set_hit_rect", "set_pet_rect", "set_pinned", "set_passthrough", "notch_pointer", "memory_low", "hotkeys_apply",
+    "display_apply", "keyboard_focus", "set_hit_rect", "set_pinned", "set_passthrough", "notch_pointer", "memory_low", "hotkeys_apply",
     "launcher_shortcuts", "launcher_add_file", "clipboard_mode", "tray_texts", "media_pin", "status_configure", "status_bar", "notices_configure",
     "notices_banners", "notices_sounds", "discord_configure", "downloads_configure", "sharing_hide", "keep_awake_set",
     "mirror_picture_set", "glass_backdrop", "glass_live_start", "glass_live_stop", "glass_live_exclude", "display_alert",
@@ -203,8 +138,8 @@ const SETTINGS_DENIED: &[&str] = &[
 /// app's menu and its rows opened, and the Recently opened button's list (taskbar/jumplist.rs), the keyboard after one of its Windows keys (`taskbar_focus`), the Recycle Bin
 /// (taskbar/recycle.rs), the map tiles under its Weather's rain map (map_tiles.rs), the drives of its disk space widget, opening one, ejecting one and its Scan now (taskbar/disks.rs), the window and group menus and the previews' order (taskbar/tasks.rs),
 /// the desktop's icons and the mobile hotspot of its Windows buttons (taskbar/toggles.rs), the app icons of its Unread widget (`notices_icon`), and what the notch's
-/// tools in its panel read or do on a click, the Converter's public rates among them (`portfolio_prices`), and the pinned tools that run
-/// there whole: the Depot's accounts (never a key's value), Agents, Colour's picker, the Clipboard's history, Ask's chat, the Launcher's
+/// tools in its panel read or do on a click, the Converter's public rates among them (`rates_fetch`), and the pinned tools that run
+/// there whole: Colour's picker, the Clipboard's history, Ask's chat (`secret_has` says whether its key is stored, never the key), the Launcher's
 /// apps, the Recorder (sound only, capture/mod.rs `capture_start`), Screen Time's days (`screentime_days`, never recording or deleting them) and Wallpapers'
 /// pictures, folder and download (wallpaper.rs). Its settings reach Rust only through the notch (`taskbar_apply`, `taskbar_auto_hide`,
 /// `taskbar_tray_on`, `taskbar_spread`, `taskbar_all_desktops`, `taskbar_end_task`).
@@ -214,13 +149,12 @@ const TASKBAR_ALLOWED: &[&str] = &[
     "notch_open", "settings_window_open", "autostart_get", "autostart_set", "app_quit", "build_info", "crash_log", "taskbar_front",
     "taskbar_slid", "memory_low", "glass_live_supported", "glass_live_exclude", "glass_live_start", "glass_live_stop", "status_seed",
     "taskbar_panel", "taskbar_ask", "taskbar_hello", "taskbar_screens", "display_monitors", "taskbar_calendar", "translate_status", "taskbar_shell", "taskbar_user", "taskbar_settings",
-    "calendar_open_link", "github_open_profile", "leetcode_open_profile", "discord_action", "usage_tokens",
-    "stripe_open_dashboard", "cloudflare_open_dashboard", "map_tile",
+    "calendar_open_link", "discord_action", "usage_tokens", "map_tile",
     "notices_open_app", "notices_copy_code", "notices_icon",
-    "power_plans", "power_plan_set", "system_icon", "system_ipconfig", "system_battery_report", "reveal_file", "ports_list", "ports_open", "ports_end",
+    "power_plans", "power_plan_set", "system_icon", "system_ipconfig", "system_battery_report", "reveal_file",
     "convert_probe", "file_preview", "open_path", "copy_files", "shelf_drag_out", "clipboard_paste_files", "shelf_clipboard_text",
     "search_files", "search_file_thumb",
-    "phone_share_start", "phone_share_stop", "portfolio_prices",
+    "phone_share_start", "phone_share_stop", "rates_fetch",
     "media_get", "media_control", "media_open_source", "media_sources", "mixer_list", "volume_get", "mixer_set", "volume_set",
     "lyrics_romanize", "translate_file",
     "audio_outputs", "audio_set_output", "brightness_get", "brightness_set", "focus_get", "focus_set", "quick_get", "quick_radio",
@@ -230,7 +164,7 @@ const TASKBAR_ALLOWED: &[&str] = &[
     "taskbar_jump_list", "taskbar_jump_open", "taskbar_recent", "taskbar_focus", "taskbar_recycle", "taskbar_recycle_do", "taskbar_window_menu", "taskbar_arrange",
     "taskbar_window_order", "taskbar_disks", "taskbar_disk_open", "taskbar_disk_scan", "taskbar_disk_scan_stop", "taskbar_eject",
     "taskbar_desktop_icons", "taskbar_desktop_icons_set", "taskbar_hotspot", "taskbar_hotspot_set", "taskbar_toggles", "taskbar_airplane_set", "taskbar_night_set", "taskbar_dnd_set",
-    "secret_has", "portfolio_fetch", "portfolio_record", "agents_list", "colour_pick",
+    "secret_has", "colour_pick",
     "clipboard_list", "clipboard_copy", "clipboard_paste", "clipboard_preview", "clipboard_text", "clipboard_delete", "clipboard_clear",
     "clipboard_pin", "clipboard_find", "clipboard_read", "clipboard_open_qr",
     "ai_chat", "ai_cancel", "launcher_apps", "launcher_add_file",
@@ -241,7 +175,7 @@ const TASKBAR_ALLOWED: &[&str] = &[
 
 /// The notch window may call every command; the settings, timer, mirror and bar windows only what they need. Tauri lets every
 /// local window call every app command (the capabilities only cover plugins and core), so a bug in one of them would
-/// otherwise reach the vault or the terminal.
+/// otherwise reach the vault.
 fn command_allowed(window: &str, command: &str) -> bool {
     match window {
         "notch" => true,
@@ -274,77 +208,42 @@ fn close_action(label: &str) -> CloseAction {
 /// Opens a web or store link, or a file, in its default handler. Not through Explorer: it reads an address with `?a=1&b=2`
 /// or a file name with a comma as something else and opens Documents instead.
 pub(crate) fn open_url(url: &str) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        use windows::core::{w, HSTRING, PCWSTR};
-        use windows::Win32::UI::Shell::ShellExecuteW;
-        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-        // Above 32 is success (the old HINSTANCE convention).
-        let ok = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(url), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) }.0 as isize > 32;
-        if ok { Ok(()) } else { Err("open-failed".into()) }
-    }
-    #[cfg(not(windows))]
-    {
-        let mut opener = opener();
-        opener.arg(url);
-        spawn_and_reap(opener).map_err(|e| e.to_string())
-    }
+    use windows::core::{w, HSTRING, PCWSTR};
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    // Above 32 is success (the old HINSTANCE convention).
+    let ok = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(url), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) }.0 as isize > 32;
+    if ok { Ok(()) } else { Err("open-failed".into()) }
 }
 
-/// Starts a program and lets it go. A thread waits for it, because a child that is dropped without a wait stays a zombie until
-/// Crest exits: every link or folder opened would leave one.
-#[cfg_attr(windows, allow(dead_code))]
-pub(crate) fn spawn_and_reap(mut command: std::process::Command) -> std::io::Result<()> {
-    let mut child = command.spawn()?;
-    std::thread::spawn(move || {
-        let _ = child.wait();
-    });
-    Ok(())
-}
-
-/// Opens files and folders: Explorer on Windows, by its full path, since a bare "explorer" is looked up next
-/// to crest.exe first, and a portable copy's folder may be one other users can write to. `open` on a Mac, `xdg-open` on Linux (where
-/// `open` is a different program: the virtual-terminal tool).
+/// Opens files and folders with Explorer, by its full path, since a bare "explorer" is looked up next to the app's exe first,
+/// and a portable copy's folder may be one other users can write to.
 pub(crate) fn opener() -> std::process::Command {
-    if cfg!(windows) {
-        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-        std::process::Command::new(std::path::Path::new(&root).join("explorer.exe"))
-    } else if cfg!(target_os = "macos") {
-        std::process::Command::new("open")
-    } else {
-        let mut open = std::process::Command::new("xdg-open");
-        #[cfg(target_os = "linux")]
-        linux::own_environment_out(&mut open);
-        open
-    }
+    let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+    std::process::Command::new(std::path::Path::new(&root).join("explorer.exe"))
 }
 
 /// For main.rs: elevated "Unlock FPS" call (see fps::fps_unlock).
-#[cfg(windows)]
 pub fn fps_elevated_unlock(sid: &str) -> i32 {
     fps::elevated_unlock(sid)
 }
 
 /// For main.rs: the process that puts the Windows volume and brightness indicator back after Crest (see osd.rs).
-#[cfg(windows)]
 pub fn osd_guard(pid: &str) -> i32 {
     osd::guard(pid)
 }
 
 /// For main.rs: the installer and the uninstaller put the Windows volume and brightness indicator back before they close Crest and its guard (see osd.rs).
-#[cfg(windows)]
 pub fn restore_osd() {
     osd::restore()
 }
 
 /// For main.rs: the process that gives Windows' taskbar back after Crest (see taskbar/explorer.rs).
-#[cfg(windows)]
 pub fn taskbar_guard(pid: &str) -> i32 {
     taskbar::explorer::guard(pid)
 }
 
 /// For main.rs: the uninstaller gives Windows' taskbar back before it closes Crest and its guard (see taskbar/explorer.rs).
-#[cfg(windows)]
 pub fn restore_taskbar() {
     taskbar::explorer::restore();
     taskbar::explorer::give_back_notch();
@@ -353,7 +252,6 @@ pub fn restore_taskbar() {
 }
 
 /// For main.rs: the uninstaller gives back the Windows banners Crest turned off (see banners.rs).
-#[cfg(windows)]
 pub fn restore_banners() {
     banners::restore()
 }
@@ -365,7 +263,6 @@ pub fn run() {
         .device_event_filter(tauri::DeviceEventFilter::Always)
         // A second launch doesn't open a second notch; it opens the settings of this one, or hands over its crest:// link.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _| {
-            #[cfg(windows)]
             if pomelo_engine::link::handle(app, _args) {
                 return;
             }
@@ -377,11 +274,8 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         // Updates: signed installers from GitHub, only on click in the settings.
         .plugin(tauri_plugin_updater::Builder::new().build());
-    #[cfg(all(windows, not(feature = "store")))]
+    #[cfg(not(feature = "store"))]
     let builder = builder.plugin(tauri_plugin_deep_link::init());
-    #[cfg(target_os = "linux")]
-    let builder = builder.manage(linux::system::SystemState::default()).manage(linux::notices::NoticesState::default());
-    #[cfg(windows)]
     let builder = builder
         .manage(mixer::MixerState::default())
         .manage(system::SystemState::default())
@@ -389,7 +283,6 @@ pub fn run() {
         .manage(mirror::MirrorState::default())
         .manage(discord::DiscordState::default())
         .manage(vault::VaultState::default())
-        .manage(terminal::TerminalState::default())
         .manage(launcher::LauncherState::default())
         .manage(notices::NoticesState::default())
         .manage(capture::CaptureState::default());
@@ -405,16 +298,9 @@ pub fn run() {
         .manage(TrayItems::default())
         .manage(audio::AudioState::default())
         .manage(ai::AiState::default())
-        .manage(trading::TradingState::default())
+        .manage(rates::RatesState::default())
         .manage(usage::UsageState::default())
         .manage(display::DisplayState::default())
-        .manage(github::GithubState::default())
-        .manage(github::OverviewState::default())
-        .manage(stripe::SalesState::default())
-        .manage(stripe::PlansState::default())
-        .manage(cloudflare::ZoneStatsState::default())
-        .manage(cloudflare::WorkerStatsState::default())
-        .manage(leetcode::LeetcodeState::default())
         .manage(calendar::CalendarState::default())
         .manage(plugins::PluginsState::default())
         // Plugin pages, each only from its own folder (plugins.rs).
@@ -426,7 +312,6 @@ pub fn run() {
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
             hit_test::set_hit_rect,
-            hit_test::set_pet_rect,
             hit_test::set_pinned,
             hit_test::set_passthrough,
             hit_test::notch_pointer,
@@ -438,8 +323,10 @@ pub fn run() {
             media::media_control,
             media::media_pin,
             media::media_sources,
+            rates::rates_fetch,
+            rates::rates_coin,
+            rates::rates_stock,
             media::media_lyrics,
-            #[cfg(windows)]
             memory::memory_low,
             clipboard::clipboard_list,
             clipboard::clipboard_mode,
@@ -460,38 +347,22 @@ pub fn run() {
             ai::ai_cancel,
             secrets::secret_set,
             secrets::secret_has,
-            trading::portfolio_fetch,
-            trading::portfolio_prices,
-            trading::portfolio_coin,
-            trading::portfolio_stock,
-            trading::portfolio_record,
-            trading::portfolio_forget,
             usage::usage_fetch,
             usage::usage_tokens,
-            #[cfg(windows)]
             system::system_stats,
-            #[cfg(windows)]
             resources::resources_now,
-            #[cfg(windows)]
             sysevents::status_seed,
-            #[cfg(windows)]
             sysevents::status_configure,
-            #[cfg(windows)]
             sysevents::status_bar,
-            #[cfg(windows)]
             system::system_icon,
-            #[cfg(windows)]
             system::system_ipconfig,
-            #[cfg(windows)]
             system::system_battery_report,
             convert::convert_probe,
             convert::reveal_file,
             convert::open_path,
             convert::copy_files,
             convert::file_preview,
-            #[cfg(windows)]
             file_search::search_files,
-            #[cfg(windows)]
             file_search::search_file_thumb,
             downloads::downloads_configure,
             display::display_monitors,
@@ -503,156 +374,48 @@ pub fn run() {
             display::display_alert,
             display::display_island,
             display::display_apps,
-            #[cfg(windows)]
             mirror::display_cursor_monitor,
-            #[cfg(windows)]
             mirror::mirror_picture,
-            #[cfg(windows)]
             mirror::mirror_picture_set,
             shell::hotkeys_apply,
             shell::crash_log,
-            #[cfg(windows)]
             fps::gaming_fps,
-            #[cfg(windows)]
             fps::fps_unlock,
-            #[cfg(windows)]
             controls::volume_get,
-            #[cfg(windows)]
             controls::volume_set,
-            #[cfg(windows)]
             controls::audio_outputs,
-            #[cfg(windows)]
             controls::audio_set_output,
-            #[cfg(windows)]
             mixer::mixer_list,
-            #[cfg(windows)]
             mixer::mixer_set,
-            #[cfg(windows)]
             mixer::media_open_source,
-            #[cfg(target_os = "linux")]
-            linux::mixer::mixer_list,
-            #[cfg(target_os = "linux")]
-            linux::mixer::mixer_set,
-            #[cfg(target_os = "linux")]
-            linux::controls::volume_get,
-            #[cfg(target_os = "linux")]
-            linux::controls::volume_set,
-            #[cfg(target_os = "linux")]
-            linux::controls::audio_outputs,
-            #[cfg(target_os = "linux")]
-            linux::controls::audio_set_output,
-            #[cfg(target_os = "linux")]
-            linux::controls::brightness_get,
-            #[cfg(target_os = "linux")]
-            linux::controls::brightness_set,
-            #[cfg(target_os = "linux")]
-            linux::controls::keep_awake_set,
-            #[cfg(target_os = "linux")]
-            linux::controls::focus_get,
-            #[cfg(target_os = "linux")]
-            linux::controls::focus_set,
-            #[cfg(target_os = "linux")]
-            linux::quick::quick_get,
-            #[cfg(target_os = "linux")]
-            linux::quick::quick_radio,
-            #[cfg(target_os = "linux")]
-            linux::quick::quick_dark,
-            #[cfg(target_os = "linux")]
-            linux::quick::quick_power,
-            #[cfg(target_os = "linux")]
-            linux::system::system_stats,
-            #[cfg(target_os = "linux")]
-            linux::system::system_icon,
-            #[cfg(target_os = "linux")]
-            linux::notices::notices_configure,
-            #[cfg(target_os = "linux")]
-            linux::notices::notices_status,
-            #[cfg(target_os = "linux")]
-            linux::notices::notices_request_access,
-            #[cfg(target_os = "linux")]
-            linux::notices::notices_remove_windows,
-            #[cfg(target_os = "linux")]
-            linux::notices::notices_open_app,
-            #[cfg(target_os = "linux")]
-            linux::notices::notices_answer,
-            #[cfg(target_os = "linux")]
-            linux::notices::notices_copy_code,
-            #[cfg(target_os = "linux")]
-            linux::capture::colour_pick,
-            #[cfg(target_os = "linux")]
-            linux::capture::capture_sources,
-            #[cfg(target_os = "linux")]
-            linux::capture::capture_shot,
-            #[cfg(target_os = "linux")]
-            linux::capture::capture_state,
-            #[cfg(target_os = "linux")]
-            linux::capture::capture_start,
-            #[cfg(target_os = "linux")]
-            linux::capture::capture_pause,
-            #[cfg(target_os = "linux")]
-            linux::capture::capture_stop,
-            #[cfg(target_os = "linux")]
-            linux::capture::capture_list,
-            #[cfg(target_os = "linux")]
-            linux::capture::capture_details,
-            #[cfg(target_os = "linux")]
-            linux::capture::capture_delete,
             tray_texts,
-            #[cfg(windows)]
             controls::focus_get,
-            #[cfg(windows)]
             controls::focus_set,
-            #[cfg(windows)]
             power::keep_awake_set,
-            #[cfg(windows)]
             power::power_plans,
-            #[cfg(windows)]
             power::power_plan_set,
-            #[cfg(windows)]
             privacy::privacy_state,
-            #[cfg(windows)]
             discord::discord_configure,
-            #[cfg(windows)]
             discord::discord_action,
-            #[cfg(windows)]
             discord::discord_state,
-            #[cfg(windows)]
             vault::vault_status,
-            #[cfg(windows)]
             vault::vault_setup,
-            #[cfg(windows)]
             vault::vault_unlock,
-            #[cfg(windows)]
             vault::vault_lock,
-            #[cfg(windows)]
             vault::vault_save_password,
-            #[cfg(windows)]
             vault::vault_add_totp,
-            #[cfg(windows)]
             vault::vault_delete,
-            #[cfg(windows)]
             vault::vault_reveal,
-            #[cfg(windows)]
             vault::vault_copy,
-            #[cfg(windows)]
             vault::vault_copy_text,
-            #[cfg(windows)]
             vault::vault_codes,
-            #[cfg(windows)]
             vault::vault_options,
-            #[cfg(windows)]
             vault::vault_change_pin,
-            #[cfg(windows)]
             vault::vault_reset,
-            #[cfg(windows)]
             vault::vault_scan,
-            #[cfg(windows)]
             vault::vault_hello_supported,
-            #[cfg(windows)]
             vault::vault_hello_unlock,
-            #[cfg(windows)]
             vault::vault_hello_enable,
-            #[cfg(windows)]
             vault::vault_hello_disable,
             autostart_get,
             autostart_set,
@@ -665,82 +428,29 @@ pub fn run() {
             web_search,
             browser_search::web_search_browser,
             open_bug_report,
-            #[cfg(windows)]
             brightness::brightness_get,
-            #[cfg(windows)]
             brightness::brightness_set,
-            #[cfg(target_os = "macos")]
-            macos::brightness::brightness_get,
-            #[cfg(target_os = "macos")]
-            macos::brightness::brightness_set,
-            #[cfg(windows)]
             quick::quick_get,
-            #[cfg(windows)]
             quick::quick_radio,
-            #[cfg(windows)]
             quick::quick_dark,
-            #[cfg(windows)]
             quick::quick_night_light,
-            #[cfg(windows)]
             quick::quick_power,
-            #[cfg(target_os = "macos")]
-            macos::quick::quick_get,
-            #[cfg(target_os = "macos")]
-            macos::quick::quick_radio,
-            #[cfg(target_os = "macos")]
-            macos::quick::quick_dark,
-            #[cfg(target_os = "macos")]
-            macos::quick::quick_power,
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            native::memory_low,
-            #[cfg(target_os = "macos")]
-            native::status_configure,
-            #[cfg(target_os = "macos")]
-            native::privacy_state,
-            #[cfg(target_os = "linux")]
-            linux::status::status_configure,
-            #[cfg(target_os = "linux")]
-            linux::status::privacy_state,
-            #[cfg(target_os = "linux")]
-            linux::status::status_seed,
             translate::translate_status,
             translate::translate_download,
             translate::translate_remove,
             translate::translate_file,
-            #[cfg(windows)]
             pomelo_engine::files_engine_status,
-            #[cfg(windows)]
             pomelo_engine::files_engine_download,
-            #[cfg(windows)]
             pomelo_engine::files_engine_remove,
-            #[cfg(windows)]
             pomelo_engine::files_catalog,
-            #[cfg(windows)]
             pomelo_engine::files_run,
-            #[cfg(windows)]
             pomelo_engine::files_cancel,
-            #[cfg(windows)]
             pomelo_engine::files_license,
-            #[cfg(windows)]
             pomelo_engine::files_pick_folder,
-            #[cfg(windows)]
             pomelo_engine::files_buy,
-            #[cfg(windows)]
             pomelo_engine::files_engine_download_cancel,
-            #[cfg(windows)]
             pomelo_engine::files_page,
-            #[cfg(windows)]
             pomelo_engine::link::files_link_key,
-            #[cfg(windows)]
-            pomelo_engine::wheel::pomelo_wheel_set,
-            #[cfg(windows)]
-            pomelo_engine::wheel::pomelo_wheel_state,
-            #[cfg(windows)]
-            pomelo_engine::wheel::pomelo_wheel_open,
-            #[cfg(windows)]
-            pomelo_engine::wheel::pomelo_store_installed,
-            #[cfg(windows)]
-            pomelo_engine::wheel::pomelo_settings,
             phone_share::phone_share_start,
             phone_share::phone_share_stop,
             timer_window::timer_window_open,
@@ -752,205 +462,98 @@ pub fn run() {
             settings_window::settings_window_glass,
             settings_window::settings_window_glassy,
             shell::notch_open,
-            #[cfg(windows)]
             banners::notices_banners,
-            #[cfg(windows)]
             banners::notices_sounds,
-            #[cfg(windows)]
             notice_sound::notices_sound_pick,
-            #[cfg(windows)]
             notice_sound::notices_sound_read,
-            #[cfg(windows)]
             shelf::shelf_drag_out,
-            #[cfg(windows)]
             shelf::shelf_clipboard_text,
-            #[cfg(windows)]
-            terminal::terminal_info,
-            #[cfg(windows)]
-            terminal::terminal_start,
-            #[cfg(windows)]
-            terminal::terminal_write,
-            #[cfg(windows)]
-            terminal::terminal_resize,
-            #[cfg(windows)]
-            terminal::terminal_kill,
-            #[cfg(windows)]
-            terminal::terminal_clipboard_text,
             themes::themes_folder,
             themes::themes_read,
             themes::themes_write,
             accent::system_accent,
-            #[cfg(windows)]
             launcher::launcher_apps,
-            #[cfg(windows)]
             launcher::launcher_icons,
-            #[cfg(windows)]
             launcher::launcher_open,
-            #[cfg(windows)]
             launcher::launcher_actions,
-            #[cfg(windows)]
             launcher::launcher_action,
-            #[cfg(windows)]
             launcher::launcher_shortcuts,
-            #[cfg(windows)]
             taskbar::bar::taskbar_apply,
-            #[cfg(windows)]
             taskbar::bar::taskbar_hit_rects,
-            #[cfg(windows)]
             taskbar::bar::taskbar_slid,
-            #[cfg(windows)]
             taskbar::tasks::taskbar_windows,
-            #[cfg(windows)]
             taskbar::tasks::taskbar_window,
-            #[cfg(windows)]
             taskbar::tasks::taskbar_icons,
-            #[cfg(windows)]
             taskbar::jumplist::taskbar_jump_list,
-            #[cfg(windows)]
             taskbar::jumplist::taskbar_jump_open,
-            #[cfg(windows)]
             taskbar::jumplist::taskbar_recent,
-            #[cfg(windows)]
             taskbar::recycle::taskbar_recycle,
-            #[cfg(windows)]
             taskbar::recycle::taskbar_recycle_do,
-            #[cfg(windows)]
             taskbar::disks::taskbar_disks,
-            #[cfg(windows)]
             taskbar::disks::taskbar_disk_open,
-            #[cfg(windows)]
             taskbar::disks::taskbar_disk_scan,
-            #[cfg(windows)]
             taskbar::disks::taskbar_disk_scan_stop,
-            #[cfg(windows)]
             taskbar::disks::taskbar_eject,
-            #[cfg(windows)]
             taskbar::toggles::taskbar_desktop_icons,
-            #[cfg(windows)]
             taskbar::toggles::taskbar_desktop_icons_set,
-            #[cfg(windows)]
             taskbar::toggles::taskbar_hotspot,
-            #[cfg(windows)]
             taskbar::toggles::taskbar_hotspot_set,
-            #[cfg(windows)]
             taskbar::toggles::taskbar_toggles,
-            #[cfg(windows)]
             taskbar::toggles::taskbar_airplane_set,
-            #[cfg(windows)]
             taskbar::toggles::taskbar_night_set,
-            #[cfg(windows)]
             taskbar::toggles::taskbar_dnd_set,
-            #[cfg(windows)]
             taskbar::tasks::taskbar_all_desktops,
-            #[cfg(windows)]
             taskbar::tasks::taskbar_end_task,
-            #[cfg(windows)]
             taskbar::tasks::taskbar_window_menu,
-            #[cfg(windows)]
             taskbar::tasks::taskbar_arrange,
-            #[cfg(windows)]
             taskbar::tasks::taskbar_window_order,
-            #[cfg(windows)]
             taskbar::tasks::taskbar_release,
-            #[cfg(windows)]
             taskbar::bar::taskbar_focus,
-            #[cfg(windows)]
             taskbar::keys::taskbar_keys,
             taskbar::winkey::taskbar_start_key,
             taskbar::startpins::taskbar_start_import,
-            #[cfg(windows)]
             taskbar::keys::taskbar_keys_status,
-            #[cfg(windows)]
             taskbar::start::taskbar_shell,
             taskbar::start::taskbar_user,
-            #[cfg(windows)]
             taskbar::preview::taskbar_preview,
-            #[cfg(windows)]
             taskbar::genie::buttons::taskbar_buttons,
-            #[cfg(windows)]
             taskbar::genie::taskbar_window_animation,
-            #[cfg(windows)]
             taskbar::panel::taskbar_panel,
-            #[cfg(windows)]
             taskbar::panel::taskbar_ask,
-            #[cfg(windows)]
             taskbar::widgets::taskbar_hello,
-            #[cfg(windows)]
             taskbar::widgets::taskbar_calendar,
-            #[cfg(windows)]
             taskbar::widgets::taskbar_settings,
-            #[cfg(windows)]
             taskbar::wifi::taskbar_wifi_scan,
-            #[cfg(windows)]
             taskbar::wifi::taskbar_wifi_allow,
-            #[cfg(windows)]
             taskbar::wifi::taskbar_wifi_focus,
-            #[cfg(windows)]
             taskbar::wifi::taskbar_wifi_connect,
-            #[cfg(windows)]
             taskbar::wifi::taskbar_wifi_disconnect,
-            #[cfg(windows)]
             taskbar::wifi::taskbar_wifi_cancel,
-            #[cfg(windows)]
             taskbar::bluetooth::taskbar_bt_devices,
-            #[cfg(windows)]
             taskbar::bluetooth::taskbar_battery_devices,
-            #[cfg(windows)]
             taskbar::pins::taskbar_import_pins,
-            #[cfg(windows)]
             taskbar::pins::taskbar_windows_pins,
-            #[cfg(windows)]
             taskbar::ownpins::taskbar_pin_window,
-            #[cfg(windows)]
             taskbar::ownpins::taskbar_launch_window,
-            #[cfg(windows)]
             taskbar::ownpins::taskbar_reveal,
-            #[cfg(windows)]
             taskbar::ownpins::taskbar_own_pins_keep,
-            #[cfg(windows)]
             taskbar::ownpins::launcher_add_file,
-            #[cfg(windows)]
             taskbar::front::taskbar_auto_hide,
-            #[cfg(windows)]
             taskbar::front::taskbar_front,
-            #[cfg(windows)]
             taskbar::front::taskbar_slide_blocked,
-            #[cfg(windows)]
             taskbar::reserve::taskbar_reserve_reachable,
-            #[cfg(windows)]
             taskbar::tray::taskbar_tray_on,
-            #[cfg(windows)]
             taskbar::tray::taskbar_tray,
-            #[cfg(windows)]
             taskbar::tray::taskbar_tray_images,
-            #[cfg(windows)]
             taskbar::tray::taskbar_tray_click,
-            #[cfg(windows)]
             taskbar::taskband::taskbar_decor,
-            #[cfg(windows)]
             taskbar::taskband::taskbar_decor_images,
-            #[cfg(windows)]
             taskbar::badges::taskbar_badges,
-            #[cfg(windows)]
             taskbar::input::taskbar_input,
-            #[cfg(windows)]
             taskbar::tasks::taskbar_app_volume,
-            #[cfg(windows)]
             taskbar::screens::taskbar_spread,
             taskbar::screens::taskbar_screens,
-            github::github_contributions,
-            github::github_overview,
             map_tiles::map_tile,
-            github::github_open_profile,
-            stripe::stripe_sales,
-            stripe::stripe_plans,
-            stripe::stripe_open_dashboard,
-            cloudflare::cloudflare_zones,
-            cloudflare::cloudflare_zone_stats,
-            cloudflare::cloudflare_workers,
-            cloudflare::cloudflare_open_dashboard,
-            leetcode::leetcode_stats,
-            leetcode::leetcode_open_profile,
             calendar::calendar_fetch,
             calendar::calendar_open_link,
             lyrics::lyrics_fetch,
@@ -958,21 +561,13 @@ pub fn run() {
             romanize::lyrics_dict_status,
             romanize::lyrics_dict_download,
             romanize::lyrics_dict_remove,
-            #[cfg(windows)]
             notices::notices_configure,
-            #[cfg(windows)]
             notices::notices_status,
-            #[cfg(windows)]
             notices::notices_request_access,
-            #[cfg(windows)]
             notices::notices_answer,
-            #[cfg(windows)]
             notices::notices_remove_windows,
-            #[cfg(windows)]
             notices::notices_open_app,
-            #[cfg(windows)]
             notices::notices_icon,
-            #[cfg(windows)]
             notices::notices_copy_code,
             backup::backup_save,
             backup::backup_open,
@@ -987,55 +582,24 @@ pub fn run() {
             portable::portable_info,
             portable::portable_check,
             portable::portable_install,
-            ports::ports_list,
-            ports::ports_end,
-            ports::ports_open,
-            #[cfg(windows)]
             capture::capture_sources,
-            #[cfg(windows)]
             capture::capture_shot,
-            #[cfg(windows)]
             capture::capture_latest_shot,
-            #[cfg(windows)]
             capture::capture_state,
-            #[cfg(windows)]
             capture::capture_start,
-            #[cfg(windows)]
             capture::capture_pause,
-            #[cfg(windows)]
             capture::capture_stop,
-            #[cfg(windows)]
             capture::capture_list,
-            #[cfg(windows)]
             capture::capture_details,
-            #[cfg(windows)]
             capture::capture_delete,
-            #[cfg(windows)]
             capture::find::find_scan,
-            #[cfg(windows)]
             capture::find::find_highlight,
-            #[cfg(windows)]
             capture::eyedropper::colour_pick,
-            #[cfg(windows)]
             capture::backdrop::glass_backdrop,
-            #[cfg(windows)]
             capture::glass_live::glass_live_supported,
-            #[cfg(windows)]
             capture::glass_live::glass_live_exclude,
-            #[cfg(windows)]
             capture::glass_live::glass_live_start,
-            #[cfg(windows)]
             capture::glass_live::glass_live_stop,
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            native::glass_live_supported,
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            native::glass_live_exclude,
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            native::glass_live_start,
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            native::glass_live_stop,
-            #[cfg(target_os = "macos")]
-            macos::colour::colour_pick,
             wallpaper::wallpaper_backdrop,
             wallpaper::wallpaper_current,
             wallpaper::wallpaper_list,
@@ -1047,7 +611,6 @@ pub fn run() {
             wallpaper::wallpaper_pack_remove,
             wallpaper_live::wallpaper_live_apply,
             wallpaper_live::wallpaper_live_failed,
-            agents::agents_list,
             mic::mic_mute,
             sharing::sharing_hide,
             ];
@@ -1065,13 +628,11 @@ pub fn run() {
                 match close_action(window.label()) {
                     CloseAction::Quit => {
                         api.prevent_close();
-                        #[cfg(windows)]
                         on_exit(window.app_handle());
                         window.app_handle().exit(0);
                         // A close of every window (taskkill without /F) can destroy tao's hidden event target after the exit
                         // request was posted to it, and RunEvent::Exit never comes. on_exit already gave everything back, so end
                         // the process if the orderly exit has not, later than a recording's stop can take there (up to 10 s).
-                        #[cfg(windows)]
                         std::thread::spawn(|| {
                             std::thread::sleep(std::time::Duration::from_secs(15));
                             std::process::exit(0);
@@ -1083,73 +644,36 @@ pub fn run() {
             }
         })
         .setup(move |app| {
-            // A menu bar app: no Dock icon, like skipTaskbar on Windows.
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             shell::init(app);
             let window = portable::create_window(app)?;
             // Setup runs on the main thread, so this is in place before the first show.
-            #[cfg(windows)]
-            {
-                display::keep_out_of_alt_tab(&window);
-                display::keep_below(&window);
-            }
+            display::keep_out_of_alt_tab(&window);
+            display::keep_below(&window);
             display::place(&window, &app.state::<display::DisplayState>())?;
-            // Before show(): a window that is shown first takes the keyboard, and then has to be unmapped to give it up.
-            #[cfg(target_os = "linux")]
-            linux::refuse_keyboard(&window);
-            // Before show(): the window manager reads the type when the window is mapped.
-            #[cfg(target_os = "linux")]
-            linux::apply_window_hints(&window);
             window.show()?;
-            // On every workspace, like the Mac's CanJoinAllSpaces.
-            #[cfg(target_os = "linux")]
-            window.set_visible_on_all_workspaces(true)?;
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            native::raise(&window);
             // Only after show(): this fails on a window that was never shown.
-            #[cfg(not(target_os = "linux"))]
             window.set_ignore_cursor_events(true)?;
-            // Nothing takes the pointer until the page reports its zone (linux/input.rs).
-            #[cfg(target_os = "linux")]
-            {
-                linux::input::install(&window);
-                linux::clipboard::install();
-                linux::camera::install(&window);
-                linux::input::apply(&window, Some(Vec::new()));
-            }
-            #[cfg(windows)]
             drop::install(&window);
-            #[cfg(windows)]
             camera::install(&window);
-            #[cfg(not(target_os = "linux"))]
             hit_test::spawn(app.handle().clone(), window.clone());
             // Started by a crest:// link.
-            #[cfg(windows)]
             pomelo_engine::link::handle(app.handle(), std::env::args().skip(1));
-            #[cfg(windows)]
             display::spawn(app.handle().clone(), window);
             mirror::spawn(app.handle().clone());
             media::spawn(app.handle().clone());
             clipboard::spawn(app.handle().clone());
             audio::spawn(app.handle().clone(), &app.state::<audio::AudioState>());
-            #[cfg(windows)]
             sysevents::spawn(app.handle().clone());
-            #[cfg(windows)]
             brightness::spawn(app.handle().clone());
             accent::watch(app.handle().clone());
             // A run that ended without restoring the Windows indicator (and whose guard was ended with it) is cleaned up here.
-            #[cfg(windows)]
             osd::restore();
             // The same for Windows' taskbar, on its own thread (SHAppBarMessage waits on Explorer); it never runs after the
             // bar's first hide, which runs it first when it comes earlier.
-            #[cfg(windows)]
             std::thread::spawn(taskbar::explorer::restore_at_start);
             // Keep room for the notch (#63); its first round also removes the strips a run that ended without it left.
-            #[cfg(windows)]
             notch_strip::start();
             // The bar's own pins, for a launch or the settings window's icons while the bar is off.
-            #[cfg(windows)]
             taskbar::ownpins::load(app.handle());
 
             enable_autostart_once(app.handle());
@@ -1162,13 +686,7 @@ pub fn run() {
             // tao turns WM_ENDSESSION(TRUE) into RunEvent::Exit, so this also runs at sign-out, Store updates and the installer's
             // Restart Manager close.
             if let tauri::RunEvent::Exit = event {
-                #[cfg(windows)]
                 on_exit(app);
-                #[cfg(not(windows))]
-                {
-                    screentime::stop();
-                    usage::save_tokens(app);
-                }
             }
         });
 }
@@ -1176,7 +694,6 @@ pub fn run() {
 /// What Crest gives back as it quits (`RunEvent::Exit`). The notch's close runs it before it asks for the exit, which travels
 /// through tao's hidden window: a close sent to every window of the process (taskkill without /F) destroys that one too, and
 /// the exit with it. A second run finds nothing left to do.
-#[cfg(windows)]
 fn on_exit(app: &AppHandle) {
     // First, before a recording's finish can wait 5 s.
     taskbar::shutdown();
@@ -1202,7 +719,6 @@ struct FocusState(Mutex<isize>);
 
 /// Opened via shortcut → take focus (for Esc/typing).
 /// Closed → give focus back to the previous app, otherwise typing goes nowhere.
-#[cfg(windows)]
 #[tauri::command]
 fn keyboard_focus(focus: bool, window: WebviewWindow, state: State<'_, FocusState>) {
     let Ok(own) = window.hwnd() else { return };
@@ -1225,66 +741,12 @@ fn keyboard_focus(focus: bool, window: WebviewWindow, state: State<'_, FocusStat
     display::closed(window.app_handle());
 }
 
-/// The same on a Mac, with the frontmost app's process id in place of the foreground window.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-#[tauri::command]
-fn keyboard_focus(focus: bool, window: WebviewWindow, state: State<'_, FocusState>) {
-    let own = std::process::id() as isize;
-    let foreground = native::frontmost_pid() as isize;
-    let mut previous = state.0.lock().unwrap();
-
-    if focus {
-        if foreground != own {
-            *previous = foreground;
-        } else if settings_window::focused() {
-            *previous = SETTINGS_KEYBOARD;
-        }
-        #[cfg(target_os = "linux")]
-        linux::take_keyboard(&window);
-        let _ = window.set_focus();
-        return;
-    }
-    #[cfg(target_os = "linux")]
-    if linux::give_keyboard_back(&window) {
-        // Mapped again, the window is where the compositor chose: back to its place, on every workspace, on top.
-        let _ = display::place(&window, &window.app_handle().state::<display::DisplayState>());
-        let _ = window.set_visible_on_all_workspaces(true);
-        native::raise(&window);
-    }
-    if foreground == own {
-        match std::mem::take(&mut *previous) {
-            0 => {}
-            SETTINGS_KEYBOARD => {
-                if let Some(settings) = window.get_webview_window("settings") {
-                    let _ = settings.set_focus();
-                }
-            }
-            pid => {
-                native::activate_pid(pid as i32);
-            }
-        }
-    }
-    display::closed(window.app_handle());
-}
-
-/// On a Mac, FocusState's value when Crest's own settings window had the keyboard (a process id cannot name a window).
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-const SETTINGS_KEYBOARD: isize = -1;
-
 /// A paste from the clipboard history (clipboard.rs): gives the keyboard back to the app that had it before the notch
 /// opened, as closing the notch does. Returns that app's window, or None when there is none (0, or closed since).
-#[cfg(windows)]
 pub(crate) fn return_keyboard(app: &AppHandle) -> Option<isize> {
     let previous = std::mem::take(&mut *app.state::<FocusState>().0.lock().unwrap());
     let window = HWND(previous as *mut _);
     (previous != 0 && unsafe { IsWindow(Some(window)) }.as_bool() && unsafe { SetForegroundWindow(window) }.as_bool()).then_some(previous)
-}
-
-/// The same on a Mac, with the app's process id.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-pub(crate) fn return_keyboard(app: &AppHandle) -> Option<isize> {
-    let previous = std::mem::take(&mut *app.state::<FocusState>().0.lock().unwrap());
-    (previous > 0 && native::activate_pid(previous as i32)).then_some(previous)
 }
 
 /// The settings window opens: the notch closing behind it must not give the keyboard to the app it had before.
@@ -1292,11 +754,10 @@ pub(crate) fn forget_focus(app: &AppHandle) {
     *app.state::<FocusState>().0.lock().unwrap() = 0;
 }
 
-/// The pointer came onto the notch or the pet: a click there activates the window, so note the app it takes the keyboard
+/// The pointer came onto the notch: a click there activates the window, so note the app it takes the keyboard
 /// from; closing the notch gives it back (keyboard_focus) and a paste goes there. By process: `hwnd()` waits for the main
 /// thread, which the poll in hit_test.rs must not do. Crest's own settings window counts as an app here; the notch itself
 /// keeps the app noted before it.
-#[cfg(windows)]
 fn remember_foreground(window: &WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
     let foreground = unsafe { GetForegroundWindow() };
@@ -1304,19 +765,6 @@ fn remember_foreground(window: &WebviewWindow) {
     unsafe { GetWindowThreadProcessId(foreground, Some(&mut pid)) };
     if pid != 0 && (pid != std::process::id() || settings_window::focused()) {
         *window.state::<FocusState>().0.lock().unwrap() = foreground.0 as isize;
-    }
-}
-
-#[cfg_attr(target_os = "linux", allow(dead_code))]
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-fn remember_foreground(window: &WebviewWindow) {
-    let foreground = native::frontmost_pid() as isize;
-    let state = window.state::<FocusState>();
-    let mut previous = state.0.lock().unwrap();
-    if foreground != std::process::id() as isize {
-        *previous = foreground;
-    } else if settings_window::focused() {
-        *previous = SETTINGS_KEYBOARD;
     }
 }
 
@@ -1341,11 +789,10 @@ fn app_quit(app: AppHandle) {
     app.exit(0)
 }
 
-/// Which build runs: the Microsoft Store one leaves updates to the Store. `taskbar`: the build offers Crest's taskbar, every
-/// Windows build.
+/// Which build runs: the Microsoft Store one leaves updates to the Store.
 #[tauri::command]
 fn build_info() -> serde_json::Value {
-    serde_json::json!({ "store": cfg!(feature = "store"), "taskbar": cfg!(windows) })
+    serde_json::json!({ "store": cfg!(feature = "store") })
 }
 
 /// For Copy diagnostics (Settings, General): Windows edition and build, the architecture of this build and of the PC
@@ -1363,8 +810,30 @@ fn diagnostics_info(window: tauri::WebviewWindow) -> serde_json::Value {
     })
 }
 
+/// CurrentBuildNumber from the registry; GetVersionEx would report the manifest's version instead.
+pub(crate) fn windows_build() -> u32 {
+    use windows::core::w;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+    let mut buf = [0u16; 32];
+    let mut bytes = std::mem::size_of_val(&buf) as u32;
+    let found = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"),
+            w!("CurrentBuildNumber"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr().cast()),
+            Some(&mut bytes),
+        )
+    };
+    if found.is_err() {
+        return 0;
+    }
+    String::from_utf16_lossy(&buf[..bytes as usize / 2]).trim_end_matches('\0').parse().unwrap_or(0)
+}
+
 /// The PC's own architecture, which GetSystemInfo hides from an emulated process.
-#[cfg(windows)]
 pub(crate) fn native_machine() -> Option<&'static str> {
     use windows::Win32::System::SystemInformation::{IMAGE_FILE_MACHINE, IMAGE_FILE_MACHINE_AMD64, IMAGE_FILE_MACHINE_ARM64};
     use windows::Win32::System::Threading::{GetCurrentProcess, IsWow64Process2};
@@ -1375,12 +844,6 @@ pub(crate) fn native_machine() -> Option<&'static str> {
         IMAGE_FILE_MACHINE_ARM64 => Some("aarch64"),
         _ => Some("other"),
     }
-}
-
-/// Not read on a Mac yet (a Rosetta process would need sysctl.proc_translated).
-#[cfg(not(windows))]
-fn native_machine() -> Option<&'static str> {
-    None
 }
 
 /// Opens Limbar's repository on GitHub (Adaptaweb/limbar) in the default browser, where it can be starred or followed. The address
@@ -1433,16 +896,6 @@ fn enable_autostart_once(app: &AppHandle) {
     if portable::is_portable() || cfg!(feature = "store") {
         return;
     }
-    // The login item stores the running binary's path: one run from a dmg or Downloads would leave it dead after the move.
-    #[cfg(target_os = "macos")]
-    {
-        let home = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join("Applications"));
-        let installed = std::env::current_exe()
-            .is_ok_and(|p| p.starts_with("/Applications") || home.is_some_and(|h| p.starts_with(h)));
-        if !installed {
-            return;
-        }
-    }
     let Ok(dir) = crate::portable::app_data_dir(app) else { return };
     let marker = dir.join("autostart-initialized");
     if marker.exists() {
@@ -1486,7 +939,6 @@ fn tray_texts(texts: TrayTexts, app: AppHandle, state: State<'_, TrayItems>) {
 /// Dark tray menu to match the notch instead of the light default.
 /// uxtheme only exports this by ordinal: SetPreferredAppMode = 135, FlushMenuThemes = 136
 /// (Windows 10 1903+). If missing, the menu just stays light.
-#[cfg(windows)]
 fn dark_menus() {
     use windows::core::{w, PCSTR};
     use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
@@ -1507,7 +959,6 @@ fn dark_menus() {
 /// Without a taskbar entry, the tray is where you open, configure and quit.
 /// Left click opens the notch, right click shows the menu.
 fn build_tray(app: &App) -> tauri::Result<()> {
-    #[cfg(windows)]
     dark_menus();
     let enabled = startup::is_enabled(app.handle());
     // Open has its shortcut right-aligned via tab, like Windows menus.
@@ -1552,12 +1003,11 @@ fn build_tray(app: &App) -> tauri::Result<()> {
     Ok(())
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
     #[test]
-    fn every_windows_build_offers_the_taskbar_the_store_one_too() {
+    fn the_build_says_whether_it_is_the_stores() {
         let info = super::build_info();
-        assert_eq!(info["taskbar"], serde_json::json!(cfg!(windows)));
         assert_eq!(info["store"], serde_json::json!(cfg!(feature = "store")));
     }
 
@@ -1582,8 +1032,8 @@ mod tests {
     #[test]
     fn only_the_notch_reaches_every_command() {
         use super::command_allowed as ok;
-        assert!(ok("notch", "vault_reveal") && ok("notch", "terminal_write"));
-        assert!(ok("timer", "timer_window_close") && !ok("timer", "terminal_write") && !ok("timer", "open_path"));
+        assert!(ok("notch", "vault_reveal") && ok("notch", "secret_set"));
+        assert!(ok("timer", "timer_window_close") && !ok("timer", "open_path"));
         assert!(ok("mirror-1", "mirror_picture") && !ok("mirror-1", "vault_reveal"));
         assert!(!ok("plugin", "secret_set") && !ok("", "mirror_picture"));
         assert!(ok("settings", "secret_set") && ok("settings", "settings_window_section") && ok("settings", "notch_open"));
@@ -1605,29 +1055,23 @@ mod tests {
         assert!(!ok("settings", "taskbar_panel") && !ok("settings", "taskbar_ask") && !ok("timer", "taskbar_ask"));
         // The tools' code reads the installed translation pairs as it loads in the bar (offlineEngine.ts).
         assert!(ok("taskbar", "translate_status"));
-        // A click in the bar's Calendar, GitHub, LeetCode or Discord (join, the two profiles, mute, deafen, leave), and the tokens
+        // A click in the bar's Calendar or Discord (join, mute, deafen, leave), and the tokens
         // Usage reads from the local logs while a card that shows them is on screen.
-        assert!(ok("taskbar", "calendar_open_link") && ok("taskbar", "github_open_profile") && ok("taskbar", "leetcode_open_profile"));
+        assert!(ok("taskbar", "calendar_open_link"));
         assert!(ok("taskbar", "discord_action") && ok("taskbar", "usage_tokens"));
         // What those tools show is fetched by the notch alone; the bar's Refresh and Retry ask it (taskbar_ask).
-        assert!(!ok("taskbar", "usage_fetch") && !ok("taskbar", "github_contributions") && !ok("taskbar", "github_overview") && !ok("taskbar", "leetcode_stats"));
-        // The Revenue and Cloudflare widgets: the bar opens their dashboards, the notch alone reads the accounts.
-        assert!(ok("taskbar", "stripe_open_dashboard") && ok("taskbar", "cloudflare_open_dashboard"));
+        assert!(!ok("taskbar", "usage_fetch"));
         // The rain map in a bar's Weather reads its own tiles; the settings window shows no map.
         assert!(ok("taskbar", "map_tile") && ok("taskbar-1", "map_tile") && ok("notch", "map_tile"));
-        assert!(["stripe_sales", "stripe_plans", "cloudflare_zones", "cloudflare_zone_stats", "cloudflare_workers"].iter().all(|c| !ok("taskbar", c) && !ok("taskbar-1", c) && ok("notch", c)));
         assert!(!ok("taskbar", "calendar_fetch") && !ok("taskbar", "discord_state"));
-        // Usage's renew runs in the notch's terminal: the bar never starts or types into a shell.
-        assert!(!ok("taskbar", "terminal_info") && !ok("taskbar", "terminal_start") && !ok("taskbar", "terminal_write") && !ok("taskbar", "terminal_kill"));
         // A click on a row of the bar's Notices opens its app or copies its code. Deleting one or all asks the notch (taskbar_ask),
         // which holds the history and takes the notices out of Windows' notification centre too.
         assert!(ok("taskbar", "notices_open_app") && ok("taskbar", "notices_copy_code") && !ok("taskbar", "notices_remove_windows"));
         // The detached timer window is the notch's: the bar's Timer shows no button for it.
         assert!(!ok("taskbar", "timer_window_open") && !ok("taskbar", "timer_window_close"));
         // The bar's Hardware reads the power plans as it opens and switches them, asks a process row's icon, shows a process in
-        // Explorer, and its ports sheet lists the ports, opens one in the browser and ends the process on one.
+        // Explorer.
         assert!(ok("taskbar", "power_plans") && ok("taskbar", "power_plan_set") && ok("taskbar", "system_icon") && ok("taskbar", "reveal_file"));
-        assert!(ok("taskbar", "ports_list") && ok("taskbar", "ports_open") && ok("taskbar", "ports_end"));
         // A click on its local IP opens ipconfig in a Command Prompt, one on the battery's health opens Windows' battery report.
         assert!(ok("taskbar", "system_ipconfig") && ok("taskbar", "system_battery_report"));
         // Its readings come from the notch alone: each call measures the CPU since the one before, and a call without the process
@@ -1657,17 +1101,15 @@ mod tests {
         assert!(ok("taskbar", "quick_dark") && ok("taskbar", "mic_mute") && ok("taskbar", "quick_power") && ok("taskbar", "web_search"));
         assert!(ok("notch", "quick_night_light") && ok("taskbar", "quick_night_light") && !ok("settings", "quick_night_light"));
         // The bar's Converter and Calculator read the public reference rates themselves; the crypto widget's coin is the notch's.
-        assert!(ok("taskbar", "portfolio_prices") && ok("taskbar-1", "portfolio_prices"));
-        assert!(!ok("taskbar", "portfolio_coin") && ok("notch", "portfolio_coin"));
-        assert!(!ok("taskbar", "portfolio_stock") && ok("notch", "portfolio_stock"));
-        // The bar's Depot asks which keys are stored, reads the accounts with them and records its history, as the notch's does. It
-        // never stores, reads or forgets a key: that is the settings' (secret_set, portfolio_forget), and the Vault's secrets stay
-        // the notch's alone.
-        assert!(ok("taskbar", "secret_has") && ok("taskbar", "portfolio_fetch") && ok("taskbar", "portfolio_record") && ok("taskbar-1", "portfolio_fetch"));
-        assert!(!ok("taskbar", "secret_set") && !ok("taskbar", "portfolio_forget") && !ok("taskbar", "secret_get"));
-        assert!(super::TASKBAR_ALLOWED.iter().all(|c| !c.starts_with("vault_") && !c.starts_with("terminal_")));
-        // The bar's Agents lists the sessions, its Colour picks from the screen with the bar's window as the loupe's owner.
-        assert!(ok("taskbar", "agents_list") && ok("taskbar", "colour_pick"));
+        assert!(ok("taskbar", "rates_fetch") && ok("taskbar-1", "rates_fetch"));
+        assert!(!ok("taskbar", "rates_coin") && ok("notch", "rates_coin"));
+        assert!(!ok("taskbar", "rates_stock") && ok("notch", "rates_stock"));
+        // The bar asks whether Ask has a key; it never stores or reads one, and the Vault's secrets stay the notch's alone.
+        assert!(ok("taskbar", "secret_has"));
+        assert!(!ok("taskbar", "secret_set") && !ok("taskbar", "secret_get"));
+        assert!(super::TASKBAR_ALLOWED.iter().all(|c| !c.starts_with("vault_")));
+        // The bar's Colour picks from the screen with the bar's window as the loupe's owner.
+        assert!(ok("taskbar", "colour_pick"));
         // Its Clipboard reads the history, copies, pastes and deletes from it; what the history records stays the notch's to set.
         assert!(["clipboard_list", "clipboard_copy", "clipboard_paste", "clipboard_preview", "clipboard_text", "clipboard_delete", "clipboard_clear", "clipboard_pin", "clipboard_find", "clipboard_read", "clipboard_open_qr"].iter().all(|c| ok("taskbar", c)));
         assert!(!ok("taskbar", "clipboard_mode"));
@@ -1790,15 +1232,5 @@ mod tests {
         // A plugin page or a website dropped as a link.
         assert!(!ok("http://crestplugin.localhost/hello/index.html"));
         assert!(!ok("https://example.com/") && !ok("file:///C:/Windows/") && !ok("http://tauri.localhost.example.com/"));
-    }
-
-    #[test]
-    fn the_window_animation_commands_exist_only_on_windows() {
-        // `mod taskbar` is Windows only: a handler entry without its cfg breaks the Mac and Linux builds.
-        let src = include_str!("lib.rs");
-        let lines: Vec<&str> = src.lines().map(str::trim).collect();
-        for (i, line) in lines.iter().enumerate().filter(|(_, l)| l.starts_with("taskbar::genie::")) {
-            assert_eq!(lines[i - 1], "#[cfg(windows)]", "{line}");
-        }
     }
 }

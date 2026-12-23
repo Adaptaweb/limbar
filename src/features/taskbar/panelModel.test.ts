@@ -4,10 +4,10 @@ import { BAR_TOOLS, PANEL_TOOLS, PASSWORD_ROW, QUICK_PAGE_SIZE, QUICK_SIZE, quic
 
 const tool = (id: string): PanelContent => ({ kind: "tool", tool: id });
 
-test("the thirteen widget tools open in the bar, and Wallpapers with the tools that run whole there", () => {
+test("the eleven widget tools open in the bar, and Wallpapers with the tools that run whole there", () => {
   for (const id of BAR_TOOLS) assert.equal(opensInBar(tool(id)), true, id);
-  for (const id of ["vault", "terminal", "settings"]) assert.equal(opensInBar(tool(id)), false, id);
-  assert.equal(BAR_TOOLS.length, 13);
+  for (const id of ["vault", "settings"]) assert.equal(opensInBar(tool(id)), false, id);
+  assert.equal(BAR_TOOLS.length, 11);
   assert.equal(BAR_TOOLS.at(-1), "screentime");
   assert.ok(PANEL_TOOLS.includes("wallpapers") && opensInBar(tool("wallpapers")));
 });
@@ -173,17 +173,17 @@ test("a page goes back to the panel when its radio is gone, and stays while it i
 
 test("the six tools on saved stores and the Converter open in the panel too, the notch-only ones and Find on screen in the notch", () => {
   // The Converter reads the public rates itself, as in the notch.
-  const saved = ["notes", "todos", "water", "scratchpad", "habits", "clocks", "convert"];
+  const saved = ["notes", "todos", "water", "habits", "clocks", "convert"];
   for (const id of saved) assert.equal(opensInBar(tool(id)), true, id);
   // The notch runs nothing for them: barPanels.ts reads BAR_TOOLS.
   for (const id of saved) assert.equal(BAR_TOOLS.includes(id), false, id);
-  // Secrets and the shell, the full-screen tools and Find on screen, a page, stay in the notch.
-  for (const id of ["vault", "terminal", "capture", "teleprompter", "find"]) assert.equal(opensInBar(tool(id)), false, id);
-  assert.equal(PANEL_TOOLS.length, 30);
+  // Secrets, the full-screen tools and Find on screen, a page, stay in the notch.
+  for (const id of ["vault", "capture", "teleprompter", "find"]) assert.equal(opensInBar(tool(id)), false, id);
+  assert.equal(PANEL_TOOLS.length, 25);
 });
 
 test("the pinned tools that work in the bar's window open in its panel too, with nothing of the notch's", () => {
-  const own = ["trading", "calc", "agents", "colour", "camera", "clipboard", "ask", "launcher", "recorder", "wallpapers"];
+  const own = ["calc", "colour", "camera", "clipboard", "ask", "launcher", "recorder", "wallpapers"];
   for (const id of own) assert.equal(opensInBar(tool(id)), true, id);
   for (const id of own) assert.equal(BAR_TOOLS.includes(id), false, id);
 });
@@ -227,7 +227,7 @@ test("the search box and the crypto widget open small panels of the bar's own, w
     assert.equal(panelKey(c), c.kind);
     assert.equal(sameContent(c, { kind: "tray" }), false, c.kind);
   }
-  assert.equal(sameContent({ kind: "crypto" }, tool("trading")), false);
+  assert.equal(sameContent({ kind: "crypto" }, tool("convert")), false);
   assert.deepEqual(SEARCH_SIZE, { w: 400, h: 460 });
   assert.deepEqual(CRYPTO_SIZE, { w: 320, h: 196 });
 });

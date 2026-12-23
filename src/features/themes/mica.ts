@@ -4,7 +4,6 @@
 // app, as Windows' Mica does, so the windows between the desktop and Crest never show.
 
 import { createStore } from "../../lib/store";
-import { isNative, noWinApis } from "../../platform/native";
 import { wallpapers } from "../../platform/services";
 import { settings } from "../../settings/store";
 import { contrastMore, reducedTransparency } from "../../notch/glass/media";
@@ -115,7 +114,6 @@ function read(key: string) {
 
 /** Follows the settings, the theme, the wallpaper and the window's monitor. Once per page. */
 export function startMica() {
-  if (noWinApis && isNative) return;
   draw();
   settings.subscribe(draw);
   activeTheme.subscribe(draw);

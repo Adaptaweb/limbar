@@ -2,30 +2,24 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    #[cfg(target_os = "linux")]
-    crest_lib::prefer_x11();
     // Elevated helper call from "Unlock FPS": grant rights and exit. Must run
     // before run(), otherwise single-instance would hand it to the running app.
     let args: Vec<String> = std::env::args().collect();
     // Run by the uninstaller (src-tauri/windows/hooks.nsh).
-    #[cfg(windows)]
     if args.get(1).is_some_and(|a| a == "--restore-banners") {
         crest_lib::restore_banners();
         std::process::exit(0);
     }
     // Run by the installer and the uninstaller before they close Crest (src-tauri/windows/hooks.nsh).
-    #[cfg(windows)]
     if args.get(1).is_some_and(|a| a == "--restore-osd") {
         crest_lib::restore_osd();
         std::process::exit(0);
     }
     // Run by the uninstaller before it closes Crest (src-tauri/windows/hooks.nsh).
-    #[cfg(windows)]
     if args.get(1).is_some_and(|a| a == "--restore-taskbar") {
         crest_lib::restore_taskbar();
         std::process::exit(0);
     }
-    #[cfg(windows)]
     if let [_, flag, value] = args.as_slice() {
         if flag == "--fps-unlock" {
             std::process::exit(crest_lib::fps_elevated_unlock(value));

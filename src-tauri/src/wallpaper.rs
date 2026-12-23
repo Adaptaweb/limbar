@@ -1,5 +1,5 @@
 //! The desktop's wallpaper: Crest's collection or a folder the user picks, set per screen with the system's own way
-//! (IDesktopWallpaper on Windows, NSWorkspace on a Mac, macos/wallpaper.rs), with the system's own fade.
+//! (IDesktopWallpaper), with the system's own fade.
 //!
 //! The collection's full-size pictures are not in the installer: each one comes from the `wallpapers-1` prerelease of Crest's
 //! repository the first time it is used, or all of them with Download, checked against its SHA-256 here, and then stays on the
@@ -19,7 +19,7 @@ const BASE_URL: &str = "https://github.com/andrealo20/crest/releases/download/wa
 const FILE_MAX: usize = 16 * 1024 * 1024;
 /// A folder's pictures past this many, by name, are left out.
 const MAX_FOLDER: usize = 500;
-/// What Windows and macOS both show as a wallpaper without extensions.
+/// What Windows shows as a wallpaper without extensions.
 const EXTENSIONS: [&str; 4] = ["jpg", "jpeg", "png", "bmp"];
 /// What a live wallpaper can be (wallpaper_live.rs): the containers every Windows reads by itself.
 const VIDEOS: [&str; 3] = ["mp4", "m4v", "mov"];
@@ -61,12 +61,12 @@ fn collection() -> impl Iterator<Item = (&'static str, &'static str)> {
 /// Downloads one at a time: a picture asked for twice comes once, and a second Download is told "busy".
 static DOWNLOADS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// A screen, left to right: Windows' device path (a Mac's index), whether it is the main one, its picture's path ("" for a
+/// A screen, left to right: Windows' device path, whether it is the main one, its picture's path ("" for a
 /// plain colour) and the collection's id when the picture is one of Crest's.
 #[derive(Serialize, Clone, Debug)]
 pub struct Screen {
     pub id: String,
-    /// The name its monitor goes by everywhere else (`\\.\DISPLAY2`); "" on a Mac.
+    /// The name its monitor goes by everywhere else (`\\.\DISPLAY2`).
     pub monitor: String,
     pub primary: bool,
     pub path: String,
@@ -111,18 +111,10 @@ pub(crate) fn is_video(path: &Path) -> bool {
 
 /// A file only in the cloud (OneDrive): reading it would download it, and Explorer could not show it as a wallpaper.
 fn cloud_only(meta: &std::fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const OFFLINE: u32 = 0x1000;
-        const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
-        meta.file_attributes() & (OFFLINE | RECALL_ON_DATA_ACCESS) != 0
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = meta;
-        false
-    }
+    use std::os::windows::fs::MetadataExt;
+    const OFFLINE: u32 = 0x1000;
+    const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
+    meta.file_attributes() & (OFFLINE | RECALL_ON_DATA_ACCESS) != 0
 }
 
 /// The step from `at` (none: before the first) by `by`, round the list; None for an empty one.
@@ -253,7 +245,7 @@ pub fn announce(app: &AppHandle) {
     }
 }
 
-/// Runs blocking work (files, COM, AppKit through the main thread) off the async runtime.
+/// Runs blocking work (files, COM) off the async runtime.
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
 }
@@ -266,17 +258,11 @@ pub async fn wallpaper_current(app: AppHandle) -> Result<Now, String> {
 
 /// Windows' own copy of a screen's picture, for one whose file is gone (an app that made it and cleaned up): Explorer keeps each as
 /// Transcoded_000, _001 and on, in the order it counts the screens, without an extension.
-#[cfg(windows)]
 fn kept_picture(id: &str) -> Option<String> {
     let at = platform::rects().ok()?.iter().position(|(screen, _)| screen == id)?;
     let file = Path::new(&std::env::var_os("APPDATA")?).join(format!("Microsoft/Windows/Themes/Transcoded_{at:03}"));
     let picture = image::ImageReader::open(file).ok()?.with_guessed_format().ok()?.decode().ok()?;
     crate::clipboard::thumbnail(&picture.to_rgba8())
-}
-
-#[cfg(not(windows))]
-fn kept_picture(_: &str) -> Option<String> {
-    None
 }
 
 /// The picture on the calling window's monitor (the main one's when the monitor is not found), small, for the page's Mica (mica.ts);
@@ -357,13 +343,7 @@ pub async fn wallpaper_fit(app: AppHandle, fit: String) -> Result<(), String> {
 /// A folder the user picks over the calling window; None when cancelled.
 #[tauri::command]
 pub async fn wallpaper_folder(window: WebviewWindow) -> Option<String> {
-    #[cfg(any(windows, target_os = "macos"))]
-    return crate::picker::pick(crate::picker::Pick::Folder, &window).await;
-    #[cfg(not(any(windows, target_os = "macos")))]
-    {
-        let _ = window;
-        None
-    }
+    crate::picker::pick(crate::picker::Pick::Folder, &window).await
 }
 
 /// Downloads every picture of the collection not on the PC yet; the bytes of all of them there now.
@@ -388,13 +368,11 @@ pub async fn wallpaper_pack_remove(app: AppHandle) -> Result<(), String> {
 }
 
 /// The attached screens' ids with their rectangles, in pixels (wallpaper_live.rs).
-#[cfg(windows)]
 pub(crate) fn screen_rects() -> Result<Vec<(String, windows::Win32::Foundation::RECT)>, String> {
     platform::rects()
 }
 
 /// IDesktopWallpaper, the way Windows' own Settings set the wallpaper: per screen, with its fade. COM on a thread of its own.
-#[cfg(windows)]
 mod platform {
     use std::path::Path;
 
@@ -498,30 +476,6 @@ mod platform {
     pub fn fit(_: &AppHandle, fit: Fit) -> Result<(), String> {
         // SAFETY: a plain call on a live object.
         with(move |w| unsafe { w.SetPosition(position(fit)) })
-    }
-}
-
-#[cfg(target_os = "macos")]
-use crate::macos::wallpaper as platform;
-
-#[cfg(not(any(windows, target_os = "macos")))]
-mod platform {
-    use std::path::Path;
-
-    use tauri::AppHandle;
-
-    use super::{Fit, Screen};
-
-    pub fn screens(_: &AppHandle) -> Result<Vec<Screen>, String> {
-        Err("unsupported".into())
-    }
-
-    pub fn apply(_: &AppHandle, _: Option<String>, _: &Path, _: Fit) -> Result<(), String> {
-        Err("unsupported".into())
-    }
-
-    pub fn fit(_: &AppHandle, _: Fit) -> Result<(), String> {
-        Err("unsupported".into())
     }
 }
 
@@ -640,7 +594,6 @@ mod tests {
     }
 
     /// Reads, never sets: the screens and their pictures on this PC.
-    #[cfg(windows)]
     #[test]
     #[ignore = "reads this PC's screens"]
     fn reads_the_screens() {

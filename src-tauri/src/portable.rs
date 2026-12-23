@@ -80,13 +80,13 @@ pub fn data_dir() -> Option<PathBuf> {
 /// Where the app keeps large files that need not roam (the wallpapers, the Files tool's engine): the portable data folder, the
 /// Store package's LocalCache (a real path, where the package's AppData writes would be redirected), else the local app data folder.
 pub fn local_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    #[cfg(all(windows, feature = "store"))]
+    #[cfg(feature = "store")]
     {
         let _ = app;
         let folder = windows::Storage::ApplicationData::Current().and_then(|d| d.LocalCacheFolder()).and_then(|f| f.Path());
         Ok(PathBuf::from(folder.map_err(|_| "app-data".to_string())?.to_os_string()))
     }
-    #[cfg(not(all(windows, feature = "store")))]
+    #[cfg(not(feature = "store"))]
     match data_dir() {
         Some(dir) => Ok(dir),
         None => app.path().app_local_data_dir().map_err(|_| "app-data".to_string()),
@@ -136,7 +136,6 @@ pub fn after_update(args: &[String]) {
     }
 }
 
-#[cfg(windows)]
 pub(crate) fn wait_for_exit(pid: u32) {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE};
@@ -148,10 +147,6 @@ pub(crate) fn wait_for_exit(pid: u32) {
         }
     }
 }
-
-/// A Mac copy is never portable, so nothing starts it with `--after-update`.
-#[cfg(not(windows))]
-fn wait_for_exit(_: u32) {}
 
 fn can_write(dir: &Path) -> bool {
     let probe = dir.join(".crest-write-test");
@@ -272,7 +267,6 @@ mod tests {
     use super::*;
 
     // Windows paths: the portable copy only exists on Windows.
-    #[cfg(windows)]
     #[test]
     fn data_next_to_the_exe_only_when_portable_and_writable() {
         let dir = Path::new(r"D:\Tools\Crest");

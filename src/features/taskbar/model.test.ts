@@ -56,7 +56,6 @@ import {
   statusWanted,
   stepAcross,
   stepItem,
-  taskbarShown,
   trayIcon,
   trayOnBar,
   batteryOnBar,
@@ -194,11 +193,11 @@ test("the bar's clock has its own date and seconds", () => {
 });
 
 test("each widget with versions starts on today's look", () => {
-  assert.deepEqual(Object.fromEntries(Object.entries(WIDGET_VARIANTS).map(([id, v]) => [id, v[0]])), { weather: "temp", github: "today", clock: "digital", readings: "dials", timer: "countdown", disk: "system", title: "text", processes: "cpu", battery: "ring", mic: "mic", progress: "day", date: "fulldate", world: "world", temps: "history", bluetooth: "lowest", keepawake: "icon", unread: "badge", screentime: "total", timeline: "fullday", wallpaper: "thumb", crypto: "coin", revenue: "today", cloudflare: "visits" });
+  assert.deepEqual(Object.fromEntries(Object.entries(WIDGET_VARIANTS).map(([id, v]) => [id, v[0]])), { weather: "temp", clock: "digital", readings: "dials", timer: "countdown", disk: "system", title: "text", processes: "cpu", battery: "ring", mic: "mic", progress: "day", date: "fulldate", world: "world", temps: "history", bluetooth: "lowest", keepawake: "icon", unread: "badge", screentime: "total", timeline: "fullday", wallpaper: "thumb", crypto: "coin" });
   assert.deepEqual(TASKBAR_DEFAULTS.variants, { clock: "segment" });
 });
 
-test("the crypto widget shows a coin, a stock by its Yahoo Finance symbol or the Depot, and keeps only a symbol Yahoo could know", () => {
+test("the crypto widget shows a coin, a stock by its Yahoo Finance symbol, and keeps only a symbol Yahoo could know", () => {
   assert.deepEqual(normalizeTaskbar({ variants: { crypto: "stock" } }).variants, { crypto: "stock" });
   assert.deepEqual(normalizeTaskbar({ variants: { crypto: "bond" } }).variants, {});
   assert.equal(stockSymbol(" vwce.de "), "VWCE.DE");
@@ -481,23 +480,6 @@ test("the preview card's tiles step with Right and Left along the bar, mirrored 
   for (const key of ["ArrowDown", "ArrowUp", "Home", "End", "Enter"]) assert.equal(previewKey(key, true), key);
 });
 
-test("the taskbar settings show only where the bar can run", () => {
-  const p = { native: true, mac: false, dev: false, offered: false, enabled: false, demo: false };
-  assert.equal(taskbarShown(p), false); // Rust not answered yet
-  assert.equal(taskbarShown({ ...p, offered: true }), true);
-  assert.equal(taskbarShown({ ...p, dev: true }), true);
-  assert.equal(taskbarShown({ ...p, enabled: true }), true); // turned on through a backup: it can be turned off
-  assert.equal(taskbarShown({ ...p, mac: true, dev: true }), false);
-  assert.equal(taskbarShown({ ...p, native: false, dev: true }), false);
-});
-
-test("the site's full-screen demo shows the taskbar settings in the browser, only where it offers its bar", () => {
-  const browser = { native: false, mac: false, dev: false, offered: false, enabled: false };
-  assert.equal(taskbarShown({ ...browser, demo: true }), true);
-  assert.equal(taskbarShown({ ...browser, demo: false }), false);
-  assert.equal(taskbarShown({ ...browser, enabled: true, demo: false }), false);
-});
-
 test("windows pins are added at the end and removed, Crest's own pins and order untouched", () => {
   const f = (id: string) => ({ id, name: id });
   assert.deepEqual(applyWindowsPins([f("a"), f("b"), f("c")], { added: [f("d"), f("a")], removed: ["b"] }), [f("a"), f("c"), f("d")]);
@@ -605,10 +587,10 @@ test("the battery shows once on a bar that shows, in its widget or else in Stato
   assert.equal(barShowsBattery({ ...TASKBAR_DEFAULTS, enabled: false, zones: stato }), false);
 });
 
-test("the bar offers every tool but the seven whose widget opens the same panel, and Find on screen last", () => {
-  assert.equal(TOOL_BUTTONS.length, 30);
-  for (const id of ["timer", "discord", "github", "leetcode", "calendar", "weather", "screentime"]) assert.equal(TOOL_BUTTONS.includes(id), false, id);
-  for (const id of ["overview", "media", "notes", "clipboard", "agents", "calc", "wallpapers", "translate", "files"]) assert.equal(TOOL_BUTTONS.includes(id), true, id);
+test("the bar offers every tool but the five whose widget opens the same panel, and Find on screen last", () => {
+  assert.equal(TOOL_BUTTONS.length, 26);
+  for (const id of ["timer", "discord", "calendar", "weather", "screentime"]) assert.equal(TOOL_BUTTONS.includes(id), false, id);
+  for (const id of ["overview", "media", "notes", "clipboard", "calc", "wallpapers", "translate", "files"]) assert.equal(TOOL_BUTTONS.includes(id), true, id);
   assert.equal(TOOL_BUTTONS.at(-1), "find");
 });
 
@@ -632,7 +614,7 @@ test("a drop where the item already is changes nothing, so nothing is written", 
   const z = Z([], ["start", "apps"], ["weather", "tray", "clock", "crest"]);
   assert.equal(moveBefore(z, "weather", "right", "tray"), z);
   assert.equal(moveBefore(z, "weather", "right", "weather"), z);
-  assert.equal(moveBefore(z, "github", "right", "tray"), z); // not on the bar
+  assert.equal(moveBefore(z, "processes", "right", "tray"), z); // not on the bar
   assert.equal(moveBefore(z, "clock", "left", "tray"), z); // its neighbour is not in that zone
 });
 
@@ -644,7 +626,7 @@ test("a step across goes past the neighbour shown, then into the next zone's nea
   assert.deepEqual(stepAcross(z, shown, "apps", 1), Z([], ["start"], ["apps", "weather", "tool:notes", "clock"]));
   assert.deepEqual(stepAcross(z, shown, "start", -1), Z(["start"], ["apps"], ["weather", "tool:notes", "clock"]));
   assert.equal(stepAcross(z, shown, "clock", 1), z);
-  assert.equal(stepAcross(z, shown, "github", 1), z); // not on the bar
+  assert.equal(stepAcross(z, shown, "processes", 1), z); // not on the bar
 });
 
 test("Up and Down move an item one row among the ones the page lists, and stop at the ends", () => {
@@ -654,7 +636,7 @@ test("Up and Down move an item one row among the ones the page lists, and stop a
   assert.deepEqual(stepItem(z, z.right, "clock", 1).right, ["weather", "tray", "crest", "clock"]);
   assert.equal(stepItem(z, z.right, "weather", -1), z);
   assert.equal(stepItem(z, z.right, "crest", 1), z);
-  assert.equal(stepItem(z, z.right, "github", 1), z);
+  assert.equal(stepItem(z, z.right, "processes", 1), z);
   // A saved tool the page does not list never swallows a step.
   const h = Z([], [], ["weather", "tool:notes", "tray"]);
   assert.deepEqual(stepItem(h, ["weather", "tray"], "weather", 1).right, ["tool:notes", "tray", "weather"]);

@@ -1,7 +1,6 @@
 import { Check, Clock, Sparkle, X } from "../../../ui/iconset";
 import { Button, TextField } from "../../../ui/controls";
 import { t } from "../../../i18n";
-import { noWinApis } from "../../../platform/native";
 import { updateSettings } from "../../../settings/store";
 import { SPOTLIGHT_KEY, label } from "../../window/hotkeys";
 import { closePanel } from "../panel";
@@ -95,7 +94,7 @@ export function SearchPanel() {
                 </button>
               ))}
             </div>
-            {!noWinApis && <ShortcutLine keys={s.behavior.hotkeys.search} />}
+            <ShortcutLine keys={s.behavior.hotkeys.search} />
           </div>
         )}
       </div>

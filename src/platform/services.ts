@@ -1,16 +1,12 @@
 import { askNotch } from "../lib/tauriTransport";
 import { isNotchWindow, isTaskbarWindow } from "../lib/windowKind";
 import { invoke } from "@tauri-apps/api/core";
-import type { WheelState } from "../features/pomelo/model";
-import type { GithubOverview } from "../features/github/overview";
-import type { PlanItem, Sale } from "../features/revenue/revenue";
 import { Channel } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { noWinApis, isNative } from "./native";
+import { isNative } from "./native";
 import { settings } from "../settings/store";
 import type { BluetoothEvent, DisplayEvent, FocusEvent, LevelEvent, LockEvent, MicEvent, ModeEvent, OutputEvent, PowerState } from "../notch/row/status";
-import type { LaunchPlan, ShellInfo } from "../features/terminal/shell";
 import type { TokenReport } from "../features/usage/tokens";
 import type { BatteryRaw } from "../features/system/battery";
 import type { DrivesRaw } from "../features/system/storage";
@@ -41,13 +37,10 @@ import { demoFiles, demoPaste } from "./drop";
 
 // ---------- Secrets (Credential Manager) ----------
 
-export type SecretName = "t212.key" | "t212.secret" | "ai.anthropic" | "ai.openai" | "ai.openrouter" | "ai.gemini" | "ai.custom" | "discord.secret" | "usage.deepseek" | "usage.zai" | "usage.claude-web" | "github.token" | "stripe.key" | "cloudflare.token" | PortfolioSecret | CalendarSecret;
+export type SecretName = "ai.anthropic" | "ai.openai" | "ai.openrouter" | "ai.gemini" | "ai.custom" | "discord.secret" | "usage.deepseek" | "usage.zai" | "usage.claude-web" | CalendarSecret;
 
 /** A calendar source's ICS link or CalDAV app password (src-tauri/src/calendar.rs). */
 export type CalendarSecret = `calendar.${string}`;
-
-/** Read-only keys of the portfolio providers (src-tauri/src/trading/). */
-export type PortfolioSecret = "kraken.key" | "kraken.secret" | "coinbase.key" | "coinbase.secret" | "binance.key" | "binance.secret" | "bitpanda.key" | "etoro.key" | "etoro.user" | "ibkr.token" | "ibkr.query";
 
 const mockSecrets = new Map<SecretName, string>();
 
@@ -62,9 +55,6 @@ export const secrets = {
   },
 };
 
-// Kept here for code that imports it from services (the portfolio bridge owns it).
-import { localDate } from "./portfolio";
-export { localDate };
 export function utcDate(d: Date = new Date()): string {
   return d.toISOString().slice(0, 10);
 }
@@ -379,17 +369,15 @@ function samplePicture(path: string): string {
 
 // ---------- Updates ----------
 
-/** `taskbar`: the build offers Crest's taskbar, every Windows build but the Store one. */
 interface BuildInfo {
   store: boolean;
-  taskbar: boolean;
 }
 
 let buildInfo: Promise<BuildInfo> | undefined;
 
 /** Which build runs, asked once: the Microsoft Store build (Cargo feature `store`) is updated by the Store only. */
 export const build = {
-  info: (): Promise<BuildInfo> => (buildInfo ??= isNative ? invoke<BuildInfo>("build_info") : Promise.resolve({ store: false, taskbar: false })),
+  info: (): Promise<BuildInfo> => (buildInfo ??= isNative ? invoke<BuildInfo>("build_info") : Promise.resolve({ store: false })),
 };
 
 /** The anonymous daily count (src-tauri count.rs): true once crestisland.app counted this install today. */
@@ -588,10 +576,10 @@ export const display = {
    */
   /** The notch on screen or off (#137, display.rs `display_island`): off, it shows only while opened on purpose or for an alert. */
   island: (on: boolean) => {
-    if (isNative && !noWinApis) void invoke("display_island", { on }).catch(() => {});
+    if (isNative) void invoke("display_island", { on }).catch(() => {});
   },
   alert: (on: boolean) => {
-    if (isNative && !noWinApis) void invoke("display_alert", { on }).catch(() => {});
+    if (isNative) void invoke("display_alert", { on }).catch(() => {});
   },
   /** true while an app covers the notch's monitor in fullscreen. */
   onFullscreen: (handler: (on: boolean) => void): (() => void) => {
@@ -981,7 +969,7 @@ const mockOutputs: AudioOutput[] = [
 ];
 const mockFocus: FocusState = { active: false, kind: "focus" };
 
-/** Overview's quick controls (src-tauri quick.rs, macos/quick.rs): null when the PC has no such radio. */
+/** Overview's quick controls (src-tauri quick.rs): null when the PC has no such radio. */
 export interface QuickState {
   wifi: boolean | null;
   bluetooth: boolean | null;
@@ -990,7 +978,7 @@ export interface QuickState {
   micMuted: boolean | null;
   /** Night light; null when Crest cannot control it. */
   nightLight: boolean | null;
-  /** Hibernation is on in Windows, so Overview shows its button (#103); always false on a Mac. */
+  /** Hibernation is on in Windows, so Overview shows its button (#103). */
   hibernate: boolean;
 }
 export type PowerAction = "lock" | "sleep" | "hibernate" | "restart" | "shutdown" | "displayOff";
@@ -1098,11 +1086,11 @@ export const mixer = {
 };
 
 /** Crest's own processes now (src-tauri/src/resources.rs): RAM as Task Manager counts it, CPU of all cores, GPU's busiest engine. */
-export interface ResourcesNow { ramMb: number; cpuPercent: number; gpuPercent: number; crestMb: number; webviewMb: number; graphicsMb: number; pomeloMb: number }
+export interface ResourcesNow { ramMb: number; cpuPercent: number; gpuPercent: number; crestMb: number; webviewMb: number; graphicsMb: number }
 
-/** Settings → Resources' live figures; null where nothing reads them (a Mac, Linux, the browser). */
+/** Settings → Resources' live figures; null where nothing reads them (the browser). */
 export const resources = {
-  now: (): Promise<ResourcesNow | null> => (isNative && !noWinApis ? invoke<ResourcesNow | null>("resources_now") : Promise.resolve(null)),
+  now: (): Promise<ResourcesNow | null> => (isNative ? invoke<ResourcesNow | null>("resources_now") : Promise.resolve(null)),
 };
 
 export const systemControls = {
@@ -1112,7 +1100,7 @@ export const systemControls = {
     Object.assign(mockVolume, patch, patch.level !== undefined && patch.level > 0 && patch.muted === undefined ? { muted: false } : {});
     return Promise.resolve({ ...mockVolume });
   },
-  /** The calling window's monitor, 0..100; null when Crest can't set it (src-tauri brightness.rs, macos/brightness.rs). Setting it sets every screen while display.brightnessAll is on. */
+  /** The calling window's monitor, 0..100; null when Crest can't set it (src-tauri brightness.rs). Setting it sets every screen while display.brightnessAll is on. */
   brightness: (): Promise<number | null> =>
     isNative ? invoke<number | null>("brightness_get").catch(() => null) : Promise.resolve(mockBrightness.percent),
   setBrightness: (percent: number): Promise<void> => {
@@ -1152,7 +1140,6 @@ export const systemControls = {
   },
   /** Turns the displays off without suspending Windows; only the Windows native build supports this action. */
   power: (action: PowerAction): Promise<void> => {
-    if (isNative && noWinApis && action === "displayOff") return Promise.reject(new Error("unsupported"));
     return isNative ? invoke("quick_power", { action }) : Promise.resolve();
   },
   outputs: (): Promise<AudioOutput[]> => (isNative ? invoke<AudioOutput[]>("audio_outputs") : Promise.resolve(mockOutputs.map((o) => ({ ...o })))),
@@ -1299,69 +1286,6 @@ export function clipboardText(): Promise<string> {
   }
   return navigator.clipboard.readText().catch(() => "");
 }
-// ---------- Terminal ----------
-
-/** Shell output as raw bytes; the last message of a session is its exit code. */
-export type TerminalMessage = ArrayBuffer | { exit: number };
-
-export const terminal = {
-  info: (): Promise<ShellInfo> =>
-    isNative
-      ? invoke<ShellInfo>("terminal_info")
-      : Promise.resolve({ pwsh: null, powershell: "powershell.exe", cmd: "cmd.exe", home: "C:\\Users\\you", buildNumber: 0 }),
-  start: (plan: LaunchPlan, cols: number, rows: number, onOutput: (m: TerminalMessage) => void): Promise<void> => {
-    if (demo) return import("../dev/demo-shell").then((m) => void (demoShell = m.createShell(onOutput)).start());
-    if (!isNative) return Promise.resolve(mockShell.start(onOutput));
-    const channel = new Channel<TerminalMessage>();
-    channel.onmessage = onOutput;
-    return invoke("terminal_start", { ...plan, cols, rows, onOutput: channel });
-  },
-  write: (data: string): Promise<void> => (isNative ? invoke<void>("terminal_write", { data }).catch(() => {}) : Promise.resolve(demoShell ? demoShell.write(data) : mockShell.write(data))),
-  resize: (cols: number, rows: number) => {
-    if (isNative) void invoke("terminal_resize", { cols, rows });
-  },
-  kill: () => (isNative ? void invoke("terminal_kill") : (demoShell?.stop(), (demoShell = null), mockShell.kill())),
-  clipboardText: (): Promise<string | null> =>
-    isNative ? invoke<string | null>("terminal_clipboard_text") : navigator.clipboard.readText().catch(() => null),
-};
-
-let demoShell: { write(data: string): void; stop(): void } | null = null;
-
-/** Browser: a fake prompt that echoes what you type, so the tool can be designed without the app. */
-const mockShell = (() => {
-  let out: ((m: TerminalMessage) => void) | null = null;
-  let line = "";
-  const prompt = "\x1b[32mPS\x1b[0m C:\\Users\\you> ";
-  const say = (s: string) => out?.(new TextEncoder().encode(s).buffer as ArrayBuffer);
-  return {
-    start(onOutput: (m: TerminalMessage) => void) {
-      out = onOutput;
-      line = "";
-      say(`Browser preview, no real shell.\r\n\r\n${prompt}`);
-    },
-    write(data: string) {
-      for (const ch of data) {
-        if (ch === "\r") {
-          if (line.trim() === "exit") return void (out?.({ exit: 0 }), (out = null));
-          say(`\r\n${prompt}`);
-          line = "";
-        } else if (ch === "\x7f") {
-          if (line) say("\b \b");
-          line = line.slice(0, -1);
-        } else if (ch === "\x03") {
-          say(`^C\r\n${prompt}`);
-          line = "";
-        } else if (ch >= " ") {
-          line += ch;
-          say(ch);
-        }
-      }
-    },
-    kill() {
-      out = null;
-    },
-  };
-})();
 // ---------- Theme files (themes.rs) ----------
 
 export interface ThemeFileText {
@@ -1479,7 +1403,7 @@ export interface FoundFile {
 
 const mockFileNames = ["Holiday 2025.mp4", "Holiday in Lisbon.jpg", "holiday-photos", "Holiday budget.xlsx", "Notes.txt", "Report.pdf"];
 
-/** Files by name from Windows' index and their pictures, for the bar's search. None on the Mac; a few made-up ones in the browser. */
+/** Files by name from Windows' index and their pictures, for the bar's search. A few made-up ones in the browser. */
 export const fileSearch = {
   find: (query: string, limit = 12): Promise<FoundFile[]> =>
     isNative
@@ -1820,93 +1744,6 @@ export const taskbar = {
   },
 };
 
-// ---------- GitHub ----------
-
-export interface GithubDay {
-  date: string;
-  count: number;
-  /** GitHub's shade, 0 to 4. */
-  level: number;
-}
-
-export interface GithubContributions {
-  user: string;
-  /** Contributions in the last year, as GitHub states it. */
-  total: number;
-  days: GithubDay[];
-  source: "page" | "api";
-  fetchedAt: number;
-}
-
-/** The user's profile on github.com in the browser; Rust refuses anything that is not a valid login, and there is nothing to show for it. */
-export function openGithubProfile(user: string) {
-  if (isNative) invoke("github_open_profile", { user }).catch(() => {});
-  else window.open(`https://github.com/${encodeURIComponent(user)}`, "_blank", "noopener");
-}
-
-/** Errors from Rust: no-user, not-found, rate-limited, offline, parse, failed. `force` skips the hour's cache (once a minute at most). */
-export function fetchGithub(user: string, force: boolean): Promise<GithubContributions> {
-  if (isNative) return invoke<GithubContributions>("github_contributions", { user, force });
-  if (!user.trim()) return Promise.reject("no-user");
-  const today = new Date();
-  const days = Array.from({ length: 371 }, (_, i) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() - 370 + i);
-    const count = Math.max(0, Math.round(Math.sin(i * 0.7) * 4 + Math.sin(i * 0.13) * 5 + (i % 7 === 0 ? -6 : 1)));
-    return { date: localDate(d), count, level: count === 0 ? 0 : Math.min(4, Math.ceil(count / 3)) };
-  });
-  return new Promise((r) => setTimeout(() => r({ user, total: days.reduce((s, d) => s + d.count, 0), days, source: "page", fetchedAt: Date.now() }), 300));
-}
-/** The GitHub widget's Overview (github.rs `github_overview`): `repo` as `owner/name`, or empty for all of `user`'s own. Same errors. */
-export function fetchGithubOverview(user: string, repo: string, force: boolean): Promise<GithubOverview> {
-  if (isNative) return invoke<GithubOverview>("github_overview", { user, repo, force });
-  if (!repo.trim() && !user.trim()) return Promise.reject("no-user");
-  return new Promise((r) => setTimeout(() => r({ stars: 1240, prs: 3, issues: 18, fetchedAt: Date.now() }), 300));
-}
-// ---------- Revenue and Cloudflare (src-tauri/src/stripe.rs, cloudflare.rs) ----------
-
-/** Errors from Rust for both: no-key, not-found, token-rejected, rate-limited, offline, parse, failed. `force` skips the 5 minute cache. */
-export function fetchStripeSales(since: number, force: boolean): Promise<{ sales: Sale[]; fetchedAt: number }> {
-  if (isNative) return invoke("stripe_sales", { since, force });
-  const now = Date.now() / 1000;
-  // A sale every few hours since `since`, a little more each day.
-  const sales = Array.from({ length: Math.floor((now - since) / 10_800) }, (_, i) => ({ amount: 900 + ((i * 37) % 2400), currency: "eur", created: Math.floor(now - i * 10_800) }));
-  return new Promise((r) => setTimeout(() => r({ sales, fetchedAt: Date.now() }), 300));
-}
-export function fetchStripePlans(force: boolean): Promise<{ items: PlanItem[]; fetchedAt: number }> {
-  if (isNative) return invoke("stripe_plans", { force });
-  const items = [{ amount: 900, currency: "eur", interval: "month", intervalCount: 1, quantity: 52 }, { amount: 9000, currency: "eur", interval: "year", intervalCount: 1, quantity: 21 }];
-  return new Promise((r) => setTimeout(() => r({ items, fetchedAt: Date.now() }), 300));
-}
-/** The Stripe dashboard's payments in the browser. */
-export function openStripeDashboard() {
-  if (isNative) invoke("stripe_open_dashboard").catch(() => {});
-  else window.open("https://dashboard.stripe.com/payments", "_blank", "noopener");
-}
-export interface CloudflareZoneItem {
-  id: string;
-  name: string;
-  account: string;
-}
-/** The zones the token reaches, for the picker in Settings. */
-export function fetchCloudflareZones(): Promise<CloudflareZoneItem[]> {
-  if (isNative) return invoke("cloudflare_zones");
-  if (!mockSecrets.has("cloudflare.token")) return Promise.reject("no-key");
-  return Promise.resolve([{ id: "0".repeat(32), name: "example.com", account: "1".repeat(32) }]);
-}
-export function fetchCloudflareZone(zone: string, since: string, force: boolean): Promise<{ requests: number; bytes: number; pageViews: number; uniques: number; fetchedAt: number }> {
-  if (isNative) return invoke("cloudflare_zone_stats", { zone, since, force });
-  return new Promise((r) => setTimeout(() => r({ requests: 48_200, bytes: 1_380_000_000, pageViews: 3_400, uniques: 1_240, fetchedAt: Date.now() }), 300));
-}
-export function fetchCloudflareWorkers(account: string, since: string, force: boolean): Promise<{ requests: number; errors: number; fetchedAt: number }> {
-  if (isNative) return invoke("cloudflare_workers", { account, since, force });
-  return new Promise((r) => setTimeout(() => r({ requests: 12_600, errors: 3, fetchedAt: Date.now() }), 300));
-}
-/** The zone's page of the Cloudflare dashboard in the browser; Rust refuses an account or zone name that is not one. */
-export function openCloudflareDashboard(account: string, zone: string) {
-  if (isNative) invoke("cloudflare_open_dashboard", { account, zone }).catch(() => {});
-  else window.open(`https://dash.cloudflare.com/${encodeURIComponent(account)}/${encodeURIComponent(zone)}`, "_blank", "noopener");
-}
 // ---------- Calendar (src-tauri/src/calendar.rs) ----------
 
 /** A source as Rust needs it; an ICS link is not here, it is the source's secret. */
@@ -2044,20 +1881,20 @@ export const noticeSource = {
    * Turns Windows' own banners off (or back on) for these apps; their notices still reach Crest (banners.rs).
    * Rejects with "settings" in the Store build, which opened Windows' notification settings instead.
    */
-  banners: (hide: boolean, apps: string[]): Promise<void> => (isNative && !noWinApis ? invoke("notices_banners", { hide, apps }) : Promise.resolve()),
+  banners: (hide: boolean, apps: string[]): Promise<void> => (isNative ? invoke("notices_banners", { hide, apps }) : Promise.resolve()),
   /** Windows' own notification sound off for these apps while Crest plays its own (banners.rs); rejects in the Store build. */
-  sounds: (mute: boolean, apps: string[]): Promise<void> => (isNative && !noWinApis ? invoke("notices_sounds", { mute, apps }) : Promise.resolve()),
+  sounds: (mute: boolean, apps: string[]): Promise<void> => (isNative ? invoke("notices_sounds", { mute, apps }) : Promise.resolve()),
   /** Asks for a sound file and keeps a copy in Crest's data folder; its name, or null when cancelled. Rejects with "format" or "size". */
-  pickSound: (): Promise<string | null> => (isNative && !noWinApis ? invoke<string | null>("notices_sound_pick") : Promise.resolve(null)),
+  pickSound: (): Promise<string | null> => (isNative ? invoke<string | null>("notices_sound_pick") : Promise.resolve(null)),
   /** The kept sound file's bytes; rejects with "none" when there is no copy. */
-  readSound: (): Promise<ArrayBuffer> => (isNative && !noWinApis ? invoke<ArrayBuffer>("notices_sound_read") : Promise.reject(new Error("none"))),
+  readSound: (): Promise<ArrayBuffer> => (isNative ? invoke<ArrayBuffer>("notices_sound_read") : Promise.reject(new Error("none"))),
   /**
    * Opens the app a Windows notice came from, on its start page; false when Windows has no app by that id (a system notification, a tray icon's balloon).
    * With the notice's time, Snipping Tool opens on the capture taken with it (issue #198).
    */
   openApp: (appId: string, at?: number): Promise<boolean> => (isNative ? invoke("notices_open_app", { appId, at }).then(() => true, () => false) : Promise.resolve(true)),
-  /** An app's icon by its AppUserModelID as a PNG data URL, for the bar's Unread widget; null where Windows has none, on a Mac and in the browser. */
-  icon: (appId: string): Promise<string | null> => (isNative && !noWinApis ? invoke<string | null>("notices_icon", { appId }).catch(() => null) : Promise.resolve(null)),
+  /** An app's icon by its AppUserModelID as a PNG data URL, for the bar's Unread widget; null where Windows has none and in the browser. */
+  icon: (appId: string): Promise<string | null> => (isNative ? invoke<string | null>("notices_icon", { appId }).catch(() => null) : Promise.resolve(null)),
   /** A notice's one-time code on the clipboard, kept out of every clipboard history and emptied after 30 s unless something else was copied (the Vault's way). The browser has only the plain clipboard. */
   copyCode: (code: string): Promise<void> => (isNative ? invoke<void>("notices_copy_code", { code }) : navigator.clipboard.writeText(code)),
   onNotice: (handler: (n: IncomingNotice) => void): (() => void) => {
@@ -2179,7 +2016,7 @@ const demoPlugins = (() => {
 
 /** Install, list and remove plugins, and run what their pages ask for (src/features/plugins/PluginView.tsx). */
 export const pluginApi = {
-  list: (): Promise<PluginManifest[]> => (noWinApis ? Promise.resolve([]) : isNative ? invoke<PluginManifest[]>("plugins_list") : demo ? demoPlugins.list() : Promise.resolve([])),
+  list: (): Promise<PluginManifest[]> => (isNative ? invoke<PluginManifest[]>("plugins_list") : demo ? demoPlugins.list() : Promise.resolve([])),
   /** The system's folder or .zip picker; null when cancelled. */
   pick: (zip: boolean): Promise<string | null> => (isNative ? invoke<string | null>("plugins_pick", { zip }) : demo ? demoPlugins.pick() : Promise.resolve(null)),
   stage: (path: string): Promise<StagedPlugin> => (isNative ? invoke<StagedPlugin>("plugins_stage", { path }) : demo ? demoPlugins.stage() : notInBrowser()),
@@ -2291,7 +2128,7 @@ export const windowShell = {
 };
 // ---------- Screen Time (src-tauri/src/screentime.rs) ----------
 
-/** One app's day: its name, its exe's path (null on a Mac) and its seconds in front for each local hour, 24 of them. */
+/** One app's day: its name, its exe's path and its seconds in front for each local hour, 24 of them. */
 export interface ScreenApp { name: string; path: string | null; h: number[] }
 /** A local day ("YYYY-MM-DD") of Screen Time, its apps by the exe's lower-case file name ("" for the others past 300). */
 export interface ScreenDay { date: string; apps: Record<string, ScreenApp> }
@@ -2369,8 +2206,8 @@ export const wallpapers = {
 // ---------- Colour ----------
 
 /**
- * The Colour tool's pick from the screen: Crest's own eyedropper on Windows (capture/eyedropper.rs), AppKit's colour sampler on
- * a Mac (macos/colour.rs). "#rrggbb", or null when cancelled. Not in the browser, which has its own (src/features/colour/store.ts).
+ * The Colour tool's pick from the screen: Crest's own eyedropper (capture/eyedropper.rs).
+ * "#rrggbb", or null when cancelled. Not in the browser, which has its own (src/features/colour/store.ts).
  */
 export const screenColour = {
   pick: (): Promise<string | null> => (isNative ? invoke<string | null>("colour_pick") : Promise.resolve(null)),
@@ -2567,76 +2404,12 @@ export const capture = {
   },
 };
 
-export interface LeetcodeSolved {
-  all: number;
-  easy: number;
-  medium: number;
-  hard: number;
-}
-
-export interface LeetcodeStats {
-  user: string;
-  ranking: number | null;
-  solved: LeetcodeSolved;
-  days: { date: string; count: number; level: number }[];
-  fetchedAt: number;
-}
-
-export function openLeetcodeProfile(user: string) {
-  if (isNative) invoke("leetcode_open_profile", { user }).catch(() => {});
-  else
-    window.open(
-      `https://leetcode.com/u/${encodeURIComponent(user)}`,
-      "_blank",
-      "noopener",
-    );
-}
-
-export function fetchLeetcode(
-  user: string,
-  force: boolean,
-): Promise<LeetcodeStats> {
-  if (isNative) return invoke<LeetcodeStats>("leetcode_stats", { user, force });
-  const trimmed = user.trim();
-  if (!trimmed) return Promise.reject("no-user");
-
-  const today = new Date();
-  const days = Array.from({ length: 371 }, (_, i) => {
-    const d = new Date(today);
-    d.setUTCDate(d.getUTCDate() - 370 + i);
-    const count = Math.max(
-      0,
-      Math.round(Math.sin(i * 0.5) * 3 + (i % 5 === 0 ? 2 : -1)),
-    );
-    return {
-      date: d.toISOString().slice(0, 10),
-      count,
-      level: count === 0 ? 0 : Math.min(4, count),
-    };
-  });
-  return new Promise((r) =>
-    setTimeout(
-      () =>
-        r({
-          user: trimmed,
-          ranking: 142050,
-          solved: { all: 412, easy: 180, medium: 192, hard: 40 },
-          days,
-          fetchedAt: Date.now(),
-        }),
-      300,
-    ),
-  );
-}
-
 // ---------- Files tool: the separate engine (src-tauri/src/pomelo_engine) ----------
 
 export interface EngineStatus {
   /** The installed version, null without one. */
   version: string | null;
-  /** The installed package has the Pomelo wheel's program. */
-  wheel: boolean;
-  /** Only an older package (without the wheel) is installed: a download updates it. */
+  /** Only an older package is installed: a download updates it. */
   outdated: boolean;
   /** This build knows an archive to download. */
   available: boolean;
@@ -2676,8 +2449,8 @@ export const filesEngine = {
   /** Opens a page of pomeloapp.net: Pomelo's site, or the one that sends a bought key again. */
   page: (page: "site" | "recover"): Promise<void> => (isNative ? invoke("files_page", { page }) : Promise.resolve()),
   /**
-   * The key of a `crest://license` link, once, when `take` (only the settings window's Pomelo licence panel takes it); null
-   * without one, and always in the Store build and on a Mac, which have no links. Any licence panel asks, so a copy can register
+   * The key of a `crest://license` link, once, when `take` (only the settings window's Files licence panel takes it); null
+   * without one, and always in the Store build, which has no links. Any licence panel asks, so a copy can register
    * the scheme.
    */
   linkKey: (take: boolean): Promise<string | null> =>
@@ -2688,33 +2461,4 @@ export const filesEngine = {
     const off = getCurrentWebviewWindow().listen("licence://key", handler);
     return () => void off.then((f) => f());
   },
-};
-
-// ---------- The Pomelo wheel: Pomelo.exe from the same package, hosted (src-tauri/src/pomelo_engine/wheel.rs) ----------
-
-/** In the browser a made-up wheel and schema answer (src/dev/pomelo-sample.ts). */
-const pomeloSample = () => import("../dev/pomelo-sample");
-
-export const pomeloWheel = {
-  state: (): Promise<WheelState> => (isNative ? invoke<WheelState>("pomelo_wheel_state") : pomeloSample().then((m) => m.state())),
-  /** Every change of the wheel's state, in any window. */
-  onState: (handler: (s: WheelState) => void): (() => void) => {
-    if (!isNative) {
-      let off = () => {};
-      void pomeloSample().then((m) => (off = m.onState(handler)));
-      return () => off();
-    }
-    const off = listen<WheelState>("pomelo-wheel://state", (e) => handler(e.payload));
-    return () => void off.then((f) => f());
-  },
-  /** On starts it unless it runs (again after a conflict or a crash), off stops it. */
-  set: (on: boolean, lang: string): Promise<void> => (isNative ? invoke("pomelo_wheel_set", { on, lang }) : pomeloSample().then((m) => m.set(on))),
-  /** One of Pomelo's own settings windows, through the running wheel. */
-  open: (page: string, lang: string): Promise<void> => (isNative ? invoke("pomelo_wheel_open", { page, lang }) : Promise.resolve()),
-  storeInstalled: (): Promise<boolean> => (isNative ? invoke<boolean>("pomelo_store_installed") : Promise.resolve(true)),
-  /** `settings schema|get|set` of the engine: its answer as it gives it. */
-  settings: (action: "schema" | "get" | "set", args: { key?: string; value?: unknown; lang?: string } = {}): Promise<unknown> =>
-    isNative
-      ? invoke("pomelo_settings", { action, key: args.key ?? null, value: args.value ?? null, lang: args.lang ?? null })
-      : pomeloSample().then((m) => m.settings(action, args)),
 };

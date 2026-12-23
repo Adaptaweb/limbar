@@ -17,13 +17,12 @@ export function spanPoints(values: readonly number[], w = 28, h = 14): [number, 
 }
 
 /**
- * What the crypto widget shows, by its version (marketSources.tsx), over its range: a coin in the Depot's base currency, a stock in
- * its own currency, or the Depot's total with its performance. `change` is in percent over the range (today: over 24 hours, since the last close, since yesterday), `day` how many of the line's
- * last points the bar draws (today: the last 24 hours, the last session, all of today; a longer range all), and `hidden` masks the
- * portfolio's amounts while the screen is shared.
+ * What the crypto widget shows, by its version (marketSources.tsx), over its range: a coin in the base currency or a stock in
+ * its own. `change` is in percent over the range (today: over 24 hours, since the last close), `day` how many of the line's last
+ * points the bar draws (today: the last 24 hours, the last session; a longer range all).
  */
 export interface Market {
-  kind: "coin" | "stock" | "portfolio";
+  kind: "coin" | "stock";
   /** What the line and the change span (model.ts MarketRange). */
   range: "1d" | "1w" | "1m" | "1y";
   symbol: string;
@@ -33,7 +32,6 @@ export interface Market {
   change: number | null;
   line: number[];
   day: number;
-  hidden?: boolean;
 }
 
 /** The crypto widget's ranges by name, as the Widgets page offers them and its panel captions a longer one. */

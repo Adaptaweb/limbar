@@ -46,22 +46,15 @@ impl Wanted {
 /// The videos the settings ask for; the notch alone calls it, at its start and after each change.
 #[tauri::command]
 pub fn wallpaper_live_apply(app: AppHandle, live: Wanted) {
-    #[cfg(windows)]
     engine::apply(Some(app), live);
-    #[cfg(not(windows))]
-    let _ = (app, live.nothing(), live.file(""), live.fit);
 }
 
 /// The wanted files that do not play; `wallpaper://live` tells of changes.
 #[tauri::command]
 pub fn wallpaper_live_failed() -> Vec<String> {
-    #[cfg(windows)]
-    return engine::failed();
-    #[cfg(not(windows))]
-    Vec::new()
+    engine::failed()
 }
 
-#[cfg(windows)]
 mod engine {
     use std::collections::{BTreeSet, HashMap};
     use std::path::Path;
@@ -857,7 +850,6 @@ mod tests {
         assert!(Wanted { screens: HashMap::from([("1".into(), String::new())]), ..Default::default() }.nothing());
     }
 
-    #[cfg(windows)]
     #[test]
     fn a_video_fills_the_screen_or_fits_into_it() {
         use super::engine::place;
@@ -875,7 +867,6 @@ mod tests {
         assert_eq!((dst.left, dst.top, dst.right, dst.bottom), (0, 125, 1000, 375));
     }
 
-    #[cfg(windows)]
     #[test]
     fn an_answer_without_every_screen_is_not_the_last() {
         use super::engine::knows_all;
@@ -887,7 +878,6 @@ mod tests {
         assert!(knows_all(&[id(main), id(left)], &[left, main]));
     }
 
-    #[cfg(windows)]
     #[test]
     fn a_maximised_window_covers_only_its_own_screen() {
         use super::engine::{covers, Monitor};
@@ -901,7 +891,6 @@ mod tests {
 
     /// Plays CREST_LIVE_VIDEO on every screen of this PC for CREST_LIVE_SECONDS (10), under open windows too with CREST_LIVE_COVERED,
     /// then gives the desktop back.
-    #[cfg(windows)]
     #[test]
     #[ignore = "plays a video on this PC's desktop"]
     fn plays_on_this_desktop() {

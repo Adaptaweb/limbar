@@ -9,8 +9,8 @@ test("Overview's Recycle Bin row reads the bin as it shows, follows the bar's wa
   assert.match(row, /taskbar\.recycle\(true\)/);
   assert.match(row, /return taskbar\.onRecycle\(setBin\)/);
   assert.doesNotMatch(row, /setInterval|setTimeout/);
-  // Read only while its part is on, on Windows.
-  assert.match(read("./OverviewView.tsx"), /const recycleOn = parts\.recycle && !noWinApis;\s*const \[bin, reloadBin\] = useRecycle\(recycleOn\);/);
+  // Read only while its part is on.
+  assert.match(read("./OverviewView.tsx"), /const recycleOn = parts\.recycle;\s*const \[bin, reloadBin\] = useRecycle\(recycleOn\);/);
 });
 
 test("the row empties the bin only from its question, as the bar's panel does", () => {

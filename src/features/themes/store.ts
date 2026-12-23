@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { createStore } from "../../lib/store";
 import { isNotchWindow } from "../../lib/windowKind";
 import { systemAccent, themeFiles, type SystemAccent } from "../../platform/services";
-import { noWinApis, settingsWindow } from "../../platform/native";
+import { settingsWindow } from "../../platform/native";
 import { settings, updateSettings } from "../../settings/store";
 import { design, type Design } from "../../design/design";
 import { setMotionDesign } from "../../design/motion";
@@ -75,7 +75,7 @@ export function savedTheme(now = new Date()): ThemeFile {
   return findTheme(activeThemeId(themes, now, weather), themes.custom, systemFile.get());
 }
 
-/** The system asks for more contrast (Increase contrast on macOS): Material takes its scheme at contrast 1. */
+/** The system asks for more contrast: Material takes its scheme at contrast 1. */
 const moreContrast = typeof matchMedia === "function" ? matchMedia("(prefers-contrast: more)") : null;
 /** The system's side changes: read the accent again, for where its change event does not carry the side. */
 const darkScheme = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
@@ -131,7 +131,7 @@ function apply() {
 
 // The notch alone tells Rust that the settings window is built over Windows' acrylic backdrop. Always: a window cannot turn see-through
 // later, and its page paints itself opaque while no surface asks for the backdrop (SettingsWindow.tsx), so a change shows at once.
-if (isNotchWindow && !noWinApis) void settingsWindow.glass(true);
+if (isNotchWindow) void settingsWindow.glass(true);
 
 let timer = 0;
 let lastSchedule = "";

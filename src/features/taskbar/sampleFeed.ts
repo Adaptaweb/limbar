@@ -7,8 +7,6 @@ import type { ClosedSettings } from "../../notch/row/parts";
 import type { NowPlaying } from "../../platform/media/types";
 import type { BarFeed } from "./barStores";
 import type { Market } from "./markets";
-import type { Revenue } from "../revenue/revenue";
-import type { CloudflareNow } from "../cloudflare/cloudflare";
 import { WHATSAPP } from "./unread";
 
 /** 14:30 today: the time the sample's clocks show, which never tick. */
@@ -47,14 +45,11 @@ const COIN_DAY = [82100, 82350, 82200, 82600, 82900, 82750, 83100, 83400, 83250,
 const COIN_WEEK = [...Array.from({ length: 168 - COIN_DAY.length }, (_, i) => Math.round(78400 + i * 26 + 600 * Math.sin(i / 9))), ...COIN_DAY];
 /** The stock over 5 sessions of 26 quarter hours, a dip on the third day, ending on its price. */
 const STOCK_WEEK = Array.from({ length: 130 }, (_, i) => +(345 + i * 0.08 - 4 * Math.exp(-(((i - 65) / 12) ** 2)) + 1.2 * Math.sin(i / 4)).toFixed(2)).map((v, i, a) => (i === a.length - 1 ? 355.58 : v));
-/** Today's performance of the Depot, every 2 minutes from the open: a slow rise. */
-const PORTFOLIO_DAY = Array.from({ length: 40 }, (_, i) => Math.round(12380 + i * 2.6 + 18 * Math.sin(i / 3)));
 
-/** The crypto widget's three versions with sample figures, for the bar in the dev server and the Widgets page, each drawing its own. */
+/** The crypto widget's two versions with sample figures, for the bar in the dev server and the Widgets page, each drawing its own. */
 export const SAMPLE_MARKETS: Record<Market["kind"], Market> = {
   coin: { kind: "coin", range: "1d", symbol: "BTC", base: "EUR", price: 84215, change: 2.41, line: COIN_WEEK, day: COIN_DAY.length },
   stock: { kind: "stock", range: "1d", symbol: "AAPL", name: "Apple Inc.", base: "USD", price: 355.58, change: 0.43, line: STOCK_WEEK, day: 26 },
-  portfolio: { kind: "portfolio", range: "1d", symbol: "", base: "EUR", price: 12480, change: 0.82, line: PORTFOLIO_DAY, day: PORTFOLIO_DAY.length },
 };
 
 /** Today's Screen Time per hour, 3 h 05 min from 8 to 14:30. */
@@ -108,9 +103,6 @@ export function sampleFeed(on: ClosedSettings["readings"]): BarFeed {
     ],
     readings,
     spark: SPARK,
-    github: { count: 7, level: 2 },
-    githubOverview: { stars: 1240, prs: 3, issues: 18 },
-    leetcode: { count: 2, level: 1 },
     next: { text: `14:30 ${t("Besprechung")}`, color: "var(--color-link)" },
     downloads: [{ name: "ubuntu-24.04-desktop-amd64.iso", size: 1_240_000_000, speed: 8_400_000 }],
     call: {
@@ -147,8 +139,6 @@ export function sampleFeed(on: ClosedSettings["readings"]): BarFeed {
     },
     currency: { from: "GBP", to: "EUR", rate: 1.1835 },
     crypto: SAMPLE_MARKETS.coin,
-    revenue: SAMPLE_REVENUE.today,
-    cloudflare: SAMPLE_CLOUDFLARE.visits,
     // The same three apps as the Top apps.
     screenTime: {
       total: 11100,
@@ -181,17 +171,3 @@ export function sampleFeed(on: ClosedSettings["readings"]): BarFeed {
     temps: { cpu: 63, gpu: 51, cpuLine: CPU_TEMPS, gpuLine: GPU_TEMPS, fans: { cpu: 1240, gpu: 860, case: 720 } },
   };
 }
-
-/** The Revenue widget's versions: a day of six sales, a month a little ahead of the last, and the subscriptions' MRR. */
-export const SAMPLE_REVENUE: Record<Revenue["version"], Revenue> = {
-  today: { version: "today", currency: "eur", amount: 84, sales: 6, change: null, hidden: false },
-  month: { version: "month", currency: "eur", amount: 1240, sales: 71, change: 12, hidden: false },
-  mrr: { version: "mrr", currency: "eur", amount: 625, sales: 73, change: null, hidden: false },
-};
-
-/** The Cloudflare widget's versions for a small site's day. */
-export const SAMPLE_CLOUDFLARE: { [V in CloudflareNow["version"]]: Extract<CloudflareNow, { version: V }> } = {
-  visits: { version: "visits", uniques: 1240, pageViews: 3400 },
-  traffic: { version: "traffic", requests: 48_200, bytes: 1_380_000_000 },
-  workers: { version: "workers", requests: 12_600, errors: 3 },
-};

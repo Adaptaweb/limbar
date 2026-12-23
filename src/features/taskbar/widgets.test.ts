@@ -14,12 +14,12 @@ test("a widget's preview wears the bar's ink: Dark's under Liquid Glass + whatev
   assert.equal(previewInk("crest", "theme", closed, dark), undefined);
 });
 
-test("a widget opens its tool; the clock, the disk widget, the time progress, the date, the crypto widget, the microphone, the stopwatch, Device batteries, Keep awake, Unread, Revenue and Cloudflare have none", () => {
+test("a widget opens its tool; the clock, the disk widget, the time progress, the date, the crypto widget, the microphone, the stopwatch, Device batteries, Keep awake and Unread have none", () => {
   // The clock's panel, the drives, the coin's week and the Bluetooth page are the bar's own panels; the microphone's click mutes, the
-  // stopwatch's starts and pauses, Keep awake's turns it on or off, Unread's opens an app, Revenue's and Cloudflare's their dashboards.
-  const none: readonly PartId[] = ["clock", "disk", "progress", "date", "crypto", "mic", "stopwatch", "bluetooth", "keepawake", "unread", "revenue", "cloudflare"];
-  const tools: Record<Exclude<PartId, "clock" | "disk" | "progress" | "date" | "crypto" | "mic" | "stopwatch" | "bluetooth" | "keepawake" | "unread" | "revenue" | "cloudflare">, string> = {
-    title: "media", equalizer: "media", timer: "timer", rings: "usage", readings: "system", script: "notices", downloads: "shelf", weather: "weather", calendar: "calendar", discord: "discord", github: "github", leetcode: "leetcode",
+  // stopwatch's starts and pauses, Keep awake's turns it on or off, Unread's opens an app.
+  const none: readonly PartId[] = ["clock", "disk", "progress", "date", "crypto", "mic", "stopwatch", "bluetooth", "keepawake", "unread"];
+  const tools: Record<Exclude<PartId, "clock" | "disk" | "progress" | "date" | "crypto" | "mic" | "stopwatch" | "bluetooth" | "keepawake" | "unread">, string> = {
+    title: "media", equalizer: "media", timer: "timer", rings: "usage", readings: "system", script: "notices", downloads: "shelf", weather: "weather", calendar: "calendar", discord: "discord",
     processes: "system", battery: "system", todo: "todos", note: "notes", currency: "convert", world: "clocks",
     temps: "system", screentime: "screentime", timeline: "screentime", wallpaper: "wallpapers",
   };
@@ -172,7 +172,7 @@ test("a tool button shows while its tool can open, and the bar draws only those"
   assert.equal(toolShown("ask", switches), true);
   assert.equal(toolShown("clipboard", switches), false); // the notch would open another tool
   assert.equal(toolShown("vault", switches), false); // missing from the list counts as off
-  assert.equal(toolShown("trading", switches), true); // the panel's too, missing from the list
+  assert.equal(toolShown("calc", switches), true); // the panel's too, missing from the list
   assert.equal(toolShown("ask", [{ id: "ask", enabled: false }]), false); // the notch records the clipboard for Ask only while it is on
   assert.equal(toolShown("find", switches), true); // a page, no switch
   assert.equal(toolShown("xyz", switches), false); // an id that skipped normalizeZones (storeCore.ts:51-57 hands over raw JSON)
@@ -187,7 +187,7 @@ test("Add tool offers the tools not on the bar, those of the notch only while on
   assert.ok(offered.includes("notes") && offered.includes("media") && offered.includes("find"));
   const factory = TOOL_IDS.map((id) => ({ id, enabled: !DEFAULT_OFF.has(id) }));
   // Wallpapers, off in the notch by default, opens in the panel all the same.
-  assert.equal(addableTools(TASKBAR_DEFAULTS.zones, factory).length, 25);
+  assert.equal(addableTools(TASKBAR_DEFAULTS.zones, factory).length, 22);
   assert.ok(addableTools(TASKBAR_DEFAULTS.zones, factory).includes("wallpapers"));
   assert.ok(addableTools(TASKBAR_DEFAULTS.zones, factory).every((id) => TOOL_BUTTONS.includes(id)));
 });
@@ -210,7 +210,7 @@ test("the clock's versions: time and date, time alone, analog, flip, segments, t
   assert.deepEqual(versions("title"), ["text", "play", "cover", "disc", "track"]);
   assert.deepEqual(versions("processes"), ["cpu", "ram"]);
   assert.deepEqual(versions("battery"), ["ring", "cells", "gauge", "dots", "classic"]);
-  assert.deepEqual(versions("crypto"), ["coin", "stock", "portfolio"]);
+  assert.deepEqual(versions("crypto"), ["coin", "stock"]);
   assert.deepEqual(versions("mic"), ["mic", "both"]);
   assert.deepEqual(versions("progress"), ["day", "month", "year"]);
   assert.deepEqual(versions("date"), ["fulldate", "sheet", "week"]);
@@ -224,8 +224,6 @@ test("the clock's versions: time and date, time alone, analog, flip, segments, t
   assert.deepEqual(versions("screentime"), ["total", "apps", "hourly"]);
   assert.deepEqual(versions("timeline"), ["fullday", "ahead"]);
   assert.deepEqual(versions("wallpaper"), ["thumb", "keys"]);
-  assert.deepEqual(versions("revenue"), ["today", "month", "mrr"]);
-  assert.deepEqual(versions("cloudflare"), ["visits", "traffic", "workers"]);
   assert.deepEqual(widgetChoices("equalizer", true), [{ variant: null }]);
 });
 

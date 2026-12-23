@@ -308,7 +308,7 @@ export function startContours(canvas: HTMLCanvasElement, opts: ContourOpts): Con
   const unwatchScale = () => query?.removeEventListener("change", onScale);
   const watchScale = () => {
     unwatchScale();
-    // WebKit before 16 (macOS 12 with Safari 15) has no resolution in dppx and would never send change.
+    // A query that does not match its own ratio would never send change.
     const dppx = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
     query = dppx.matches ? dppx : matchMedia(`(-webkit-device-pixel-ratio: ${devicePixelRatio})`);
     query.addEventListener("change", onScale);

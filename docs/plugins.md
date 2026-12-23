@@ -1,7 +1,5 @@
 # Plugins
 
-Plugins work on Windows. On a Mac they are not available yet and the Plugins page is hidden.
-
 A plugin is a small web page that Crest shows as a tool in the open notch, with its own icon in the tool bar. It is plain HTML, CSS and JavaScript in a folder, with a `crest-plugin.json` that says what it is and what it may do. Crest runs it isolated from everything else: it cannot read your files, keys, vault, clipboard, settings or other plugins, and it can reach the network only through Crest, only to the addresses it declares.
 
 A working example is in [`examples/plugins/hello-crest`](../examples/plugins/hello-crest): a countdown kept in the plugin's storage and a line from GitHub's zen endpoint.

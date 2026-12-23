@@ -65,7 +65,7 @@ export interface ThemeSettings {
   materialBlack: boolean;
   /** Under the Material style, the shapes behind the CPU and GPU loads and in the settings window's mark: Material's wavy ones (hero.ts), a circle or a rounded square. */
   materialShape: MaterialShape;
-  /** The whole app's font (FONTS, or "auto" for the style's own: fontStack), set as --font-sans; the terminal and the timer looks keep their monospace. */
+  /** The whole app's font (FONTS, or "auto" for the style's own: fontStack), set as --font-sans; the timer looks keep their monospace. */
   font: FontId;
 }
 
@@ -74,7 +74,7 @@ export type Backdrop = "none" | "mica" | "acrylic";
 export type MaterialShape = "wavy" | "circle" | "square";
 export const MATERIAL_SHAPES: readonly MaterialShape[] = ["wavy", "circle", "square"];
 
-/** Inter ships with Crest, the others with Windows itself (not Office); the second name is a Mac font of the same kind. Fonts whose digits differ in width
+/** Inter ships with Crest, the others with Windows itself (not Office); the second name is a fallback of the same kind. Fonts whose digits differ in width
  *  take Inter's digits first ("Crest Digits", global.css). */
 export const FONTS = {
   inter: '"Inter Variable", "Segoe UI Variable Text", system-ui, sans-serif',

@@ -82,7 +82,7 @@ pub fn phone_share_start(paths: Vec<String>, text: PageText, app: AppHandle) -> 
     // Bound to the LAN address only, not every interface.
     let listener = TcpListener::bind((ip, 0)).map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-    let token = crate::trading::sign::random_hex(16)?;
+    let token = random_hex(16)?;
     let url = format!("http://{ip}:{port}/{token}");
     let (qr, size) = qr_path(&url)?;
     let stop = Arc::new(AtomicBool::new(false));
@@ -140,9 +140,16 @@ pub(crate) fn route_ip() -> Option<IpAddr> {
     Some(socket.local_addr().ok()?.ip())
 }
 
+/// Random hex for the address. Fails rather than returning zeros.
+fn random_hex(len: usize) -> Result<String, String> {
+    use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+    let mut buf = vec![0u8; len];
+    unsafe { BCryptGenRandom(None, &mut buf, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.ok().map_err(|e| format!("network:no random numbers ({e})"))?;
+    Ok(buf.iter().map(|b| format!("{b:02x}")).collect())
+}
+
 /// Private IPv4 addresses of the Wi-Fi adapters, and of the Ethernet ones that have a gateway, that are up. A VPN
 /// or other tunnel, a virtual switch (WSL, Hyper-V) and a public address never qualify: the phone cannot reach them.
-#[cfg(windows)]
 fn lan_addresses() -> Vec<IpAddr> {
     use windows::Win32::NetworkManagement::IpHelper::{
         GetAdaptersAddresses, GAA_FLAG_INCLUDE_GATEWAYS, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST, IP_ADAPTER_ADDRESSES_LH,
@@ -182,12 +189,6 @@ fn lan_addresses() -> Vec<IpAddr> {
         }
     }
     found
-}
-
-/// shortcut: no adapter list off Windows (the shelf is Windows only), just the default route's address when it is private.
-#[cfg(not(windows))]
-fn lan_addresses() -> Vec<IpAddr> {
-    route_ip().filter(|ip| matches!(ip, IpAddr::V4(v4) if v4.is_private())).into_iter().collect()
 }
 
 fn qr_path(text: &str) -> Result<(String, i32), String> {
@@ -560,7 +561,6 @@ mod tests {
         assert!(start.elapsed() < Duration::from_secs(2));
     }
 
-    #[cfg(windows)]
     #[test]
     fn lan_addresses_are_private_ipv4() {
         for ip in lan_addresses() {

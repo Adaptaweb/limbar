@@ -27,7 +27,6 @@ type Placed = (Origin, (i32, i32), (i32, i32));
 pub async fn timer_window_open(x: Option<i32>, y: Option<i32>, dpr: Option<f64>, app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(LABEL) {
         // A second open can find the window before the first one has queued its subclass: queued ahead of this show too.
-        #[cfg(windows)]
         crate::display::keep_out_of_alt_tab(&window);
         crate::display::timer_opened(&app);
         return window.show().map_err(|e| e.to_string());
@@ -43,18 +42,11 @@ pub async fn timer_window_open(x: Option<i32>, y: Option<i32>, dpr: Option<f64>,
         .and_then(|b| b.build())
         .map_err(|e| e.to_string())?;
     // Opened during a recording or screenshot, or while Crest is hidden from screen sharing: left out of it like the notch.
-    #[cfg(windows)]
     crate::capture::exclude_if_capturing(&app);
     // Queued ahead of the show() below, which comes from this same thread.
-    #[cfg(windows)]
     crate::display::keep_out_of_alt_tab(&window);
-    #[cfg(not(windows))]
-    crate::sharing::protect_new(&app);
 
     // A saved spot on a connected monitor, with the size the timer had there; else the default spot on the primary monitor.
-    // Off Windows the Text size is always 100 % and the displays' rects in physical px can overlap (each is its origin in points
-    // times its own scale on a Mac), so the saved ratio is left out there: the timer opens where it was saved, as it always did.
-    let dpr = if cfg!(windows) { dpr } else { None };
     let base = (config.width, config.height);
     let screens: Vec<Screen> = window.available_monitors().unwrap_or_default().iter().map(Screen::of).collect();
     let spot = x

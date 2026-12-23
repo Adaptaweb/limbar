@@ -6,21 +6,17 @@ import { createStore } from "../../lib/store";
 import { tauriTransport } from "../../lib/tauriTransport";
 import { useHeld } from "../../notch/row/CompactRow";
 import { trackCaption, type PartId } from "../../notch/row/parts";
-import { useGithubToday } from "../../notch/row/parts/GithubPart";
-import { useLeetcodeToday } from "../../notch/row/parts/LeetcodePart";
 import { useNextEvent } from "../../notch/row/parts/NextEventPart";
 import { useReadings } from "../../notch/row/parts/Readings";
 import { ringProps, ringProviders } from "../../notch/row/parts/Rings";
 import { barParts } from "../../notch/row/visibility";
 import { holdLevels } from "../../platform/audio";
 import { useNowPlaying } from "../../platform/media";
-import { isNative, noWinApis } from "../../platform/native";
+import { isNative } from "../../platform/native";
 import { taskbar } from "../../platform/services";
 import { settings } from "../../settings/store";
 import { useDiscordCall } from "../discord/store";
 import { downloads } from "../downloads/store";
-import { useGithubOverview, useGithubViewer } from "../github/store";
-import { useLeetcodeViewer } from "../leetcode/store";
 import { history, scriptParts } from "../notices/store";
 import { RELEASE_CAPTURE_MS } from "../now-playing/Equalizer";
 import { useLyricLine } from "../now-playing/lyrics";
@@ -35,7 +31,6 @@ import { anyBarTool, barPanels, onBarShows } from "./barPanels";
 import { EMPTY_FEED, barFeed, feedStores, noticeCount, panelOpen, panelStores } from "./barStores";
 import { BluetoothSource, TempsSource } from "./deviceSources";
 import { CryptoSource, CurrencySource } from "./marketSources";
-import { CloudflareSource, RevenueSource } from "./serviceSources";
 import { variantOf } from "./model";
 import { BAR_TOOLS } from "./panelModel";
 import { useSlice } from "./slice";
@@ -63,7 +58,7 @@ const barMedia = createStore(false);
 
 /** The Windows app only: shares the widgets' data with the bar from its hello on, the panel's stores while the panel shows a tool, and follows whether the bar shows. */
 export function startBarShare() {
-  if (!isNative || noWinApis) return;
+  if (!isNative) return;
   // The panel's raw stores go to the bar only while a tool shows there.
   barPanels.subscribe(() => panelOpen.set(anyBarTool()));
   onBarShows("media", (on) => barMedia.set(on));
@@ -214,28 +209,6 @@ function DiscordSource() {
   return null;
 }
 
-/** Today's contributions, or with the Overview version the stars, PRs and issues: each source runs only for the version shown. */
-function GithubSource() {
-  return variantOf(settings.use().taskbar.variants, "github") === "overview" ? <GithubOverviewSource /> : <GithubTodaySource />;
-}
-
-function GithubTodaySource() {
-  useGithubViewer();
-  useSlice("github", useGithubToday());
-  return null;
-}
-
-function GithubOverviewSource() {
-  useSlice("githubOverview", useGithubOverview());
-  return null;
-}
-
-function LeetcodeSource() {
-  useLeetcodeViewer();
-  useSlice("leetcode", useLeetcodeToday());
-  return null;
-}
-
 function ScriptSource() {
   useSlice("script", scriptParts.use());
   return null;
@@ -281,8 +254,6 @@ const SOURCES: Partial<Record<PartId, () => ReactNode>> = {
   calendar: CalendarSource,
   downloads: DownloadsSource,
   discord: DiscordSource,
-  github: GithubSource,
-  leetcode: LeetcodeSource,
   script: ScriptSource,
   disk: DiskSource,
   processes: ProcessesSource,
@@ -294,8 +265,6 @@ const SOURCES: Partial<Record<PartId, () => ReactNode>> = {
   unread: UnreadSource,
   screentime: ScreenTimeSource,
   timeline: TimelineSource,
-  revenue: RevenueSource,
-  cloudflare: CloudflareSource,
 };
 
 /**

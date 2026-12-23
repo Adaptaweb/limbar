@@ -1,6 +1,5 @@
 import { createStore, setAside } from "../lib/store";
 import type { LinePeek } from "../notch/preview";
-import { isMac, isLinux, noWinApis } from "../platform/native";
 import { isLanguage, type LanguageSetting } from "../i18n/core";
 import type { AlarmDuration, AlarmSound } from "../lib/sound";
 import { CLOSED_DEFAULTS, normalizeClosed, type ClosedSettings } from "../notch/row/parts";
@@ -26,7 +25,6 @@ import { normalizeRainRadius, type RainRadius } from "../features/weather/rain";
 import { LYRIC_SOURCE_DEFAULTS, normalizeSources, type LyricSourceSetting } from "../features/now-playing/lyricSources";
 import { normalizeSearch, type SearchSetting } from "../features/overview/search";
 import { TASKBAR_DEFAULTS, normalizeTaskbar, type TaskbarSettings } from "../features/taskbar/model";
-import { normalizeCloudflare, type CloudflareZone } from "../features/cloudflare/cloudflare";
 import { WALLPAPER_DEFAULTS, normalizeWallpapers, type WallpaperSettings } from "../features/wallpapers/model";
 
 export type AskProvider = "openrouter" | "openai" | "anthropic" | "gemini" | "custom";
@@ -47,8 +45,8 @@ export interface Settings {
   fullscreenClick: boolean;
   /** Order = order in the tool bar. Installed plugins are tools `plugin:<id>` (src/features/plugins). */
   tools: { id: string; enabled: boolean }[];
-  /** Portfolio: Trading 212 account, and the base currency ("" = not chosen yet, see features/trading/base.ts). */
-  trading: { env: "live" | "demo"; base: string };
+  /** The base currency of the converter, the calculator and the bar's markets ("" = the region's, see features/convert/base.ts); under the name it was first saved with. */
+  trading: { base: string };
   /** AI usage: which providers are shown (order = display order). */
   usage: { claude: boolean; codex: boolean; gemini: boolean; cursor: boolean; openrouter: boolean; deepseek: boolean; zai: boolean };
   /** AI usage cards: order, names typed by the user, model prices set by hand. */
@@ -123,8 +121,6 @@ export interface Settings {
   /** To-do reminders (sound), dates in plain words in the new-task field, the water reminder and the quote line in Overview. */
   /** `search`: Overview's web search line and its engine, or "off". `overview`: which of Overview's other parts show (overview/parts.ts). */
   productivity: { reminderSound: boolean; nlDates: boolean; quotes: boolean; search: SearchSetting; water: WaterConfig; overview: OverviewParts; overviewPowerButtons: OverviewPowerButton[] };
-  /** Terminal tool: shell, font size in px, start folder ("" = home), end the shell when the notch closes. */
-  terminal: { shell: "pwsh" | "powershell" | "cmd"; fontSize: number; startDir: string; endOnClose: boolean };
   /**
    * Music: the lyrics panel in Now Playing is open; the Song title part shows the current lyric line; the closed notch
    * shows only cover and line while synced lyrics play; the player shown whatever else plays (media app ID, null = automatic).
@@ -173,13 +169,6 @@ export interface Settings {
    * `hotkeyOffer`: the opt-in under the tiles, until its × hides it for good (the switch stays in Settings).
    */
   launcher: { favorites: Favorite[] | null; hotkeys: boolean; hotkeyOffer: boolean; iconSize: LauncherIconSize; names: boolean };
-  /** GitHub activity: the public username. An optional token is stored with the secrets. */
-  /** `repo`: the repo the GitHub widget's Overview reads (`owner/name`); empty for all of `user`'s own. */
-  github: { user: string; repo: string };
-  /** LeetCode activity: the public username. */
-  leetcode: { user: string };
-  /** The zone the bar's Cloudflare widget reads, with its name and account for the dashboard and the Workers; the token is with the secrets. */
-  cloudflare: CloudflareZone;
   /** Calendar: ICS links and CalDAV accounts (the link or app password is stored with the secrets), the notice before an event, the next-event part's horizon. */
   calendar: CalendarSettings;
   /** Live notices: Windows notifications and crest-notify in the closed notch, with per-app rules and quiet hours. */
@@ -216,8 +205,6 @@ export interface Settings {
   wallpapers: WallpaperSettings;
   /** The Files tool (Windows): the folder its results go to, "" for beside the originals (src/features/files). */
   files: { outDir: string };
-  /** The Pomelo wheel (Windows, not in the Store build): a separate program Crest starts while this is on (src/features/pomelo). */
-  pomelo: { wheel: boolean };
 }
 
 const defaults: Settings = {
@@ -225,7 +212,7 @@ const defaults: Settings = {
   hoverDelay: "normal",
   fullscreenClick: false,
   tools: TOOL_IDS.map((id) => ({ id, enabled: !DEFAULT_OFF.has(id) })),
-  trading: { env: "live", base: "" },
+  trading: { base: "" },
   usage: { claude: true, codex: true, gemini: true, cursor: false, openrouter: false, deepseek: false, zai: false },
   aiUsage: USAGE_CARDS_DEFAULTS,
   ask: {
@@ -253,7 +240,6 @@ const defaults: Settings = {
   updates: { auto: true, install: true, count: true },
   timer: { look: "clean", clockLook: "standard", color: "orange", clockColor: "white", focusSound: "off", focusVolume: 0.3, longBreak: false },
   productivity: { reminderSound: true, nlDates: true, quotes: false, search: "off", water: WATER_DEFAULTS, overview: OVERVIEW_PARTS_DEFAULT, overviewPowerButtons: normalizeOverviewPowerButtons(undefined) },
-  terminal: { shell: "pwsh", fontSize: 13, startDir: "", endOnClose: false },
   music: {
     lyricsOpen: false,
     titleLyrics: false,
@@ -277,9 +263,6 @@ const defaults: Settings = {
   themes: THEME_DEFAULTS,
   system: { colors: "calm", gpu: "", gpuIndex: 0, sort: "cpu", interval: 1, rowInterval: "auto", allGpus: false },
   launcher: { favorites: null, hotkeys: false, hotkeyOffer: true, iconSize: "medium", names: true },
-  github: { user: "", repo: "" },
-  leetcode: { user: "" },
-  cloudflare: { zone: "", zoneName: "", account: "" },
   calendar: CALENDAR_DEFAULTS,
   notices: NOTICE_DEFAULTS,
   behavior: WINDOW_DEFAULTS,
@@ -296,7 +279,6 @@ const defaults: Settings = {
   screenTime: { on: false },
   wallpapers: WALLPAPER_DEFAULTS,
   files: { outDir: "" },
-  pomelo: { wheel: false },
 };
 
 /** °F and 12 h where the Windows region uses them (US & co.), otherwise °C and 24 h. */
@@ -329,6 +311,9 @@ export const firstRun = (() => {
 
 export const settings = createStore<Settings>(defaults, { persist: "settings" });
 
+/** What only services and tools Crest no longer has saved here; dropped as the settings load. Above the migration, which runs as this file loads. */
+const RETIRED = ["language", "terminal", "github", "leetcode", "cloudflare", "pomelo"];
+
 // Fill in settings from older versions: new fields + append new tools.
 try {
   settings.set(migrate);
@@ -338,9 +323,9 @@ try {
   settings.set(defaults);
 }
 
-/** Crest's bar is on. Windows only: a Mac, which has no bar, never reads it on from a restored backup. */
+/** Crest's bar is on. */
 export function barOn(s: Settings): boolean {
-  return s.taskbar.enabled && !noWinApis;
+  return s.taskbar.enabled;
 }
 
 /** The screen edge Crest's bar takes while it is on, null while it is off. */
@@ -353,7 +338,8 @@ function besideBar(s: Settings): Settings {
   return { ...s, dock: dockBesideBar(s.dock, barEdge(s)) };
 }
 
-function migrate({ language: _old, ...s }: Settings & { language?: unknown }): Settings {
+function migrate(saved: Settings): Settings {
+  const s = Object.fromEntries(Object.entries(saved).filter(([key]) => !RETIRED.includes(key))) as unknown as Settings;
   const known = new Set<string>(TOOL_IDS);
   // Plugin tools stay; src/features/plugins/store.ts drops those no longer installed once it has read the list.
   const tools = (s.tools ?? []).filter((t) => known.has(t.id) || /^plugin:[a-z0-9-]{3,32}$/.test(t.id));
@@ -370,23 +356,22 @@ function migrate({ language: _old, ...s }: Settings & { language?: unknown }): S
     lang: s.lang === "system" || isLanguage(s.lang) ? s.lang : "system",
     fullscreenClick: s.fullscreenClick === true,
     tools,
-    trading: { ...defaults.trading, ...s.trading },
+    trading: { base: typeof s.trading?.base === "string" ? s.trading.base : "" },
     usage: { ...defaults.usage, ...s.usage },
     aiUsage: normalizeCards(s.aiUsage),
-    // A saved y that is not a finite number (null, a string) would place the capsule nowhere; a Mac has no Follow or All modes (an older build offered them).
+    // A saved y that is not a finite number (null, a string) would place the capsule nowhere.
     display: {
       ...defaults.display,
       ...s.display,
       focusStyle: s.display?.focusStyle === "line" ? "line" : "dim",
-      // Linux has no click-through to go with it (the pointer is not polled there, see linux/input.rs).
-      focusClicks: !isLinux && s.display?.focusClicks === true,
+      focusClicks: s.display?.focusClicks === true,
       lineColor: normalizeLineColor(s.display?.lineColor),
       linePeek: s.display?.linePeek === "notch" || s.display?.linePeek === "capsule" ? s.display.linePeek : "line",
       keepMotion: s.display?.keepMotion === true,
       bounce: s.display?.bounce !== false,
       brightnessAll: s.display?.brightnessAll === true,
       brightnessStep: normalizeBrightnessStep(s.display?.brightnessStep),
-      y: fitCapsuleTop(s.display?.y), monitorMode: noWinApis ? "chosen" : normalizeMonitorMode(s.display?.monitorMode) },
+      y: fitCapsuleTop(s.display?.y), monitorMode: normalizeMonitorMode(s.display?.monitorMode) },
     gaming: { ...defaults.gaming, ...s.gaming },
     discord: { ...defaults.discord, ...s.discord },
     alarm: { ...defaults.alarm, ...s.alarm },
@@ -409,10 +394,9 @@ function migrate({ language: _old, ...s }: Settings & { language?: unknown }): S
       ...s.productivity,
       search: normalizeSearch(s.productivity?.search),
       water: normalizeWater(s.productivity?.water),
-      overview: normalizeOverviewParts(s.productivity?.overview, isMac),
+      overview: normalizeOverviewParts(s.productivity?.overview),
       overviewPowerButtons: normalizeOverviewPowerButtons(s.productivity?.overviewPowerButtons),
     },
-    terminal: { ...defaults.terminal, ...s.terminal },
     music: { ...defaults.music, ...s.music, lyricSources: normalizeSources(s.music?.lyricSources) },
     // Coloured icons moved from Hardware (closed-row readings only) to Themes (the whole app).
     themes: normalizeThemeSettings(s.themes, legacyIconColors(s.system)),
@@ -425,9 +409,6 @@ function migrate({ language: _old, ...s }: Settings & { language?: unknown }): S
       iconSize: normalizeIconSize(s.launcher?.iconSize),
       names: s.launcher?.names !== false,
     },
-    github: { ...defaults.github, ...s.github, repo: typeof s.github?.repo === "string" ? s.github.repo : "" },
-    leetcode: { ...defaults.leetcode, ...s.leetcode },
-    cloudflare: normalizeCloudflare(s.cloudflare),
     calendar: normalizeCalendar(s.calendar),
     capture: { ...defaults.capture, ...s.capture },
     recorder: { ...defaults.recorder, ...s.recorder },
@@ -447,8 +428,6 @@ function migrate({ language: _old, ...s }: Settings & { language?: unknown }): S
     screenTime: { on: s.screenTime?.on === true },
     wallpapers: normalizeWallpapers(s.wallpapers),
     files: { outDir: typeof s.files?.outDir === "string" ? s.files.outDir : "" },
-    // Only an explicit true starts a process.
-    pomelo: { wheel: s.pomelo?.wheel === true },
   });
 }
 

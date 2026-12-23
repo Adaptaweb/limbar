@@ -30,7 +30,6 @@ const VARIANT_LABEL: Record<string, string> = {
   classic: "Klassisch",
   coin: "Münze",
   stock: "Aktie",
-  portfolio: "Depot",
   text: "Titelzeile",
   play: "Mit Wiedergabetaste",
   cover: "Cover und Tasten",
@@ -48,8 +47,6 @@ const VARIANT_LABEL: Record<string, string> = {
   cities: "Weltuhren",
   // Today, not "Tag": that key is the daytime of the weather in several languages.
   day: "Heute",
-  today: "Heute",
-  overview: "Übersicht",
   month: "Monat",
   year: "Jahr",
   details: "Details",
@@ -70,10 +67,6 @@ const VARIANT_LABEL: Record<string, string> = {
   ahead: "Nächste Stunden",
   thumb: "Vorschau",
   keys: "Vorschau und Tasten",
-  mrr: "MRR",
-  visits: "Besuche",
-  traffic: "Datenverkehr",
-  workers: "Workers",
 };
 
 export const choiceLabel = (c: WidgetChoice) => t(c.variant === "digital" ? (c.date ? "Uhrzeit und Datum" : "Nur Uhrzeit") : VARIANT_LABEL[c.variant ?? ""]);

@@ -1,6 +1,6 @@
 //! Settings → Resources: what Crest takes now, as Task Manager counts it. Read only while that page is open (it asks every 2 s).
 //!
-//! - Crest's processes: crest.exe and every descendant of it named crest.exe, msedgewebview2.exe or Pomelo.exe; an app opened from
+//! - Crest's processes: crest.exe and every descendant of it named crest.exe or msedgewebview2.exe; an app opened from
 //!   the bar is Crest's child too and does not count, nor does another app's WebView2.
 //! - RAM: each one's private working set (Task Manager's Memory column).
 //! - CPU: sysinfo between two calls, as a share of all cores.
@@ -20,7 +20,7 @@ use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFOR
 use crate::system::Pdh;
 
 /// Names of Crest's own processes, lowercase.
-const OURS: [&str; 4] = ["limbar.exe", "crest.exe", "msedgewebview2.exe", "pomelo.exe"];
+const OURS: [&str; 3] = ["limbar.exe", "crest.exe", "msedgewebview2.exe"];
 
 /// `root` and its descendants with one of Crest's names, from (pid, parent, lowercase name). Pure.
 fn ours(tree: &[(u32, u32, String)], root: u32) -> Vec<u32> {
@@ -65,7 +65,6 @@ pub struct ResourcesNow {
     crest_mb: f64,
     webview_mb: f64,
     graphics_mb: f64,
-    pomelo_mb: f64,
 }
 
 /// Kept between calls: CPU and GPU are rates over the time since the last one.
@@ -110,9 +109,7 @@ pub fn resources_now(state: State<'_, ResourcesState>) -> Option<ResourcesNow> {
         let mb = private_mb(pid);
         cpu += f64::from(p.cpu_usage());
         let name = p.name().to_string_lossy().to_lowercase();
-        if name == "pomelo.exe" {
-            now.pomelo_mb += mb;
-        } else if name == "limbar.exe" || name == "crest.exe" {
+        if name == "limbar.exe" || name == "crest.exe" {
             now.crest_mb += mb;
         } else {
             now.webview_mb += mb;
@@ -139,13 +136,12 @@ mod tests {
     }
 
     #[test]
-    fn only_crest_and_its_own_webview2_and_pomelo_count() {
+    fn only_crest_and_its_own_webview2_count() {
         let tree = [
             p(10, 1, "crest.exe"),
             p(11, 10, "crest.exe"),           // a guard
             p(20, 10, "msedgewebview2.exe"),  // Crest's WebView2 browser
             p(21, 20, "msedgewebview2.exe"),  // its GPU process
-            p(30, 10, "pomelo.exe"),          // the wheel
             p(40, 10, "chrome.exe"),          // an app opened from the bar
             p(41, 40, "chrome.exe"),
             p(50, 1, "msedgewebview2.exe"),   // another app's WebView2
@@ -153,7 +149,7 @@ mod tests {
         ];
         let mut got = ours(&tree, 10);
         got.sort_unstable();
-        assert_eq!(got, vec![10, 11, 20, 21, 30]);
+        assert_eq!(got, vec![10, 11, 20, 21]);
     }
 
     #[test]

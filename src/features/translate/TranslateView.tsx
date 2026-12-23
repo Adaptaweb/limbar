@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowsLeftRight, Check, Copy, Trash, X } from "../../ui/iconset";
 import { HeaderActions, HeaderButton } from "../../notch/header";
 import { createStore } from "../../lib/store";
-import { isMac, isNative } from "../../platform/native";
+import { isNative } from "../../platform/native";
 import { settings, updateSettings } from "../../settings/store";
 import { Button, Select } from "../../ui/controls";
 import { lang, locale, t, tBackend } from "../../i18n";
@@ -13,8 +13,8 @@ import { secrets } from "../../platform/services";
 import { LANGS, MAX_CHARS, joinLines, linesOf, plan, providerPrompt, sourceOf, targetOf } from "./logic";
 
 /*
- * The local engine is Bergamot as WebAssembly in the page's worker, with the files from src-tauri/src/translate.rs, which is
- * built on every platform: it translates on Windows x64, Windows ARM64 and macOS alike. Only the browser preview has none.
+ * The local engine is Bergamot as WebAssembly in the page's worker, with the files from src-tauri/src/translate.rs: it
+ * translates on Windows x64 and ARM64 alike. Only the browser preview has none.
  */
 
 interface Draft {
@@ -256,7 +256,7 @@ export function TranslateView() {
           {text.length.toLocaleString(locale())} / {MAX_CHARS.toLocaleString(locale())}
         </span>
         <Button primary disabled={busy || (p.kind !== "local" && p.kind !== "provider")} onClick={() => void translate()}>
-          <span title={`${isMac ? "Cmd" : t("Strg")} + Enter`}>{t("Übersetzen")}</span>
+          <span title={`${t("Strg")} + Enter`}>{t("Übersetzen")}</span>
         </Button>
       </div>
     </div>

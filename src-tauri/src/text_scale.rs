@@ -34,7 +34,6 @@ fn factor(percent: Option<u32>) -> f64 {
 }
 
 /// HKCU\Software\Microsoft\Accessibility\TextScaleFactor, which UISettings.TextScaleFactor (and WebView2 with it) reads.
-#[cfg(windows)]
 fn read() -> Option<u32> {
     use windows::core::w;
     use windows::Win32::Foundation::ERROR_SUCCESS;
@@ -52,11 +51,6 @@ fn read() -> Option<u32> {
         )
     } == ERROR_SUCCESS;
     found.then_some(value)
-}
-
-#[cfg(not(windows))]
-fn read() -> Option<u32> {
-    None
 }
 
 #[cfg(test)]

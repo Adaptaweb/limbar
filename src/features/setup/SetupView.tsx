@@ -8,7 +8,7 @@ import { settings, updateSettings } from "../../settings/store";
 import { Button, Group, StyleCards } from "../../ui/controls";
 import { CREST_SERVICES } from "../../lib/brand";
 import { ClosedStyle, CountRow, OpenRows, ShortcutRow } from "../settings/SettingsView";
-import { isNative, noWinApis } from "../../platform/native";
+import { isNative } from "../../platform/native";
 import { NoticeSwitches } from "../notices/NoticesSettings";
 import { TaskbarSwitch, useTaskbarShown } from "../taskbar/TaskbarSettings";
 import { applyPreset, matchPreset, setupSteps, type PresetFields, type PresetId } from "./presets";
@@ -23,7 +23,7 @@ const pick = ({ tools, closed, music }: PresetFields): PresetFields => ({ tools,
  * each choice applies as it is made, as in Settings, and stays when the setup is skipped.
  */
 export function SetupView() {
-  const steps = setupSteps({ bar: useTaskbarShown(), notices: !noWinApis });
+  const steps = setupSteps({ bar: useTaskbarShown() });
   const STEPS = steps.length;
   const [state, setState] = useState(() => (session ??= { step: 0, preset: matchPreset(settings.get()), original: pick(settings.get()) }));
   const set = (patch: Partial<typeof state>) => setState((session = { ...state, ...patch }));
@@ -112,7 +112,7 @@ function PresetStep({ preset, original, onPick }: { preset: PresetId; original: 
   const hint = {
     music: t("Wiedergabe und Timer; geschlossen Songtitel mit Songtext und Equalizer"),
     productivity: t("Timer, To-Dos, Notiz, Zwischenablage, Ablage, Converter und Wetter"),
-    ai: t("Ask, AI-Nutzung und Terminal; geschlossen die Kontingent-Ringe"),
+    ai: t("Ask und AI-Nutzung; geschlossen die Kontingent-Ringe"),
     custom: t("Die Tools antippen, die du willst"),
   }[preset];
 

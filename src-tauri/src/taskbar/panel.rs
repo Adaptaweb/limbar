@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 /// What the bridge may refresh (`REFRESH` in src/lib/bridge.ts).
-const REFRESH: [&str; 8] = ["usage", "github", "leetcode", "calendar", "discord", "plugins", "offline", "notices"];
+const REFRESH: [&str; 6] = ["usage", "calendar", "discord", "plugins", "offline", "notices"];
 
 /// The tool the bar's panel shows, or None once it closes or shows something else (the tray, the apps behind …, the quick panel).
 #[tauri::command]
@@ -53,7 +53,7 @@ pub(crate) fn bar_ask(v: &Value) -> Option<Value> {
             let id = v.get("id")?.as_str().filter(|id| (1..=128).contains(&id.chars().count()))?;
             Some(json!({ "kind": kind, "id": id }))
         }
-        "presentation" | "awakeOff" | "renewClaude" | "noticesClear" | "timerSilence" => Some(json!({ "kind": kind })),
+        "presentation" | "awakeOff" | "noticesClear" | "timerSilence" => Some(json!({ "kind": kind })),
         _ => None,
     }
 }
@@ -68,8 +68,8 @@ mod tests {
     fn the_bar_asks_only_what_it_may() {
         let kept = |v: Value| assert_eq!(bar_ask(&v), Some(v.clone()), "{v}");
         let refused = |v: Value| assert_eq!(bar_ask(&v), None, "{v}");
-        kept(json!({ "kind": "refresh", "what": "github" }));
-        kept(json!({ "kind": "refresh", "what": "github", "force": true }));
+        kept(json!({ "kind": "refresh", "what": "calendar" }));
+        kept(json!({ "kind": "refresh", "what": "calendar", "force": true }));
         refused(json!({ "kind": "refresh", "what": "evil" }));
         for minutes in [json!(1), json!(30), json!(1440), json!(null)] {
             kept(json!({ "kind": "awake", "minutes": minutes }));
@@ -79,7 +79,7 @@ mod tests {
         }
         // Null keeps the machine awake until it is turned off: a request without the field is not one.
         refused(json!({ "kind": "awake" }));
-        for kind in ["awakeOff", "renewClaude", "noticesClear", "timerSilence", "presentation"] {
+        for kind in ["awakeOff", "noticesClear", "timerSilence", "presentation"] {
             kept(json!({ "kind": kind }));
         }
         kept(json!({ "kind": "focusMute", "on": true }));

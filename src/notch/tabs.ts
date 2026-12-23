@@ -7,7 +7,6 @@ import {
   CheckCircle,
   ClipboardText,
   CloudSun,
-  Code,
   Cpu,
   Drop,
   Gauge,
@@ -17,7 +16,6 @@ import {
   Hourglass,
   ImageSquare,
   MagnifyingGlass,
-  GithubLogo,
   RocketLaunch,
   SquaresFour,
   MusicNotesSimple,
@@ -26,12 +24,10 @@ import {
   Timer,
   Tray,
   Vault,
-  TerminalWindow,
   type Icon,
 } from "../ui/iconset";
-import { DepotIcon } from "../ui/icons";
 import type { Hue } from "../features/themes/hues";
-import { DiscordLogo, LeetcodeLogo } from "../ui/brands";
+import { DiscordLogo } from "../ui/brands";
 import { OverviewView } from "../features/overview/OverviewView";
 import { NowPlayingView } from "../features/now-playing/NowPlayingView";
 import { MIN_HEIGHT as MUSIC_MIN_H } from "../features/now-playing/coverSize";
@@ -43,24 +39,19 @@ import { ClipboardView } from "../features/clipboard/ClipboardView";
 import { ShelfView } from "../features/shelf/ShelfView";
 import { AskView } from "../features/ask/AskView";
 import { ConvertView } from "../features/convert/ConvertView";
-import { TradingView } from "../features/trading/TradingView";
 import { UsageView } from "../features/usage/UsageView";
 import { WeatherView } from "../features/weather/WeatherView";
 import { SystemView } from "../features/system/SystemView";
 import { DiscordView } from "../features/discord/DiscordView";
 import { VaultView } from "../features/vault/VaultView";
 import { WaterView } from "../features/water/WaterView";
-import { ScratchpadView } from "../features/scratchpad/ScratchpadView";
 import { QUOTE_LINE_H } from "../features/quotes/QuoteLine";
 import { SEARCH_LINE_H } from "../features/overview/SearchLine";
 import { overviewHeight } from "../features/overview/parts";
 import { settings } from "../settings/store";
 import { NoticesView } from "../features/notices/NoticesView";
 import { SettingsView } from "../features/settings/SettingsView";
-import { TerminalView } from "../features/terminal/TerminalView";
 import { LauncherView } from "../features/launcher/LauncherView";
-import { GithubView } from "../features/github/GithubView";
-import { LeetcodeView } from "../features/leetcode/LeetcodeView";
 import { CalendarView } from "../features/calendar/CalendarView";
 import { CaptureView } from "../features/capture/CaptureView";
 import { SetupView } from "../features/setup/SetupView";
@@ -77,8 +68,6 @@ import { GlobeHemisphereWest } from "../ui/iconset";
 import { ClocksView } from "../features/clocks/ClocksView";
 import { Scroll } from "../ui/iconset";
 import { TeleprompterView } from "../features/teleprompter/TeleprompterView";
-import { Robot } from "../ui/iconset";
-import { AgentsView } from "../features/agents/AgentsView";
 import { CalcView } from "../features/calc/CalcView";
 import { ScreenTimeView } from "../features/screentime/ScreenTimeView";
 import { WallpapersView } from "../features/wallpapers/WallpapersView";
@@ -87,15 +76,6 @@ import { TranslateView } from "../features/translate/TranslateView";
 import { Files } from "../ui/iconset";
 import { FilesView } from "../features/files/FilesView";
 import { pluginTab } from "../features/plugins/tabs";
-import { isMac, isLinux, noWinApis } from "../platform/native";
-
-/** Tools built on Windows APIs with no Mac version yet (src-tauri/src/macos/); a Mac doesn't list them. */
-/** Tools whose backend has no Linux version yet (wallpapers and screen time answer "unsupported" there). */
-const NOT_ON_LINUX = new Set(["wallpapers", "screentime"]);
-const WINDOWS_ONLY = new Set(["shelf", "system", "discord", "vault", "terminal", "launcher", "notices", "capture", "recorder", "camera", "files"]);
-
-/** Of those, the ones that have a Linux version (src-tauri/src/linux/): Linux lists them. */
-const LINUX_TOOLS = new Set(["system", "notices", "capture", "camera"]);
 
 /**
  * Registry of all tools in the open notch. New tool = new entry here
@@ -116,7 +96,7 @@ export interface NotchTab {
   View: ComponentType;
 }
 
-export const tabs: NotchTab[] = ([
+export const tabs: NotchTab[] = [
   {
     id: "overview",
     hue: "blue",
@@ -126,7 +106,7 @@ export const tabs: NotchTab[] = ([
     // follows the settings.
     get size() {
       const { quotes, search, overview } = settings.get().productivity;
-      return { w: 520, h: overviewHeight(overview, isMac, !noWinApis) + (quotes ? QUOTE_LINE_H : 0) + (search !== "off" ? SEARCH_LINE_H : 0) };
+      return { w: 520, h: overviewHeight(overview) + (quotes ? QUOTE_LINE_H : 0) + (search !== "off" ? SEARCH_LINE_H : 0) };
     },
     View: OverviewView,
   },
@@ -138,18 +118,13 @@ export const tabs: NotchTab[] = ([
   { id: "shelf", hue: "amber", label: "Ablage", icon: Tray, size: { w: 560, h: 236 }, View: ShelfView },
   { id: "ask", hue: "violet", label: "Ask", icon: Sparkle, size: { w: 560, h: 440 }, View: AskView },
   { id: "convert", hue: "rose", label: "Converter", icon: ArrowsLeftRight, size: { w: 520, h: 210 }, View: ConvertView },
-  { id: "trading", hue: "emerald", label: "Depot", icon: DepotIcon, size: { w: 560, h: 380 }, View: TradingView },
   { id: "usage", hue: "purple", label: "AI-Nutzung", icon: Gauge, size: { w: 600, h: 320 }, View: UsageView },
   { id: "weather", hue: "sky", label: "Wetter", icon: CloudSun, size: { w: 640, h: 330 }, View: WeatherView },
   { id: "system", hue: "red", label: "Hardware", icon: Cpu, size: { w: 720, h: 380 }, View: SystemView },
   { id: "discord", hue: "indigo", label: "Discord", icon: DiscordLogo, size: { w: 520, h: 210 }, View: DiscordView },
   { id: "vault", hue: "slate", label: "Tresor", icon: Vault, size: { w: 560, h: 324 }, View: VaultView },
   { id: "water", hue: "cyan", label: "Wasser", icon: Drop, size: { w: 520, h: 236 }, View: WaterView },
-  { id: "scratchpad", hue: "lime", label: "Code-Notizblock", icon: Code, size: { w: 600, h: 320 }, View: ScratchpadView },
-  { id: "terminal", hue: "slate", label: "Terminal", icon: TerminalWindow, size: { w: 720, h: 460 }, View: TerminalView },
   { id: "launcher", hue: "orange", label: "Launcher", icon: RocketLaunch, size: { w: 520, h: 210 }, View: LauncherView },
-  { id: "github", hue: "violet", label: "GitHub", icon: GithubLogo, size: { w: 520, h: 236 }, View: GithubView },
-  { id: "leetcode", hue: "amber", label: "LeetCode", icon: LeetcodeLogo, size: { w: 520, h: 248 }, View: LeetcodeView },
   // Its size is the bar clock's Calendar half too (CLOCK_CALENDAR, taskbar/panelModel.ts): change both.
   { id: "calendar", hue: "red", label: "Kalender", icon: CalendarBlank, size: { w: 560, h: 340 }, View: CalendarView },
   { id: "notices", hue: "amber", label: "Mitteilungen", icon: BellSimple, size: { w: 560, h: 320 }, View: NoticesView },
@@ -160,13 +135,12 @@ export const tabs: NotchTab[] = ([
   { id: "colour", hue: "purple", label: "Farbe", icon: Eyedropper, size: { w: 620, h: 420 }, View: ColourView },
   { id: "clocks", hue: "indigo", label: "Uhren", icon: GlobeHemisphereWest, size: { w: 620, h: 372 }, View: ClocksView },
   { id: "teleprompter", hue: "amber", label: "Prompter", icon: Scroll, size: { w: 560, h: 340 }, View: TeleprompterView },
-  { id: "agents", hue: "indigo", label: "Agents", icon: Robot, size: { w: 560, h: 320 }, View: AgentsView },
   { id: "calc", hue: "indigo", label: "Rechner", icon: Calculator, size: { w: 600, h: 320 }, View: CalcView },
   { id: "screentime", hue: "purple", label: "Bildschirmzeit", icon: Hourglass, size: { w: 600, h: 340 }, View: ScreenTimeView },
   { id: "wallpapers", hue: "sky", label: "Hintergründe", icon: ImageSquare, size: { w: 620, h: 440 }, View: WallpapersView },
   { id: "translate", hue: "cyan", label: "Übersetzen", icon: Translate, size: { w: 640, h: 340 }, View: TranslateView },
   { id: "files", hue: "lime", label: "Dateien", icon: Files, size: { w: 580, h: 340 }, View: FilesView },
-] satisfies NotchTab[]).filter((t) => (!noWinApis || !WINDOWS_ONLY.has(t.id) || (isLinux && LINUX_TOOLS.has(t.id))) && !(isLinux && NOT_ON_LINUX.has(t.id)));
+];
 
 /** Settings: reached via the gear, not in the tool bar. */
 export const settingsTab: NotchTab = { id: "settings", label: "Einstellungen", icon: GearSix, size: { w: 660, h: 460 }, View: SettingsView };

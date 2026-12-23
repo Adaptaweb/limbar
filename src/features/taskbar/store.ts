@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { followStores } from "../../lib/bridge";
 import { createStore } from "../../lib/store";
 import { listening, tauriTransport } from "../../lib/tauriTransport";
-import { isNative, noWinApis, settingsWindow } from "../../platform/native";
+import { isNative, settingsWindow } from "../../platform/native";
 import { display, status, taskbar, type RecycleBin } from "../../platform/services";
 import { islandOff } from "../window/model";
 import { settings, updateSettings } from "../../settings/store";
@@ -105,7 +105,7 @@ export function followScreen(label: string): Promise<void> {
  * while the bar is on, what is pinned or unpinned on Windows' taskbar follows on it (followPins).
  */
 export function startTaskbar() {
-  if (!isNative || noWinApis) return;
+  if (!isNative) return;
   let last = "";
   let lastAnim = "";
   let lastIsland: boolean | null = null;

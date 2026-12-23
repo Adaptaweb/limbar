@@ -253,7 +253,6 @@ pub fn pipe_name(session: u32, sid: &str) -> String {
 }
 
 /// The current user's SID ("S-1-5-21-…") and logon session id.
-#[cfg(windows)]
 pub fn identity() -> Option<(u32, String)> {
     use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
     use windows::Win32::System::Threading::{GetCurrentProcess, GetCurrentProcessId};
@@ -265,14 +264,12 @@ pub fn identity() -> Option<(u32, String)> {
 }
 
 /// This process's user SID and integrity level (0x2000 medium, 0x3000 high, 0x1000 low).
-#[cfg(windows)]
 pub fn own_token() -> Option<(String, u32)> {
     unsafe { process_token(windows::Win32::System::Threading::GetCurrentProcess()) }
 }
 
 /// Another process's user SID and integrity level, or None when it cannot be opened (another user's process usually
 /// cannot).
-#[cfg(windows)]
 pub fn pid_token(pid: u32) -> Option<(String, u32)> {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
@@ -284,7 +281,6 @@ pub fn pid_token(pid: u32) -> Option<(String, u32)> {
     }
 }
 
-#[cfg(windows)]
 unsafe fn process_token(process: windows::Win32::Foundation::HANDLE) -> Option<(String, u32)> {
     use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
     use windows::Win32::Security::Authorization::ConvertSidToStringSidW;

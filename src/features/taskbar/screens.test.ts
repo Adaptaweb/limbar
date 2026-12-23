@@ -22,8 +22,8 @@ test("a change on one bar leaves the others as they are", () => {
   const second = { ...base, ...withZones(base, TWO, (z) => addWidget(z, "weather", "left")) };
   assert.equal(second.zones, zones);
   assert.deepEqual(zonesFor(second, TWO), { left: ["weather"], center: ["start", "apps"], right: ["sys:desktop", "tray", "status"] });
-  const main = { ...second, ...withZones(second, null, (z) => addWidget(z, "github", "left")) };
-  assert.deepEqual(main.zones.left, ["rings", "tool:timer", "github"]);
+  const main = { ...second, ...withZones(second, null, (z) => addWidget(z, "processes", "left")) };
+  assert.deepEqual(main.zones.left, ["rings", "tool:timer", "processes"]);
   assert.deepEqual(zonesFor(main, TWO), zonesFor(second, TWO));
   // Following the main bar again.
   assert.equal(ownZones({ ...main, ...withScreen(main, TWO, { zones: null }) }, TWO), null);
@@ -104,7 +104,7 @@ test("an item moves to the same side of another monitor's bar", () => {
   assert.ok(zonesFor(moved, TWO).left.includes("weather"));
   const back = { ...moved, ...withMoved(moved, "weather", TWO, null) };
   assert.ok(back.zones.left.includes("weather") && !zonesFor(back, TWO).left.includes("weather"));
-  assert.deepEqual(withMoved(t, "github", null, TWO), {}); // not on that bar: nothing to move
+  assert.deepEqual(withMoved(t, "processes", null, TWO), {}); // not on that bar: nothing to move
 });
 
 test("each bar shows the apps chosen for it, and only a choice other than all is saved", () => {

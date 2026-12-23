@@ -4,7 +4,7 @@ import { MotionConfig } from "motion/react";
 import "./styles/global.css";
 import { Notch } from "./notch/Notch";
 import { DesktopMock } from "./dev/DesktopMock";
-import { noWinApis, isNative } from "./platform/native";
+import { isNative } from "./platform/native";
 import { startDropListener } from "./platform/drop";
 import { clipboard } from "./platform/clipboard";
 import { settings } from "./settings/store";
@@ -29,8 +29,6 @@ import { startGlassLive } from "./notch/glass/live";
 import { startMica } from "./features/themes/mica";
 import { startSnapshots } from "./notch/glass/snapshot";
 import { startLauncher } from "./features/launcher/store";
-import { startGithub } from "./features/github/store";
-import { startLeetcode } from "./features/leetcode/store";
 import { startCalendar } from "./features/calendar/store";
 import { startScreenTime } from "./features/screentime/store";
 import { screen, startWindowBehavior } from "./features/window/store";
@@ -44,7 +42,6 @@ import { startBarPanels } from "./features/taskbar/barPanels";
 import { WidgetSources, startBarShare } from "./features/taskbar/feed";
 import { startLiveWallpapers, startWallpaperShow } from "./features/wallpapers/store";
 import { startSettingsBridge } from "./features/settings/window/shared";
-import { startPomeloWheel } from "./features/pomelo/store";
 import { demo, showcase } from "./dev/showcase-data";
 import { startShowcase } from "./dev/showcase";
 import { startDemo } from "./dev/demo";
@@ -74,8 +71,6 @@ startMica();
 startSnapshots();
 startGlassLive();
 startLauncher();
-startGithub();
-startLeetcode();
 startCalendar();
 startScreenTime();
 startWindowBehavior();
@@ -130,11 +125,9 @@ settings.subscribe(syncClipboardMode);
 
 // The tray menu is Rust's; its texts follow the language from here.
 language.subscribe(() =>
-  setTrayTexts({ open: t("Crest öffnen"), settings: t("Einstellungen …"), autostart: noWinApis ? t("Bei der Anmeldung öffnen") : t("Mit Windows starten"), quit: t("Crest beenden") }),
+  setTrayTexts({ open: t("Crest öffnen"), settings: t("Einstellungen …"), autostart: t("Mit Windows starten"), quit: t("Crest beenden") }),
 );
 const languageReady = startLanguage(settings);
-// The Pomelo wheel, only once its switch is on; it starts in the interface language.
-void languageReady.then(startPomeloWheel);
 
 // The notch isn't a web page: no browser context menu (except in text fields for
 // cut/paste) and in the app no browser shortcuts like reload or print.
@@ -156,7 +149,7 @@ function App() {
     <MotionConfig reducedMotion="user">
       {!isNative && <DesktopMock />}
       <Notch />
-      {isNative && !noWinApis && <WidgetSources />}
+      {isNative && <WidgetSources />}
     </MotionConfig>
   );
 }

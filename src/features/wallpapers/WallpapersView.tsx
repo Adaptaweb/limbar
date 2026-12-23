@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { artwork, fade, springs } from "../../design/motion";
 import { locale, t } from "../../i18n";
 import { holdOpen } from "../../notch/useNotchState";
-import { isMac, noWinApis } from "../../platform/native";
 import { filePreview, fileSearch, wallpapers } from "../../platform/services";
 import { settings, updateSettings } from "../../settings/store";
 import { Button, Segmented, Select } from "../../ui/controls";
@@ -36,7 +35,7 @@ export function WallpapersView({ monitor, card }: { monitor?: string | null; car
   const screens = now?.screens ?? [];
   const monitors = useMonitors();
   // The tab, not saved as the source: the automatic change goes on with the pictures of the source under a video.
-  const [moving, setMoving] = useState(() => !noWinApis && [cfg.live.all, ...Object.values(cfg.live.screens)].some(Boolean));
+  const [moving, setMoving] = useState(() => [cfg.live.all, ...Object.values(cfg.live.screens)].some(Boolean));
   const [broken, setBroken] = useState<string[]>([]);
   useEffect(() => wallpapers.onLiveFailed(setBroken), []);
   // Not saved: a screen chosen once is not where the next picture should go.
@@ -81,7 +80,7 @@ export function WallpapersView({ monitor, card }: { monitor?: string | null; car
   const fits: { value: WallFit; label: string }[] = [
     { value: "fill", label: t("Füllen") },
     { value: "fit", label: t("Einpassen") },
-    ...(!isMac && !moving && (screens.length > 1 || cfg.fit === "span") ? [{ value: "span" as const, label: t("Über alle Bildschirme") }] : []),
+    ...(!moving && (screens.length > 1 || cfg.fit === "span") ? [{ value: "span" as const, label: t("Über alle Bildschirme") }] : []),
   ];
   const every = (v: WallEvery) => (v === 0 ? t("Aus") : v === 1440 ? t("Jeden Tag") : v === 60 ? t("{n} Std.", { n: 1 }) : t("{n} Min.", { n: v }));
   const credit = creditOf(screenOf(now, null));
@@ -99,7 +98,7 @@ export function WallpapersView({ monitor, card }: { monitor?: string | null; car
           options={[
             { value: "crest", label: t("Sammlung") },
             { value: "folder", label: t("Eigener Ordner") },
-            ...(noWinApis ? [] : [{ value: "live" as const, label: t("In Bewegung") }]),
+            ...[{ value: "live" as const, label: t("In Bewegung") }],
           ]}
           onChange={(tab) => {
             setMoving(tab === "live");

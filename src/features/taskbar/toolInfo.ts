@@ -10,7 +10,6 @@ import {
   Camera,
   CheckCircle,
   ClipboardText,
-  Code,
   Cpu,
   Drop,
   Eyedropper,
@@ -21,12 +20,10 @@ import {
   MagnifyingGlass,
   MusicNotesSimple,
   NotePencil,
-  Robot,
   RocketLaunch,
   Scroll,
   Sparkle,
   SquaresFour,
-  TerminalWindow,
   Translate,
   Tray,
   Vault,
@@ -34,7 +31,6 @@ import {
   Waveform,
   type Icon,
 } from "../../ui/iconset";
-import { DepotIcon } from "../../ui/icons";
 import type { Hue } from "../themes/hues";
 
 export const toolInfo: Record<string, { label: string; icon: Icon; hue?: Hue }> = {
@@ -46,13 +42,10 @@ export const toolInfo: Record<string, { label: string; icon: Icon; hue?: Hue }> 
   shelf: { label: "Ablage", icon: Tray, hue: "amber" },
   ask: { label: "Ask", icon: Sparkle, hue: "violet" },
   convert: { label: "Converter", icon: ArrowsLeftRight, hue: "rose" },
-  trading: { label: "Depot", icon: DepotIcon, hue: "emerald" },
   usage: { label: "AI-Nutzung", icon: Gauge, hue: "purple" },
   system: { label: "Hardware", icon: Cpu, hue: "red" },
   vault: { label: "Tresor", icon: Vault, hue: "slate" },
   water: { label: "Wasser", icon: Drop, hue: "cyan" },
-  scratchpad: { label: "Code-Notizblock", icon: Code, hue: "lime" },
-  terminal: { label: "Terminal", icon: TerminalWindow, hue: "slate" },
   launcher: { label: "Launcher", icon: RocketLaunch, hue: "orange" },
   notices: { label: "Mitteilungen", icon: BellSimple, hue: "amber" },
   capture: { label: "Erfassen", icon: Camera, hue: "cyan" },
@@ -62,7 +55,6 @@ export const toolInfo: Record<string, { label: string; icon: Icon; hue?: Hue }> 
   colour: { label: "Farbe", icon: Eyedropper, hue: "purple" },
   clocks: { label: "Uhren", icon: GlobeHemisphereWest, hue: "indigo" },
   teleprompter: { label: "Prompter", icon: Scroll, hue: "amber" },
-  agents: { label: "Agents", icon: Robot, hue: "indigo" },
   calc: { label: "Rechner", icon: Calculator, hue: "indigo" },
   wallpapers: { label: "Hintergründe", icon: ImageSquare, hue: "sky" },
   translate: { label: "Übersetzen", icon: Translate, hue: "cyan" },

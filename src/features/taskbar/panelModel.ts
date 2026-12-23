@@ -38,19 +38,19 @@ export interface OpenPanel {
 }
 
 /** The tools the closed row's parts open (partTool in src/notch/row/parts.ts): the same parts on the bar open them in its panel. */
-export const BAR_TOOLS: readonly string[] = ["media", "timer", "usage", "system", "notices", "overview", "shelf", "weather", "discord", "github", "leetcode", "calendar", "screentime"];
+export const BAR_TOOLS: readonly string[] = ["media", "timer", "usage", "system", "notices", "overview", "shelf", "weather", "discord", "calendar", "screentime"];
 /**
- * The tools that open in the bar's panel: the widgets' (BAR_TOOLS), six that keep their data in the saved stores every window shares
+ * The tools that open in the bar's panel: the widgets' (BAR_TOOLS), five that keep their data in the saved stores every window shares
  * (storeCore.ts), which work there as they are, the Converter, which reads the public rates itself, and the pinned tools that run whole
- * in the bar's window with the commands it may call (lib.rs TASKBAR_ALLOWED): the Depot, the Calculator, Agents, Colour, the Camera,
+ * in the bar's window with the commands it may call (lib.rs TASKBAR_ALLOWED): the Calculator, Colour, the Camera,
  * the Clipboard, Ask (a conversation of its own), the Launcher, the Recorder and Wallpapers. The notch runs nothing for any but the widgets'
- * (barPanels.ts reads BAR_TOOLS). The Vault and the Terminal (secrets and the shell), Capture, the Teleprompter and Find on screen
+ * (barPanels.ts reads BAR_TOOLS). The Vault (secrets), Capture, the Teleprompter and Find on screen
  * (the whole screen or the notch) open in the notch.
  */
 export const PANEL_TOOLS: readonly string[] = [
   ...BAR_TOOLS,
-  ...["notes", "todos", "water", "scratchpad", "habits", "clocks", "convert"],
-  ...["trading", "calc", "agents", "colour", "camera", "clipboard", "ask", "launcher", "recorder", "wallpapers"],
+  ...["notes", "todos", "water", "habits", "clocks", "convert"],
+  ...["calc", "colour", "camera", "clipboard", "ask", "launcher", "recorder", "wallpapers"],
 ];
 
 /** The tool's id, a folder's key, or the kind ("tray", "apps", "quick") for any other content: the panel crossfades when it changes. */
@@ -171,7 +171,7 @@ export const DISKS_SIZE = (rows: number, page = false) => ({ w: 340, h: (page ? 
 /** The search box's panel at 100 %: the rows over the field, fixed, so it never changes height while the text does. */
 export const SEARCH_SIZE = { w: 400, h: 460 };
 
-/** The crypto widget's panel at 100 %: 12 px round the coin's price (32), its line over 7 days (88) and the row of the Depot's button (32), 10 px between. */
+/** The crypto widget's panel at 100 %: 12 px round the coin's price (32), its line over 7 days (88) and the row of what the line spans (32), 10 px between. */
 export const CRYPTO_SIZE = { w: 320, h: 24 + 32 + 10 + 88 + 10 + 32 };
 /** The Recycle Bin's confirmation at 100 %: 24 px round its bin and title (56), its warning and the link to Explorer, and its two buttons (44 each, 8 apart). */
 export const RECYCLE_SIZE = { w: 340, h: 272 };

@@ -4,7 +4,6 @@ import { resources, type ResourcesNow } from "../../platform/services";
 import { settings, updateSettings } from "../../settings/store";
 import { Group, Row, Switch } from "../../ui/controls";
 import type { RowSymbol } from "../../ui/materialNames";
-import { pomeloOffered } from "../pomelo/store";
 import { setTaskbar } from "../taskbar/store";
 import { useTaskbarShown } from "../taskbar/TaskbarSettings";
 import { backdropBar, backdropThemes } from "../themes/followBar";
@@ -19,7 +18,6 @@ const ICONS: Record<ResourceId, RowSymbol> = {
   barGlass: "blur_on",
   notchLive: "blur_linear",
   genie: "auto_awesome",
-  pomelo: "data_usage",
   fps: "speed",
 };
 
@@ -53,7 +51,7 @@ function Now() {
       <Row
         icon="memory"
         label={t("Arbeitsspeicher")}
-        hint={f && t("Crest {crest}, WebView2 {webview} (davon Grafik {graphics}), Pomelo-Rad {pomelo}", { crest: f.crest, webview: f.webview, graphics: f.graphics, pomelo: f.pomelo })}
+        hint={f && t("Crest {crest}, WebView2 {webview} (davon Grafik {graphics})", { crest: f.crest, webview: f.webview, graphics: f.graphics })}
       >
         <span className="tabular text-body text-label">{f?.ram ?? dash}</span>
       </Row>
@@ -70,13 +68,11 @@ function Now() {
 /** The options that cost the most, each with the same setting as on its own page and an estimate. */
 function Options() {
   const s = settings.use();
-  const rows = resourceRows({ barOffered: useTaskbarShown(), pomeloOffered });
   const on: Record<Exclude<ResourceId, "fps">, boolean> = {
     bar: s.taskbar.enabled,
     barGlass: backdropBar(s.taskbar, s.themes).glass,
     notchLive: backdropThemes(s.themes).glassLive,
     genie: s.taskbar.windowAnimation === "genie",
-    pomelo: s.pomelo.wheel,
   };
   const set: Record<Exclude<ResourceId, "fps">, (v: boolean) => void> = {
     bar: (enabled) => setTaskbar({ enabled }),
@@ -84,8 +80,8 @@ function Options() {
     barGlass: (glass) => updateSettings((cur) => ({ themes: { ...cur.themes, backdrop: "none" }, taskbar: { ...cur.taskbar, glass } })),
     notchLive: (glassLive) => updateSettings((cur) => ({ themes: { ...cur.themes, backdrop: "none", glassLive } })),
     genie: (v) => setTaskbar({ windowAnimation: v ? "genie" : "off" }),
-    pomelo: (wheel) => updateSettings((cur) => ({ pomelo: { ...cur.pomelo, wheel } })),
   };
+  const rows = resourceRows({ barOffered: useTaskbarShown() });
   return (
     <Group title={t("Was am meisten kostet")}>
       {rows.map((r) =>

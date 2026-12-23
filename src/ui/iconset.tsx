@@ -31,9 +31,9 @@ import {
   MapPin as PhMapPin, Microphone as PhMicrophone, MicrophoneSlash as PhMicrophoneSlash, MicrophoneStage as PhMicrophoneStage,
   Monitor as PhMonitor, Moon as PhMoon, MoonStars as PhMoonStars, Mouse as PhMouse, MusicNote as PhMusicNote,
   MusicNoteSimple as PhMusicNoteSimple, MusicNotesSimple as PhMusicNotesSimple, NavigationArrow as PhNavigationArrow,
-  NotePencil as PhNotePencil, NumberSquareOne as PhNumberSquareOne, PaintBrush as PhPaintBrush, Palette as PhPalette,
+  NotePencil as PhNotePencil, NumberSquareOne as PhNumberSquareOne, Palette as PhPalette,
   Pause as PhPause, PencilSimple as PhPencilSimple, PhoneDisconnect as PhPhoneDisconnect, PictureInPicture as PhPictureInPicture,
-  Play as PhPlay, Plug as PhPlug, Plugs as PhPlugs, PlugsConnected as PhPlugsConnected, Plus as PhPlus, Power as PhPower,
+  Play as PhPlay, Plug as PhPlug, Plugs as PhPlugs, Plus as PhPlus, Power as PhPower,
   Prohibit as PhProhibit, PushPin as PhPushPin, PushPinSimple as PhPushPinSimple, PuzzlePiece as PhPuzzlePiece, QrCode as PhQrCode,
   Quotes as PhQuotes, Record as PhRecord, Repeat as PhRepeat, RepeatOnce as PhRepeatOnce, Robot as PhRobot,
   RocketLaunch as PhRocketLaunch, Scroll as PhScroll, ShieldCheck as PhShieldCheck, ShoppingCart as PhShoppingCart,
@@ -45,7 +45,7 @@ import {
   TerminalWindow as PhTerminalWindow, TextAa as PhTextAa, TextAlignLeft as PhTextAlignLeft, Thermometer as PhThermometer,
   Timer as PhTimer, Translate as PhTranslate, Trash as PhTrash, Tray as PhTray, Umbrella as PhUmbrella,
   UploadSimple as PhUploadSimple, User as PhUser, VideoCamera as PhVideoCamera, VideoCameraSlash as PhVideoCameraSlash,
-  Wallet as PhWallet, Warning as PhWarning, WarningCircle as PhWarningCircle, Watch as PhWatch, Waveform as PhWaveform,
+  Warning as PhWarning, WarningCircle as PhWarningCircle, Watch as PhWatch, Waveform as PhWaveform,
   WifiHigh as PhWifiHigh, WifiSlash as PhWifiSlash, Wind as PhWind, X as PhX,
   IconBase,
   type Icon,
@@ -230,7 +230,6 @@ export const MusicNotesSimple = material(PhMusicNotesSimple, "MusicNotesSimple")
 export const NavigationArrow = material(PhNavigationArrow, "NavigationArrow");
 export const NotePencil = material(PhNotePencil, "NotePencil");
 export const NumberSquareOne = material(PhNumberSquareOne, "NumberSquareOne");
-export const PaintBrush = material(PhPaintBrush, "PaintBrush");
 export const Palette = material(PhPalette, "Palette");
 export const Pause = material(PhPause, "Pause");
 export const PencilSimple = material(PhPencilSimple, "PencilSimple");
@@ -239,7 +238,6 @@ export const PictureInPicture = material(PhPictureInPicture, "PictureInPicture")
 export const Play = material(PhPlay, "Play");
 export const Plug = material(PhPlug, "Plug");
 export const Plugs = material(PhPlugs, "Plugs");
-export const PlugsConnected = material(PhPlugsConnected, "PlugsConnected");
 export const Plus = material(PhPlus, "Plus");
 export const Power = material(PhPower, "Power");
 export const Prohibit = material(PhProhibit, "Prohibit");
@@ -290,7 +288,6 @@ export const UploadSimple = material(PhUploadSimple, "UploadSimple");
 export const User = material(PhUser, "User");
 export const VideoCamera = material(PhVideoCamera, "VideoCamera");
 export const VideoCameraSlash = material(PhVideoCameraSlash, "VideoCameraSlash");
-export const Wallet = material(PhWallet, "Wallet");
 export const Warning = material(PhWarning, "Warning");
 export const WarningCircle = material(PhWarningCircle, "WarningCircle");
 export const Watch = material(PhWatch, "Watch");

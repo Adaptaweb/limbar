@@ -10,22 +10,18 @@ import { closedEdit } from "../../../notch/ClosedResize";
 import { liveSupport } from "../../../notch/glass/live";
 import { monitor, monitors } from "../../../notch/monitor";
 import { pinned } from "../../../notch/useNotchState";
-import { isNative, settingsWindow } from "../../../platform/native";
+import { isNative } from "../../../platform/native";
 import { backupFiles } from "../../../platform/services";
 import { vault } from "../../../platform/vault";
-import { settings } from "../../../settings/store";
 import { calendar, refreshCalendar } from "../../calendar/store";
 import { discordState, reconnectDiscord } from "../../discord/store";
-import { github, refreshGithub } from "../../github/store";
 import { hotkeysResting, shortcutResult } from "../../launcher/store";
-import { leetcode, refreshLeetcode } from "../../leetcode/store";
 import { clearHistory, deleteNotice, refreshStatus, sourceStatus } from "../../notices/store";
 import { syncOfflineStatus } from "../../now-playing/offlineEngine";
 import { startAwake, stopAwake } from "../../overview/store";
 import { plugins, refreshPlugins } from "../../plugins/store";
 import { privacy, snoozed, togglePresentation } from "../../privacy/store";
 import { system } from "../../system/store";
-import { runInTerminal } from "../../terminal/session";
 import { focusMuted, timerActions } from "../../timer/store";
 import { refreshUsage } from "../../usage/store";
 import { hotkeyStatus, pauseHotkeys, toolHotkeyStatus } from "../../window/store";
@@ -48,8 +44,6 @@ export const sharedStores: Record<string, Shared> = {
   hotkeysResting,
   privacy,
   snoozed,
-  github,
-  leetcode,
   calendar,
   system,
   plugins,
@@ -77,7 +71,6 @@ function run(action: BridgeAction) {
     case "restart":
       return void backupFiles.restart();
     case "lockVault":
-      // No vault on a Mac: its command is missing there.
       return void vault.lock().catch(() => {});
     case "refresh":
       return void refreshers[action.what](action.force);
@@ -85,11 +78,6 @@ function run(action: BridgeAction) {
       return startAwake(action.minutes);
     case "awakeOff":
       return stopAwake();
-    case "renewClaude":
-      // The bar reaches the terminal only through here, so the notch keeps Usage's rule and starts no shell while the tool is off.
-      if (!settings.get().tools.some((x) => x.id === "terminal" && x.enabled)) return;
-      runInTerminal("claude");
-      return void settingsWindow.notchOpen("terminal");
     case "noticeDelete":
       return deleteNotice(action.id);
     case "noticesClear":
@@ -103,8 +91,6 @@ function run(action: BridgeAction) {
 
 const refreshers: Record<Extract<BridgeAction, { kind: "refresh" }>["what"], (force?: boolean) => unknown> = {
   usage: refreshUsage,
-  github: refreshGithub,
-  leetcode: refreshLeetcode,
   calendar: refreshCalendar,
   discord: reconnectDiscord,
   plugins: refreshPlugins,

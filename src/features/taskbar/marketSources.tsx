@@ -1,12 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { fetchCoin, fetchRates, fetchStock } from "../../platform/portfolio";
+import { fetchCoin, fetchRates, fetchStock } from "../../platform/rates";
 import { settings } from "../../settings/store";
 import { lastPair } from "../convert/currency";
 import { convertMoney, pairOf } from "../convert/fx";
-import { usePresenting } from "../privacy/store";
-import { effectiveBase } from "../trading/base";
-import { combineChanges, seriesFor, spanChange, todayChange, totalPerformance } from "../trading/portfolio";
-import { usePortfolio } from "../trading/usePortfolio";
+import { effectiveBase } from "../convert/base";
 import { barFeed } from "./barStores";
 import type { Market } from "./markets";
 import { variantOf } from "./model";
@@ -18,12 +15,10 @@ import { useSlice } from "./slice";
 const CURRENCY_EVERY = 60 * 60_000;
 /** How soon a failed exchange rate is read again, only while it fails. */
 const RETRY_MS = 60_000;
-/** How often the coin is read: CoinGecko's keyless limit is shared with the Depot, and Rust answers from its cache within a minute. */
+/** How often the coin is read: CoinGecko's keyless limit is per IP, and Rust answers from its cache within a minute. */
 const COIN_EVERY = 2 * 60_000;
 /** How often the stock is read: Yahoo Finance's steps are 15 minutes, and Rust answers from its cache within a minute. */
 const STOCK_EVERY = 2 * 60_000;
-/** How often the Depot's accounts are read for the bar: each broker's own cache in Rust keeps within its limits, the Depot's view reads every 30 s. */
-const PORTFOLIO_EVERY = 5 * 60_000;
 
 /**
  * The Converter's pair at one unit's rate, in the feed's currency slice: read now, every CURRENCY_EVERY, and again when the base or
@@ -66,10 +61,10 @@ export function CurrencySource(): null {
   return null;
 }
 
-/** The crypto widget's source by its version: the coin, the stock or the Depot's total, each in the feed's crypto slice. */
+/** The crypto widget's source by its version: the coin or the stock, each in the feed's crypto slice. */
 export function CryptoSource(): ReactNode {
   const v = variantOf(settings.use().taskbar.variants, "crypto");
-  return v === "portfolio" ? <PortfolioSource /> : v === "stock" ? <StockSource /> : <CoinSource />;
+  return v === "stock" ? <StockSource /> : <CoinSource />;
 }
 
 /**
@@ -96,7 +91,7 @@ function useMarket(key: string, every: number, last: (m: Market) => boolean, rea
   return got?.key === key ? got.market : null;
 }
 
-/** The coin picked in Items, in the Depot's base currency, over the widget's range: read every COIN_EVERY. */
+/** The coin picked in Items, in the base currency, over the widget's range: read every COIN_EVERY. */
 function CoinSource(): null {
   const s = settings.use();
   const base = effectiveBase(s.trading.base), symbol = s.taskbar.coin, range = s.taskbar.marketRange;
@@ -123,33 +118,5 @@ function StockSource(): null {
       ),
   );
   useSlice("crypto", stock);
-  return null;
-}
-
-/** How many daily points of the Depot's history a week, a month and a year span (spanChange), today and the day the range starts. */
-const SPAN_DAYS = { "1w": 8, "1m": 31, "1y": 366 } as const;
-
-/**
- * The Depot's total as its view shows it with no account picked, read every PORTFOLIO_EVERY (which records its history too): the value
- * of every account and, today, the change from the accounts' own changes with today's line, or over a week, a month or a year the
- * change and the line of the daily history. Masked while the screen is shared. Nothing while no account is set up or none has a
- * total; until the first read, the slice the bar has if it is the portfolio's over the same range.
- */
-function PortfolioSource(): null {
-  const range = settings.use().taskbar.marketRange;
-  const { state } = usePortfolio(PORTFOLIO_EVERY);
-  const hidden = usePresenting();
-  const total = state?.total ?? null;
-  let span: { line: number[]; pct: number | null } = { line: [], pct: null };
-  if (state && range !== "1d") {
-    if (state.history) span = spanChange(state.history, SPAN_DAYS[range]);
-  } else if (state) {
-    const today = combineChanges(state.accounts.map((a) => (a.summary && a.history ? todayChange(totalPerformance(a.summary), a.history) : null)));
-    span = { line: state.history ? seriesFor(state.history, "1d") : [], pct: today?.pct ?? null };
-  }
-  const last = barFeed.get().crypto;
-  const read: Market | null =
-    state && total ? { kind: "portfolio", range, symbol: "", base: state.base, price: total.value, change: span.pct, line: span.line, day: span.line.length, hidden } : null;
-  useSlice("crypto", state ? read : last?.kind === "portfolio" && last.range === range ? { ...last, hidden } : null);
   return null;
 }

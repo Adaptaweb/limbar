@@ -9,7 +9,7 @@ type Activation = { ok: boolean; state?: string; error?: string; message?: strin
 
 const usd = (amount: string) => `US$${amount}`;
 
-/** Discover Pomelo: its site in the browser, for whoever wants to see it before the download (Files tool, Pomelo scope). */
+/** Discover Pomelo: its site in the browser, for whoever wants to see it before the download (Files tool). */
 export function PomeloSite() {
   return (
     <Button icon={ArrowSquareOut} onClick={() => void filesEngine.page("site").catch(() => {})}>
@@ -65,8 +65,7 @@ function activationError(a: Activation | string): string {
 }
 
 /**
- * The licence's rows, the same under Settings > Tools > Files and in the Pomelo scope: one key and one count of free files for
- * the Files tool and the wheel, kept by the engine. `installed`: the package is there to ask; `refresh` changes ask again.
+ * The licence's rows under Settings > Tools > Files: one key and one count of free files, kept by the engine. `installed`: the package is there to ask; `refresh` changes ask again.
  * Buying is on Stripe, from the page the engine names; the key comes from Pomelo's service, by hand or by a `crest://license`
  * link, which only fills the field of the panel it opens (`takesLink`): the user activates it.
  */

@@ -18,7 +18,7 @@ import { SHAPES, loadShape, niceMax, styledPoints, systemFit, type ShapeName } f
 import { MorphPath } from "./Morph";
 import { BatteryHealth, CoreColumns, LocalIpChip, NetDetail, ProcessCard, ProcessRow, PublicIpChip, Trend } from "./SystemView";
 import { useHue, type Hue } from "../themes/hues";
-import { PortsEntry } from "../ports/PortsPanel";
+import { HeaderActions } from "../../notch/header";
 import { IntervalSwitch } from "./IntervalSwitch";
 import { keepFit } from "../weather/fit";
 
@@ -141,7 +141,9 @@ export function MaterialSystemLayout(p: {
           <AnimatePresence>{p.detail && <ProcessCard key="card" proc={st.processes?.cpu.find((x) => x.id === p.detail!.id) ?? p.detail} cores={cores} onClose={() => p.setDetail(null)} />}</AnimatePresence>
         </div>
       </div>
-      <PortsEntry before={<IntervalSwitch />} />
+      <HeaderActions>
+        <IntervalSwitch />
+      </HeaderActions>
     </div>
   );
 }

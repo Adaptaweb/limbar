@@ -8,16 +8,16 @@ import { moveZone } from "../clocks/zones";
 import { Select } from "../../ui/controls";
 import { locale, t } from "../../i18n";
 import { requestExtra } from "../../notch/size";
-import { fetchRates } from "../../platform/portfolio";
+import { fetchRates } from "../../platform/rates";
 import { settings } from "../../settings/store";
-import { effectiveBase } from "../trading/base";
-import { BASES, type Rates } from "../trading/portfolio";
+import { effectiveBase } from "./base";
+import { BASES, type Rates } from "./rates";
 import { MAX_TARGETS, addTarget, convertMoney, currencies, pairOf, removeTarget, saved, targetsOf, toTop } from "./fx";
 import { amountText, parseAmount } from "./parse";
 
 /*
- * Currencies at the central banks' reference rates (Frankfurter, the portfolio's source; Rust caches them for a minute). They are
- * asked for in the portfolio's base currency, so both share one cache, and any two others cross through that base. One amount on
+ * Currencies at the central banks' reference rates (Frankfurter; Rust caches them for a minute). They are
+ * asked for in the base currency chosen for the bar, so both share one cache, and any two others cross through that base. One amount on
  * top, in as many currencies as are listed under it (#87); a row's currency goes to the top with its value. The rows are put in order
  * by their handle, or by the arrows from the keyboard (#103), and keep it (moreTargets).
  */

@@ -587,7 +587,6 @@ fn read_toast(
 }
 
 /// Deleting Windows notices in Crest removes them from the Windows notification centre too.
-#[cfg(windows)]
 #[tauri::command]
 pub fn notices_remove_windows(ids: Vec<u32>) {
     let Ok(listener) = windows::UI::Notifications::Management::UserNotificationListener::Current() else { return };
@@ -602,7 +601,6 @@ pub fn notices_remove_windows(ids: Vec<u32>) {
 /// instead (issue #50), so the caller opens the Notices page.
 /// Two notices open what their toast would (issue #198): Snipping Tool's its capture, Windows Security's its own page
 /// (its id is not in the Start menu's list). `at` is the notice's time.
-#[cfg(windows)]
 #[tauri::command]
 pub async fn notices_open_app(app_id: String, at: Option<u64>) -> Result<(), String> {
     if !valid_app_id(&app_id) {
@@ -631,9 +629,7 @@ pub async fn notices_open_app(app_id: String, at: Option<u64>) -> Result<(), Str
     crate::opener().arg(format!("shell:AppsFolder\\{app_id}")).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
-#[cfg(windows)]
 const SNIPPING_TOOL: &str = "Microsoft.ScreenSketch_8wekyb3d8bbwe!App";
-#[cfg(windows)]
 const WINDOWS_SECURITY: &str = "Windows.Defender.SecurityCenter";
 
 /// The capture written closest to a notice's time, when one is within 10 s of it; else the app opens on its start page.
@@ -643,7 +639,6 @@ fn snip_for(snips: &[(PathBuf, u64)], at: u64) -> Option<&PathBuf> {
 
 /// Where Snipping Tool's captures are: its TempState\Snips when it saves none to disk (its toast opens them from there),
 /// else Windows' Screenshots folder. The pictures in both, with their times in ms.
-#[cfg(windows)]
 fn snips() -> Vec<(PathBuf, u64)> {
     let temp = std::env::var_os("LOCALAPPDATA").map(|local| PathBuf::from(local).join(r"Packages\Microsoft.ScreenSketch_8wekyb3d8bbwe\TempState\Snips"));
     [temp, crate::capture::screenshots_dir()]
@@ -664,7 +659,6 @@ fn snips() -> Vec<(PathBuf, u64)> {
 
 /// An app's icon by its AppUserModelID, for the bar's Unread widget: its Start menu entry's, else the one registered for its
 /// notifications (issue #43). Only an icon, and only for an id `valid_app_id` takes (both helpers check it).
-#[cfg(windows)]
 #[tauri::command]
 pub async fn notices_icon(app_id: String) -> Option<String> {
     tauri::async_runtime::spawn_blocking(move || start_icon(&app_id).or_else(|| registered_icon(&app_id))).await.ok().flatten()
@@ -672,7 +666,6 @@ pub async fn notices_icon(app_id: String) -> Option<String> {
 
 /// Copies the one-time code of a notice the way the Vault copies a secret: marked so no clipboard history takes it
 /// (Crest's, Win+V, the cloud), and emptied after 30 s unless something else was copied since (vault.rs).
-#[cfg(windows)]
 #[tauri::command]
 pub fn notices_copy_code(code: String) -> Result<(), String> {
     if !valid_code(&code) {
@@ -682,14 +675,12 @@ pub fn notices_copy_code(code: String) -> Result<(), String> {
 }
 
 /// The webview sends only what its detector found: 4 to 8 digits. Nothing else goes on the clipboard from here.
-#[cfg(windows)]
 fn valid_code(code: &str) -> bool {
     (4..=8).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// AppUserModelIDs are package family names with "!App", or for desktop apps a name or a known-folder path such as
 /// "{6D809377-...}\App\app.exe" ("Notepad++" and the like too): letters, digits and a few separators, never quotes, & or a way up the tree.
-#[cfg(windows)]
 fn valid_app_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 512
@@ -1182,7 +1173,6 @@ mod tests {
         assert_eq!(got, [("a".to_string(), 2), ("b".to_string(), 1)].into_iter().collect::<BTreeMap<_, _>>());
     }
 
-    #[cfg(windows)]
     #[test]
     fn app_ids() {
         assert!(valid_app_id("Microsoft.WindowsTerminal_8wekyb3d8bbwe!App"));
@@ -1220,7 +1210,6 @@ mod tests {
         assert_eq!(icon_source(r"C:\Apps\readme.txt"), None);
     }
 
-    #[cfg(windows)]
     #[test]
     fn codes() {
         assert!(valid_code("1234") && valid_code("482913") && valid_code("12345678"));

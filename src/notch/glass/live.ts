@@ -5,13 +5,13 @@
 // bar is drawn as the taskbar's Liquid Glass + over a session around it (liveForDock).
 
 import { createStore } from "../../lib/store";
-import { glassLive, noWinApis, isNative, onGlassLiveStop, onSessionState, type GlassLiveSupport, type GlassZone } from "../../platform/native";
+import { glassLive, isNative, onGlassLiveStop, onSessionState, type GlassLiveSupport, type GlassZone } from "../../platform/native";
 import { settings } from "../../settings/store";
 import { notchThemes } from "../../features/themes/followBar";
 import { viewZoom } from "../viewZoom";
 import { GLASS, LIVE_SETTLE_MS, liveAccepts, liveMetaOk, liveStep, liveZone, sameZone, zoneHolds, type LiveMeta, type LiveStep } from "./params";
 
-/** Whether the live glass can run here; null until Rust answers (always on a Mac, and in the browser without ?glassLive). */
+/** Whether the live glass can run here; null until Rust answers (and in the browser without ?glassLive). */
 export const liveSupport = createStore<GlassLiveSupport | null>(null);
 /** A live copy is in the glass's texture. */
 export const liveFrame = createStore(false);
@@ -215,7 +215,6 @@ const notchWants = () => {
  * `wants` holds, listens to Rust.
  */
 export function startGlassLive(wants: () => boolean = notchWants) {
-  if (noWinApis) return;
   if (!isNative) {
     if (!new URLSearchParams(location.search).has("glassLive")) return;
     void import("../../dev/glassBackdrop").then(({ fakeLive }) => {

@@ -1,6 +1,5 @@
 import { t } from "../../i18n";
 import { nav } from "../../notch/nav";
-import { noWinApis } from "../../platform/native";
 import { settings } from "../../settings/store";
 import { Group, Row, Switch } from "../../ui/controls";
 import { Check, MusicNote } from "../../ui/iconset";
@@ -32,7 +31,7 @@ export function NotchStage() {
   const where = useWhere();
   const picture = useWallPicture(where.monitor);
   // Without the bar, or off Windows, the notch cannot be turned off: it is the only way in.
-  const switchable = !noWinApis && s.taskbar.enabled;
+  const switchable = s.taskbar.enabled;
   const on = !switchable || s.behavior.island;
   // The controls stand at the edge the notch does not hang from, so they never cover it.
   const below = s.dock.edge !== "bottom" || s.display.idleStyle === "capsule";

@@ -28,14 +28,7 @@ if (demo) {
       file("Budget-2027.xlsx", "table", 96_000, 30),
       file("voice-memo.m4a", "audio", 1_010_000, 55),
     ],
-    "notch:note": "Launch checklist\n\n- Check the closed row on a small screen\n- Record the demo video\n- Reply to the beta testers\n\nIdea: a pet that sleeps while the timer runs.",
-    "notch:scratchpad": {
-      lang: "typescript",
-      texts: {
-        typescript: "// A spring for the notch, in a few lines.\nconst open = spring({ stiffness: 420, damping: 30 });\n\nfunction clamp(v: number, lo: number, hi: number) {\n  return Math.min(hi, Math.max(lo, v));\n}\n",
-        python: "def fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n",
-      },
-    },
+    "notch:note": "Launch checklist\n\n- Check the closed row on a small screen\n- Record the demo video\n- Reply to the beta testers\n\nIdea: eyes that blink while the timer runs.",
     "notch:todo-projects": {
       projects: [{ id: "personal", name: "Personal" }, { id: "work", name: "Launch" }],
       active: "personal",

@@ -14,7 +14,6 @@ pub enum Pick {
 }
 
 /// The chosen path, None when cancelled.
-#[cfg(windows)]
 pub async fn pick(what: Pick, window: &WebviewWindow) -> Option<String> {
     let owner = window.hwnd().ok()?.0 as isize;
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -25,50 +24,6 @@ pub async fn pick(what: Pick, window: &WebviewWindow) -> Option<String> {
     rx.await.ok().flatten()
 }
 
-/// The same with AppKit's picker, through AppleScript; cancelling ends osascript with an error.
-#[cfg(target_os = "macos")]
-pub async fn pick(what: Pick, _: &WebviewWindow) -> Option<String> {
-    let script = applescript(what);
-    let out = tauri::async_runtime::spawn_blocking(move || std::process::Command::new("osascript").arg("-e").arg(script).output()).await.ok()?.ok()?;
-    let path = String::from_utf8(out.stdout).ok()?.trim_end().to_string();
-    (out.status.success() && !path.is_empty()).then_some(path)
-}
-
-/// The same through the file chooser portal (xdg-desktop-portal), which GNOME, KDE and the others each answer with their own
-/// dialog. Nothing answering reads as cancelled, as on the other platforms.
-#[cfg(target_os = "linux")]
-pub async fn pick(what: Pick, _: &WebviewWindow) -> Option<String> {
-    let dialog = rfd::AsyncFileDialog::new();
-    let chosen = match what {
-        Pick::Folder => dialog.pick_folder().await,
-        Pick::File { name, exts, dir } => {
-            let dialog = dialog.add_filter(name, exts);
-            match dir {
-                Some(dir) => dialog.set_directory(dir).pick_file().await,
-                None => dialog.pick_file().await,
-            }
-        }
-    }?;
-    Some(chosen.path().to_string_lossy().into_owned())
-}
-
-/// The Mac picker's script. Built on every platform, so its test runs everywhere.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn applescript(what: Pick) -> String {
-    // An AppleScript string: backslashes and quotes escaped.
-    let quoted = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
-    match what {
-        Pick::Folder => "POSIX path of (choose folder)".to_string(),
-        Pick::File { exts, dir, .. } => {
-            let start = dir.map(|d| format!(" default location (POSIX file {})", quoted(&d.to_string_lossy()))).unwrap_or_default();
-            let types = exts.iter().map(|e| quoted(e)).collect::<Vec<_>>().join(", ");
-            format!("POSIX path of (choose file of type {{{types}}}{start})")
-        }
-    }
-}
-
-
-#[cfg(windows)]
 fn dialog(what: Pick, owner: isize) -> Option<String> {
     use windows::core::{HSTRING, PCWSTR};
     use windows::Win32::Foundation::HWND;
@@ -113,22 +68,5 @@ fn dialog(what: Pick, owner: isize) -> Option<String> {
         })();
         CoUninitialize();
         result
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn mac_scripts_quote_the_folder() {
-        assert_eq!(applescript(Pick::Folder), "POSIX path of (choose folder)");
-        assert_eq!(applescript(Pick::File { name: "Crest plugin", exts: &["zip"], dir: None }), r#"POSIX path of (choose file of type {"zip"})"#);
-        assert_eq!(applescript(Pick::File { name: "Audio", exts: &["mp3", "wav"], dir: None }), r#"POSIX path of (choose file of type {"mp3", "wav"})"#);
-        let dir = Some(PathBuf::from(r#"/Users/a "b"/Documents/Crest/Backups"#));
-        assert_eq!(
-            applescript(Pick::File { name: "Crest backup", exts: &["json"], dir }),
-            r#"POSIX path of (choose file of type {"json"} default location (POSIX file "/Users/a \"b\"/Documents/Crest/Backups"))"#
-        );
     }
 }

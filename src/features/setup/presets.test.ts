@@ -32,7 +32,7 @@ test("each preset switches exactly its tools and parts", () => {
   assert.deepEqual(partsOn(prod), ["timer", "equalizer", "downloads"]);
   assert.equal(prod.music.titleLyrics, false);
   const ai = applyPreset(base, "ai", base);
-  assert.deepEqual(enabled(ai), ["overview", "ask", "usage", "terminal"]);
+  assert.deepEqual(enabled(ai), ["overview", "ask", "usage"]);
   assert.deepEqual(partsOn(ai), ["rings", "equalizer", "downloads"]);
 });
 
@@ -60,7 +60,6 @@ test("matchPreset finds the applied preset, defaults are custom", () => {
 });
 
 test("the setup asks about the bar and notifications only where Windows has them, before how to open", () => {
-  assert.deepEqual(setupSteps({ bar: true, notices: true }), ["preset", "look", "bar", "notices", "open"]);
-  assert.deepEqual(setupSteps({ bar: false, notices: true }), ["preset", "look", "notices", "open"]);
-  assert.deepEqual(setupSteps({ bar: false, notices: false }), ["preset", "look", "open"]);
+  assert.deepEqual(setupSteps({ bar: true }), ["preset", "look", "bar", "notices", "open"]);
+  assert.deepEqual(setupSteps({ bar: false }), ["preset", "look", "notices", "open"]);
 });

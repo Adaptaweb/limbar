@@ -12,8 +12,6 @@
 //! the roaming profile. It is written every FLUSH while something changed, at a new day, when recording stops and as Crest quits,
 //! under the lock that also guards a deletion, so a write never brings back what was just deleted. Days older than KEEP_DAYS go.
 
-#![cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -42,8 +40,8 @@ const MAX_NAME: usize = 200;
 const MAX_PATH: usize = 1024;
 const MAX_HOUR: u32 = 7200;
 
-/// The app in front: its exe's file name in lower case (the key, the same across updates; a Mac's bundle id), its name as shown,
-/// and its path (None on a Mac).
+/// The app in front: its exe's file name in lower case (the key, the same across updates), its name as shown,
+/// and its path.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct App {
     key: String,
@@ -410,7 +408,6 @@ pub fn screentime_clear(app: AppHandle) -> Result<(), String> {
 }
 
 /// Windows: a thread of its own with a hook on the window in front and a 30 s timer, from the switch on to the switch off.
-#[cfg(windows)]
 mod platform {
     use std::cell::RefCell;
     use std::collections::HashMap;
@@ -520,84 +517,6 @@ mod platform {
             let _ = KillTimer(None, timer);
             let _ = UnhookWinEvent(hook);
         }
-    }
-}
-
-/// macOS: a thread that asks for the app in front and the idle time every 5 s. No icons (no path), no full-screen exception and no
-/// lock or sleep seen: one shorter than AWAY counts as a gap.
-#[cfg(target_os = "macos")]
-mod platform {
-    use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-    use std::thread::JoinHandle;
-    use std::time::Duration;
-
-    use super::{App, FLUSH};
-
-    const TICK: i64 = 5;
-
-    pub(crate) struct Run {
-        thread: JoinHandle<()>,
-        stop: Sender<()>,
-    }
-
-    impl Run {
-        pub(crate) fn end(self) {
-            drop(self.stop);
-            let _ = self.thread.join();
-        }
-    }
-
-    pub(crate) fn idle() -> Option<u64> {
-        crate::idle::read().ok()
-    }
-
-    pub(crate) fn full() -> bool {
-        false
-    }
-
-    pub(crate) fn spawn() -> Result<Run, String> {
-        let (stop, stopped) = channel::<()>();
-        let thread = std::thread::Builder::new()
-            .name("screentime".into())
-            .spawn(move || {
-                let own = std::process::id() as i32;
-                let mut ticks = 0i64;
-                // Dropping the sender ends the wait at once.
-                while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(Duration::from_secs(TICK as u64)) {
-                    // Crest itself keeps the app before it. A pool of its own per turn: this thread lives as long as the recording,
-                    // and what AppKit autoreleases would otherwise pile up until then.
-                    let app = match objc2::rc::autoreleasepool(|_| crate::macos::frontmost_app()) {
-                        Some((_, _, pid)) if pid == own => None,
-                        Some((key, name, _)) if !key.is_empty() => Some(Some(App { key, name, path: None })),
-                        _ => Some(None),
-                    };
-                    ticks += 1;
-                    super::tick(app, idle(), false, ticks % (FLUSH / TICK) == 0);
-                }
-            })
-            .map_err(|_| "failed".to_string())?;
-        Ok(Run { thread, stop })
-    }
-}
-
-#[cfg(not(any(windows, target_os = "macos")))]
-mod platform {
-    pub(crate) struct Run;
-
-    impl Run {
-        pub(crate) fn end(self) {}
-    }
-
-    pub(crate) fn idle() -> Option<u64> {
-        None
-    }
-
-    pub(crate) fn full() -> bool {
-        false
-    }
-
-    pub(crate) fn spawn() -> Result<Run, String> {
-        Err("unsupported".into())
     }
 }
 

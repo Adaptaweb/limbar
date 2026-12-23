@@ -28,15 +28,12 @@ use sha2::{Digest, Sha256};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, WebviewWindow};
 
-use crate::agents::job::Job;
-
-/// The wheel, `Pomelo.exe --hosted`.
-pub mod wheel;
+use crate::job::Job;
 
 /// `crest://license?key=`: a bought key into the licence field.
 pub mod link;
 
-/// The package Crest runs (the engine, and from 1.1.0 the wheel's `Pomelo.exe` beside it), numbered as the Pomelo it is made
+/// The package Crest runs (the engine), numbered as the Pomelo it is made
 /// from, and the protocol of its lines.
 const VERSION: &str = "1.7.0";
 const PROTOCOL: u64 = 1;
@@ -50,14 +47,6 @@ fn manifest_url() -> String {
     format!("https://pomeloapp.net/engine/{VERSION}/manifest.json")
 }
 const EXE: &str = "pomelo-engine.exe";
-/// The whole Pomelo app, hosted by Crest as the wheel (wheel.rs); packages before 1.1.0 lack it.
-const WHEEL_EXE: &str = "Pomelo.exe";
-
-/// The wheel's program beside the engine, or in `wheel\` where the package keeps Pomelo apart (a DLL of the same name that differs).
-fn wheel_path(engine: &Path) -> Option<PathBuf> {
-    let dir = engine.parent()?;
-    [dir.join(WHEEL_EXE), dir.join("wheel").join(WHEEL_EXE)].into_iter().find(|p| p.is_file())
-}
 /// Where a key bought before is sent again, by the email of the purchase.
 const RECOVER_URL: &str = "https://pomeloapp.net/crest/recover";
 /// Pomelo's site, for whoever wants to see what it is before downloading the package.
@@ -111,9 +100,7 @@ fn installed(app: &AppHandle) -> Result<PathBuf, String> {
 pub struct Status {
     /// The installed version, None without one.
     version: Option<&'static str>,
-    /// The installed package has the wheel's `Pomelo.exe`.
-    wheel: bool,
-    /// Only an older package is installed (one without the wheel): a download updates it.
+    /// Only an older package is installed: a download updates it.
     outdated: bool,
     /// Whether a download is possible (this build knows an archive, and is not the Store's).
     available: bool,
@@ -130,7 +117,6 @@ pub fn files_engine_status(app: AppHandle) -> Status {
     let outdated = !bundled && exe.is_none() && engine_dir(&app).is_ok_and(|dir| older_package(&dir));
     Status {
         version: exe.as_ref().map(|_| VERSION),
-        wheel: exe.as_deref().and_then(wheel_path).is_some(),
         outdated,
         available: !bundled && available(ARCHIVE_SHA256),
         size: ARCHIVE_SIZE,
@@ -257,16 +243,12 @@ pub async fn files_engine_download(app: AppHandle, on_progress: Channel<Progress
     download(&app, &on_progress).await.map(|_| VERSION.to_string())
 }
 
-/// Installs a checked archive, never over a folder in use: no run of the engine meanwhile, and a running wheel is stopped first
-/// and started again after.
-fn install_unused(app: &AppHandle, dir: &Path, archive: &Path) -> Result<(), String> {
+/// Installs a checked archive, never over a folder in use: no run of the engine meanwhile.
+fn install_unused(dir: &Path, archive: &Path) -> Result<(), String> {
     if lock(&RUN).is_some() {
         return Err("busy".into());
     }
-    let (paused, unused) = wheel::pause_for_update(app);
-    let result = if unused { install(dir, archive) } else { Err("busy".into()) };
-    wheel::resume_after_update(app, paused);
-    result
+    install(dir, archive)
 }
 
 /// Stops a running download; nothing of it is kept.
@@ -301,8 +283,8 @@ async fn download(app: &AppHandle, progress: &Channel<Progress>) -> Result<(), S
     let fetched = fetch_parts(&client, &manifest, &archive, total, progress).await;
     let result = match fetched {
         Ok(()) => {
-            let (app, dir, archive) = (app.clone(), dir.clone(), archive.clone());
-            tauri::async_runtime::spawn_blocking(move || install_unused(&app, &dir, &archive)).await.map_err(|_| "failed")?
+            let (dir, archive) = (dir.clone(), archive.clone());
+            tauri::async_runtime::spawn_blocking(move || install_unused(&dir, &archive)).await.map_err(|_| "failed")?
         }
         Err(e) => Err(e),
     };
@@ -395,10 +377,6 @@ pub fn files_engine_remove(app: AppHandle) -> Result<(), String> {
     }
     if lock(&RUN).is_some() || DOWNLOADING.load(Ordering::SeqCst) {
         return Err("busy".into());
-    }
-    // The running wheel holds its files open.
-    if wheel::running() {
-        return Err("wheel".into());
     }
     *lock(&CATALOG) = None;
     match std::fs::remove_dir_all(engine_dir(&app)?) {
@@ -940,20 +918,6 @@ mod tests {
         assert!(panicked.is_err());
         assert!(Downloading::start().is_some());
         assert!(manifest_url().ends_with(&format!("/engine/{VERSION}/manifest.json")));
-    }
-
-    #[test]
-    fn finds_the_wheel_beside_the_engine_or_in_its_folder() {
-        let dir = std::env::temp_dir().join(format!("crest-engine-wheel-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("wheel")).unwrap();
-        let engine = dir.join(EXE);
-        assert_eq!(wheel_path(&engine), None);
-        std::fs::write(dir.join("wheel").join(WHEEL_EXE), b"MZ").unwrap();
-        assert_eq!(wheel_path(&engine), Some(dir.join("wheel").join(WHEEL_EXE)));
-        std::fs::write(dir.join(WHEEL_EXE), b"MZ").unwrap();
-        assert_eq!(wheel_path(&engine), Some(dir.join(WHEEL_EXE)));
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

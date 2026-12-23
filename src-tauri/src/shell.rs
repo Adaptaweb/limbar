@@ -21,7 +21,6 @@ use serde::{Deserialize, Serialize};
 use tauri::menu::MenuItem;
 use tauri::{App, AppHandle, Emitter, Manager, State, Wry};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
-#[cfg(windows)]
 use windows::Win32::System::SystemInformation::GetLocalTime;
 
 use crate::display;
@@ -276,17 +275,9 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
         )
     };
     if let Some(name) = bar_key {
-        // Only the bar binds these, and it is Windows-only.
-        #[cfg(windows)]
         crate::taskbar::keys::pressed(app, &name);
-        #[cfg(not(windows))]
-        let _ = name;
     } else if let Some(app_id) = launch {
-        // Only the launcher binds these, and it is Windows-only.
-        #[cfg(windows)]
         crate::launcher::launch_from_key(app, app_id);
-        #[cfg(not(windows))]
-        let _ = app_id;
     } else if open {
         display::unhide(app);
         let _ = app.emit("notch://shortcut", ());
@@ -307,7 +298,6 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
         // A Crest hidden with its key comes back with its bar, but nothing opens: a "hide" rule keeps its say (`bring_back`).
         // The bar on the monitor in front opens its search.
         display::bring_back(app);
-        #[cfg(windows)]
         crate::taskbar::keys::pressed(app, "search");
     } else if todo_done {
         // Completes the bar's current Next to-do objective in the notch window without unhiding or opening anything.
@@ -407,11 +397,7 @@ fn write_entry(dir: &Path, text: &str) -> std::io::Result<()> {
         std::fs::rename(&path, dir.join("crash.old.log"))?;
     }
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
-    #[cfg(windows)]
     let t = unsafe { GetLocalTime() };
-    #[cfg(windows)]
     let stamp = format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-    #[cfg(not(windows))]
-    let stamp = jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S").to_string();
     writeln!(file, "[{stamp}] Crest {} {}", env!("CARGO_PKG_VERSION"), text.trim_end())
 }

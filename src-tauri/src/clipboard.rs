@@ -1,6 +1,6 @@
 //! Clipboard history.
 //!
-//! A thread polls `GetClipboardSequenceNumber` (cheap, no window needed; on a Mac the pasteboard's change count) and
+//! A thread polls `GetClipboardSequenceNumber` (cheap, no window needed) and
 //! reads the content on every change. Password manager content is skipped.
 //! History lives in memory only and is empty after a restart (privacy), but for the entries the user pinned: those are kept in
 //! `clipboard-pins.bin` in the app data folder, encrypted with Windows DPAPI for this Windows user (vault.rs `protect`).
@@ -16,30 +16,17 @@ use arboard::{Clipboard, ImageData};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
-#[cfg(windows)]
 use windows::core::w;
-#[cfg(windows)]
 use windows::Win32::Foundation::HGLOBAL;
-#[cfg(windows)]
 use windows::Win32::System::DataExchange::{
     CloseClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable, OpenClipboard,
     RegisterClipboardFormatW,
 };
-#[cfg(windows)]
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
-#[cfg(windows)]
 use windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_CONTROL, VK_V};
-#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 use crate::now_ms;
-
-// The Win32 name on a Mac too, so the call sites below are the same on both.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-#[allow(non_snake_case)]
-unsafe fn GetClipboardSequenceNumber() -> u32 {
-    crate::native::pasteboard_change_count()
-}
 
 const MAX_ITEMS: usize = 40;
 /// Pinned entries stay past both limits, so they have one of their own.
@@ -195,29 +182,15 @@ pub fn clipboard_copy(id: u64, app: AppHandle, state: State<'_, ClipboardState>)
 
 /// Like `clipboard_copy`, then pastes the entry into the app that had the keyboard before the notch opened, as Win+V does; from a
 /// bar's panel, into the app its Esc gives the keyboard back to (taskbar/tasks.rs `release`), as the notch notes only its own.
-/// False when there is no such app, or a Mac has not allowed Crest to press keys: the entry is then only copied.
+/// False when there is no such app: the entry is then only copied.
 #[tauri::command]
 pub fn clipboard_paste(id: u64, app: AppHandle, window: WebviewWindow, state: State<'_, ClipboardState>) -> Result<bool, String> {
     clipboard_copy(id, app.clone(), state)?;
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
-    if !crate::native::may_press_keys() {
-        return Ok(false);
-    }
-    #[cfg(windows)]
     let back = if crate::taskbar::bar::is_bar_label(window.label()) { crate::taskbar::tasks::release() } else { crate::return_keyboard(&app) };
-    // A Mac has no bar.
-    #[cfg(not(windows))]
-    let back = {
-        let _ = window;
-        crate::return_keyboard(&app)
-    };
     let Some(target) = back else { return Ok(false) };
-    // Off the main thread: a Mac brings the app forward only once that thread runs again.
+    // Off the main thread: it waits for the app to come forward.
     thread::spawn(move || {
-        #[cfg(windows)]
         let front = || unsafe { GetForegroundWindow() }.0 as isize;
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
-        let front = || crate::native::frontmost_pid() as isize;
         // Pressed only once the app is in front, or the keys would land in whatever is.
         if wait_for(Duration::from_millis(500), || front() == target) {
             press_paste();
@@ -240,16 +213,11 @@ fn wait_for(limit: Duration, mut ready: impl FnMut() -> bool) -> bool {
     }
 }
 
-#[cfg(windows)]
 fn press_paste() {
     unsafe { SendInput(&ctrl_v(), std::mem::size_of::<INPUT>() as i32) };
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-use crate::native::press_paste;
-
 /// Ctrl+V as four key events. Virtual keys, so the keyboard layout doesn't matter.
-#[cfg(windows)]
 fn ctrl_v() -> [INPUT; 4] {
     let key = |vk, flags| INPUT {
         r#type: INPUT_KEYBOARD,
@@ -412,25 +380,12 @@ fn load_pins(app: &AppHandle, state: &ClipboardState) {
     emit(app, state);
 }
 
-#[cfg(windows)]
 fn seal(plain: &[u8]) -> Result<Vec<u8>, String> {
     crate::vault::protect(plain)
 }
 
-#[cfg(windows)]
 fn open(cipher: &[u8]) -> Result<Vec<u8>, String> {
     crate::vault::unprotect(cipher)
-}
-
-// Nothing to encrypt with here: the pins last until Crest quits.
-#[cfg(not(windows))]
-fn seal(_: &[u8]) -> Result<Vec<u8>, String> {
-    Err("failed".into())
-}
-
-#[cfg(not(windows))]
-fn open(_: &[u8]) -> Result<Vec<u8>, String> {
-    Err("failed".into())
 }
 
 /// Large preview of an image entry (copied image or first image file).
@@ -502,16 +457,10 @@ fn qr_in(img: &image::RgbaImage) -> Option<String> {
     crate::qr::decode(img.width() as usize, img.height() as usize, &crate::qr::luma_over_white(img.as_raw()))
 }
 
-#[cfg(windows)]
 async fn ocr_text(picture: Picture) -> Result<Option<String>, String> {
     let read = move || picture.rgba().ok_or_else(|| "failed".to_string()).and_then(|img| crate::capture::find::read_picture(&img));
     let text = tauri::async_runtime::spawn_blocking(read).await.map_err(|e| e.to_string())??;
     Ok((!text.trim().is_empty()).then_some(text))
-}
-
-#[cfg(not(windows))]
-async fn ocr_text(_: Picture) -> Result<Option<String>, String> {
-    Err("unsupported".into())
 }
 
 /// Opens an image entry's QR code in the browser when it is a web link (`web_link`), read again here: the page never names the
@@ -585,16 +534,10 @@ pub async fn clipboard_paste_files(app: tauri::AppHandle) -> Result<Vec<String>,
 }
 
 /// "2026-10-04 22-41-03" in local time (for file names).
-#[cfg(windows)]
 fn local_stamp() -> String {
     use windows::Win32::System::SystemInformation::GetLocalTime;
     let t = unsafe { GetLocalTime() };
     format!("{:04}-{:02}-{:02} {:02}-{:02}-{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
-}
-
-#[cfg(not(windows))]
-fn local_stamp() -> String {
-    jiff::Zoned::now().strftime("%Y-%m-%d %H-%M-%S").to_string()
 }
 
 pub fn spawn(app: AppHandle) {
@@ -634,7 +577,6 @@ pub fn spawn(app: AppHandle) {
 
 /// Formats password managers (KeePass, 1Password, Bitwarden …) use to mark content
 /// as "don't record".
-#[cfg(windows)]
 struct PrivateFormats {
     /// Presence alone means: don't record.
     exclude: [u32; 2],
@@ -642,7 +584,6 @@ struct PrivateFormats {
     can_include: u32,
 }
 
-#[cfg(windows)]
 impl PrivateFormats {
     fn register() -> Self {
         unsafe {
@@ -669,23 +610,7 @@ impl PrivateFormats {
     }
 }
 
-/// On a Mac the marks are pasteboard types, read on each change (macos/mod.rs).
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-struct PrivateFormats;
-
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-impl PrivateFormats {
-    fn register() -> Self {
-        PrivateFormats
-    }
-
-    fn is_private(&self) -> Option<bool> {
-        Some(crate::native::pasteboard_is_private())
-    }
-}
-
 /// `None` = the clipboard could not be opened; `Some(None)` = the format holds no DWORD.
-#[cfg(windows)]
 fn read_dword(format: u32) -> Option<Option<u32>> {
     unsafe {
         OpenClipboard(None).ok()?;
@@ -844,7 +769,6 @@ pub fn file_thumbnail(path: &Path) -> Option<String> {
         return None;
     }
     // Decoding a cloud-only file would download it.
-    #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
         const OFFLINE: u32 = 0x1000;
@@ -897,7 +821,6 @@ mod tests {
 
     /// Windows' OCR on a real screenshot from the docs, light text on dark. Ignored by default: it needs an OCR language on the PC
     /// (`cargo test --lib ocr_reads -- --ignored`).
-    #[cfg(windows)]
     #[test]
     #[ignore]
     fn ocr_reads_a_screenshot_line_by_line() {
@@ -1014,7 +937,6 @@ mod tests {
     }
 
     /// V let go before Ctrl: the other way round the app sees a plain "v" typed.
-    #[cfg(windows)]
     #[test]
     fn ctrl_v_lets_go_of_v_before_ctrl() {
         let keys: Vec<_> = ctrl_v().iter().map(|i| unsafe { (i.Anonymous.ki.wVk, i.Anonymous.ki.dwFlags.contains(KEYEVENTF_KEYUP)) }).collect();

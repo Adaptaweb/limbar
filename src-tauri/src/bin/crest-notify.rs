@@ -11,21 +11,15 @@
 //! or no answer in time. `run` returns the command's own exit code. `ask` prints the chosen option id and exits 0,
 //! or exits 4 when no choice was made (timed out, closed, Crest quit).
 
-#[cfg(windows)]
 #[path = "../notify_wire.rs"]
 mod notify_wire;
 
-#[cfg(windows)]
 use std::io::{Read, Write};
-#[cfg(windows)]
 use std::process::ExitCode;
-#[cfg(windows)]
 use std::time::{Duration, Instant};
 
-#[cfg(windows)]
 use notify_wire::{Reply, Request};
 
-#[cfg(windows)]
 const USAGE: &str = "Usage:
   crest-notify <title> [-b|--body <text>] [-s|--source <name>] [-r|--replace <key>] [-p|--progress <0-100>]
   crest-notify run [-s <name>] [-r <key>] -- <command> [args...]
@@ -50,10 +44,8 @@ Exit codes: 0 delivered, 1 usage error, 2 rejected, 3 Crest not running or notic
 `run` returns the command's exit code. A command Windows cannot start directly (a .cmd
 script such as npm) is run through cmd /d /c, which parses & | ^ < > in its arguments.";
 
-#[cfg(windows)]
 static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-#[cfg(windows)]
 /// eprintln unless --quiet.
 macro_rules! say {
     ($($t:tt)*) => {
@@ -63,13 +55,11 @@ macro_rules! say {
     };
 }
 
-#[cfg(windows)]
 /// --quiet among crest-notify's own options (a -q after `--` belongs to the command).
 fn is_quiet(args: &[String]) -> bool {
     args.iter().take_while(|a| *a != "--").any(|a| a == "-q" || a == "--quiet")
 }
 
-#[cfg(windows)]
 #[derive(Debug, PartialEq)]
 enum Command {
     Help,
@@ -79,7 +69,6 @@ enum Command {
     Ask(Request),
 }
 
-#[cfg(windows)]
 fn parse_args(args: &[String]) -> Result<Command, String> {
     let mut r = Request::default();
     let mut words: Vec<String> = Vec::new();
@@ -140,7 +129,6 @@ fn parse_args(args: &[String]) -> Result<Command, String> {
     Ok(Command::Send(r, json))
 }
 
-#[cfg(windows)]
 fn progress(v: &str) -> Result<f64, String> {
     match v.parse::<f64>() {
         Ok(p) if p.is_finite() && (0.0..=100.0).contains(&p) => Ok(p),
@@ -148,7 +136,6 @@ fn progress(v: &str) -> Result<f64, String> {
     }
 }
 
-#[cfg(windows)]
 /// `part <id> [text] [options]`: the words after the id are the text. Crest checks the values again.
 fn parse_part(args: &[String]) -> Result<Command, String> {
     let mut p = notify_wire::Part::default();
@@ -199,7 +186,6 @@ fn parse_part(args: &[String]) -> Result<Command, String> {
     Ok(Command::Send(Request { part: Some(p), source, ..Default::default() }, None))
 }
 
-#[cfg(windows)]
 /// `ask [title words] [options]`. The options are checked here too, so a typo fails before anything shows.
 fn parse_ask(args: &[String]) -> Result<Command, String> {
     let mut r = Request::default();
@@ -259,7 +245,6 @@ fn parse_ask(args: &[String]) -> Result<Command, String> {
     Ok(Command::Ask(r))
 }
 
-#[cfg(windows)]
 /// The --json value: the text itself, or standard input for "-" (a hook writes its event there and closes it).
 fn read_json(spec: &str) -> Option<String> {
     if spec != "-" {
@@ -270,7 +255,6 @@ fn read_json(spec: &str) -> Option<String> {
     Some(text)
 }
 
-#[cfg(windows)]
 /// The message in an agent hook's event: `message`, `last-assistant-message` or `last_assistant_message`. None when
 /// there is none of them, so the --body given as a fallback stays.
 fn body_from_json(text: &str) -> Option<String> {
@@ -280,7 +264,6 @@ fn body_from_json(text: &str) -> Option<String> {
         .find_map(|k| value.get(k).and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string))
 }
 
-#[cfg(windows)]
 #[derive(Debug, PartialEq)]
 enum Server {
     Ours,
@@ -290,7 +273,6 @@ enum Server {
     Unverified,
 }
 
-#[cfg(windows)]
 /// Who runs the server end of the pipe. Another account could create the pipe name first (pipe names are shared by
 /// the whole machine), and its notices would go to that account.
 fn server_owner(pipe: &std::fs::File) -> Server {
@@ -305,7 +287,6 @@ fn server_owner(pipe: &std::fs::File) -> Server {
     judge(&server, &own)
 }
 
-#[cfg(windows)]
 /// Ours when the user matches and the server's integrity level is not below ours.
 fn judge(server: &(String, u32), own: &(String, u32)) -> Server {
     if server.0 == own.0 && server.1 >= own.1 {
@@ -315,7 +296,6 @@ fn judge(server: &(String, u32), own: &(String, u32)) -> Server {
     }
 }
 
-#[cfg(windows)]
 /// Sends one request and waits for the reply; the exit code for the outcome.
 fn send(request: &Request) -> u8 {
     match exchange(request, Duration::from_secs(3)) {
@@ -328,7 +308,6 @@ fn send(request: &Request) -> u8 {
     }
 }
 
-#[cfg(windows)]
 /// Asks a question and waits up to its timeout; prints the chosen option id. 4 when no choice was made.
 fn ask(request: &Request) -> u8 {
     let ask = request.ask.as_ref().expect("an ask request");
@@ -351,7 +330,6 @@ fn ask(request: &Request) -> u8 {
     }
 }
 
-#[cfg(windows)]
 /// The exit code for a reply to a notice.
 fn verdict(reply: Reply) -> u8 {
     match reply.result.as_str() {
@@ -386,7 +364,6 @@ fn verdict(reply: Reply) -> u8 {
     }
 }
 
-#[cfg(windows)]
 /// Connects, checks the server, writes the request and waits up to `wait` for one reply line. Ok(None) when none
 /// came (no answer in time, or Crest closed the channel); Err with the exit code when it could not be sent.
 fn exchange(request: &Request, wait: Duration) -> Result<Option<Reply>, u8> {
@@ -452,7 +429,6 @@ fn exchange(request: &Request, wait: Duration) -> Result<Option<Reply>, u8> {
     })
 }
 
-#[cfg(windows)]
 // `command` is the text shown in the notice, `raw` the same arguments as Windows gave them.
 fn run(mut request: Request, command: &[String], raw: &[std::ffi::OsString]) -> ExitCode {
     let started = Instant::now();
@@ -477,14 +453,6 @@ fn run(mut request: Request, command: &[String], raw: &[std::ffi::OsString]) -> 
     std::process::exit(code)
 }
 
-/// The notice pipe and its peer check are Windows-only for now; on a Mac this binary only says so.
-#[cfg(not(windows))]
-fn main() -> std::process::ExitCode {
-    eprintln!("crest-notify: not available on this system yet");
-    std::process::ExitCode::FAILURE
-}
-
-#[cfg(windows)]
 fn main() -> ExitCode {
     // args_os: an argument that is not valid Unicode must not panic; `run` hands such arguments to its command as they are.
     let raw: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
@@ -500,7 +468,6 @@ fn main() -> ExitCode {
     }
 }
 
-#[cfg(windows)]
 fn outcome(args: &[String], raw: &[std::ffi::OsString]) -> ExitCode {
     match parse_args(args) {
         Ok(Command::Help) => {
@@ -526,7 +493,7 @@ fn outcome(args: &[String], raw: &[std::ffi::OsString]) -> ExitCode {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

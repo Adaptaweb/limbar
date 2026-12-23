@@ -201,7 +201,6 @@ const QUICK: Quick[] = [
     // Liquid Glass + as clear as it goes and Glass nearly so, to show the wallpaper; without glass the plain bar nearly opaque.
     set: (v) => (s) => ({ taskbar: { ...s.taskbar, glass: v !== "off", transparency: v === "off" ? 20 : v === "plus" ? 100 : 85, glassLook: v === "off" ? s.taskbar.glassLook : (v as Settings["taskbar"]["glassLook"]) } }),
   },
-  { name: "Pet", choices: [["None", ""], ["Cat", "cat"]], now: (s) => s.closed.pet.id ?? "", set: (v) => (s) => ({ closed: { ...s.closed, pet: { ...s.closed.pet, id: (v || null) as Settings["closed"]["pet"]["id"] } } }) },
 ];
 
 /** The quick changes, a card on the right of the desktop: a row of choices for each, the one in use lit. */

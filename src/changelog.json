@@ -1,5 +1,31 @@
 [
   {
+    "version": "1.9.0",
+    "date": "2026-12-23",
+    "items": [
+      {
+        "en": "Two new Start layouts: a full-screen launcher and a large menu in the middle of the screen; the one you know stays (Settings, Start menu)",
+        "es": "Dos diseños nuevos del menú Inicio: lanzador a pantalla completa y menú grande en medio de la pantalla; el de siempre se queda (Configuración, Menú Inicio)"
+      },
+      {
+        "en": "The new Start layouts show only your pinned apps or all of them, and the centred one filters by category",
+        "es": "Los diseños nuevos de Inicio muestran solo tus apps ancladas o todas, y el centrado filtra por categoría"
+      },
+      {
+        "en": "Ctrl+Space opens a search in the middle of the screen: apps, files, settings and the web",
+        "es": "Ctrl+Espacio abre un buscador en medio de la pantalla: apps, archivos, ajustes y web"
+      },
+      {
+        "en": "Win+V opens Limbar's clipboard: search what you copied, pin it, and paste with Enter",
+        "es": "Win+V abre el portapapeles de Limbar: busca lo que copiaste, fíjalo y pega con Enter"
+      },
+      {
+        "en": "Removed: the Pomelo wheel, the notch pet, GitHub, LeetCode, ports, Cloudflare, agents, terminal, code pad, portfolio and Stripe revenue",
+        "es": "Se quitaron: la rueda Pomelo, la mascota del notch, GitHub, LeetCode, puertos, Cloudflare, agentes, terminal, bloc de código, portafolio e ingresos de Stripe"
+      }
+    ]
+  },
+  {
     "version": "1.8.0",
     "date": "2026-12-23",
     "items": [
