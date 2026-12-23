@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.9.1",
+    "date": "2026-12-23",
+    "items": [
+      {
+        "en": "Removed: the Files tool and Pomelo's engine; files dropped on the notch still go to the Shelf",
+        "es": "Se quitaron la herramienta Archivos y el motor de Pomelo; los archivos que sueltas en el notch siguen yendo al Estante"
+      }
+    ]
+  },
+  {
     "version": "1.9.0",
     "date": "2026-12-23",
     "items": [

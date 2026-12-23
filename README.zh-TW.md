@@ -252,7 +252,6 @@ Crest 是 Linux5Real 開發的 [L4-Notchbar](https://github.com/Linux5Real/L4-Wi
 - 行事曆使用 [jiff](https://github.com/BurntSushi/jiff) 的對照表將 Windows 時區名稱轉換為 IANA 名稱；jiff 也提供時區資料庫（MIT，[licenses/jiff-LICENSE](licenses/jiff-LICENSE)）。
 - 將暫存區檔案傳送到手機所用的 QR Code 來自 Project Nayuki 的 [qrcodegen](https://www.nayuki.io/page/qr-code-generator-library)（MIT，[licenses/qrcodegen-MIT.txt](licenses/qrcodegen-MIT.txt)）。
 - 桌布不屬於 Crest 程式碼，也不適用其 GPL-3.0：18 張照片來自 [Unsplash](https://unsplash.com)，依 Unsplash License 使用並標註攝影者；另有 6 張來源不明，因此未納入 Microsoft Store 版本（[src/assets/wallpapers/CREDITS.md](src/assets/wallpapers/CREDITS.md)）。完整尺寸圖片會在首次使用時下載，不隨 Crest 附帶。
-- 檔案工具所用程式 `pomelo-engine.exe` 由 Andrea Loroni 使用 Pomelo 製作：它是閉源程式，不屬於 Crest 程式碼，也不適用 GPL-3.0；僅在提出要求時下載，不隨 Crest 附帶。本儲存庫只包含啟動它的橋接程式（[docs/features.md](docs/features.md#files)）。
 - 天氣資料由 [Open-Meteo.com](https://open-meteo.com/) 提供，遵循 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)；安裝程式、Store 套件和免安裝 ZIP 均附有 `LICENSE` 與 `licenses/` 中的授權文字。
 - 設計概念參考 Apple 的 Dynamic Island 和 macOS App OmniNotch。Crest 與 Apple 或 OmniNotch 無關。
 - Crest 是 Andrea Loroni 獨立開發的 App，並非由 Microsoft 或 Google 製作、贊助或背書。

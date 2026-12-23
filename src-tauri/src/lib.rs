@@ -23,7 +23,6 @@ mod map_tiles;
 mod hit_test;
 mod resources;
 mod idle;
-mod job;
 mod loopback;
 mod lyrics;
 mod launcher;
@@ -39,7 +38,6 @@ mod notify_wire;
 mod osd;
 mod picker;
 mod plugins;
-mod pomelo_engine;
 pub mod portable;
 mod power;
 mod privacy;
@@ -261,13 +259,8 @@ pub fn run() {
         // No raw input, which Crest never reads: while one of its windows has the keyboard, Windows would send the keys there and not to
         // the hook of the Windows key (taskbar/winkey.rs).
         .device_event_filter(tauri::DeviceEventFilter::Always)
-        // A second launch doesn't open a second notch; it opens the settings of this one, or hands over its crest:// link.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _| {
-            if pomelo_engine::link::handle(app, _args) {
-                return;
-            }
-            shell::second_launch(app)
-        }));
+        // A second launch doesn't open a second notch; it opens the settings of this one.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| shell::second_launch(app)));
     // The Store build starts with Windows through its package (startup.rs) and only the Store may update it.
     #[cfg(not(feature = "store"))]
     let builder = builder
@@ -275,7 +268,6 @@ pub fn run() {
         // Updates: signed installers from GitHub, only on click in the settings.
         .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(not(feature = "store"))]
-    let builder = builder.plugin(tauri_plugin_deep_link::init());
     let builder = builder
         .manage(mixer::MixerState::default())
         .manage(system::SystemState::default())
@@ -439,18 +431,6 @@ pub fn run() {
             translate::translate_download,
             translate::translate_remove,
             translate::translate_file,
-            pomelo_engine::files_engine_status,
-            pomelo_engine::files_engine_download,
-            pomelo_engine::files_engine_remove,
-            pomelo_engine::files_catalog,
-            pomelo_engine::files_run,
-            pomelo_engine::files_cancel,
-            pomelo_engine::files_license,
-            pomelo_engine::files_pick_folder,
-            pomelo_engine::files_buy,
-            pomelo_engine::files_engine_download_cancel,
-            pomelo_engine::files_page,
-            pomelo_engine::link::files_link_key,
             phone_share::phone_share_start,
             phone_share::phone_share_stop,
             timer_window::timer_window_open,
@@ -656,8 +636,6 @@ pub fn run() {
             drop::install(&window);
             camera::install(&window);
             hit_test::spawn(app.handle().clone(), window.clone());
-            // Started by a crest:// link.
-            pomelo_engine::link::handle(app.handle(), std::env::args().skip(1));
             display::spawn(app.handle().clone(), window);
             mirror::spawn(app.handle().clone());
             media::spawn(app.handle().clone());

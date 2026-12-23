@@ -203,8 +203,6 @@ export interface Settings {
   screenTime: { on: boolean };
   /** The Wallpapers tool: its source, its folder, the fit and the automatic change (src/features/wallpapers). */
   wallpapers: WallpaperSettings;
-  /** The Files tool (Windows): the folder its results go to, "" for beside the originals (src/features/files). */
-  files: { outDir: string };
 }
 
 const defaults: Settings = {
@@ -278,7 +276,6 @@ const defaults: Settings = {
   taskbar: TASKBAR_DEFAULTS,
   screenTime: { on: false },
   wallpapers: WALLPAPER_DEFAULTS,
-  files: { outDir: "" },
 };
 
 /** °F and 12 h where the Windows region uses them (US & co.), otherwise °C and 24 h. */
@@ -312,7 +309,7 @@ export const firstRun = (() => {
 export const settings = createStore<Settings>(defaults, { persist: "settings" });
 
 /** What only services and tools Crest no longer has saved here; dropped as the settings load. Above the migration, which runs as this file loads. */
-const RETIRED = ["language", "terminal", "github", "leetcode", "cloudflare", "pomelo"];
+const RETIRED = ["language", "terminal", "github", "leetcode", "cloudflare", "pomelo", "files"];
 
 // Fill in settings from older versions: new fields + append new tools.
 try {
@@ -427,7 +424,6 @@ function migrate(saved: Settings): Settings {
     // Only an explicit true records: the switch is the consent.
     screenTime: { on: s.screenTime?.on === true },
     wallpapers: normalizeWallpapers(s.wallpapers),
-    files: { outDir: typeof s.files?.outDir === "string" ? s.files.outDir : "" },
   });
 }
 

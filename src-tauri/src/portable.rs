@@ -77,7 +77,7 @@ pub fn data_dir() -> Option<PathBuf> {
     data_dir_for(&c.dir, c.portable, c.writable)
 }
 
-/// Where the app keeps large files that need not roam (the wallpapers, the Files tool's engine): the portable data folder, the
+/// Where the app keeps large files that need not roam (the wallpapers): the portable data folder, the
 /// Store package's LocalCache (a real path, where the package's AppData writes would be redirected), else the local app data folder.
 pub fn local_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     #[cfg(feature = "store")]

@@ -27,8 +27,6 @@ const FILES = [
   "features/usage/ForecastSettings.tsx",
   "features/timer/LookSettings.tsx",
   "features/launcher/LauncherSettings.tsx",
-  "features/files/FilesSettings.tsx",
-  "features/files/LicenseRows.tsx",
   "features/clipboard/ClipboardSettings.tsx",
   "features/translate/TranslateSettings.tsx",
   "features/notes/NotesSettings.tsx",

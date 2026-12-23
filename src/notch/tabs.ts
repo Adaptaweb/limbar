@@ -73,8 +73,6 @@ import { ScreenTimeView } from "../features/screentime/ScreenTimeView";
 import { WallpapersView } from "../features/wallpapers/WallpapersView";
 import { Translate } from "../ui/iconset";
 import { TranslateView } from "../features/translate/TranslateView";
-import { Files } from "../ui/iconset";
-import { FilesView } from "../features/files/FilesView";
 import { pluginTab } from "../features/plugins/tabs";
 
 /**
@@ -139,7 +137,6 @@ export const tabs: NotchTab[] = [
   { id: "screentime", hue: "purple", label: "Bildschirmzeit", icon: Hourglass, size: { w: 600, h: 340 }, View: ScreenTimeView },
   { id: "wallpapers", hue: "sky", label: "Hintergründe", icon: ImageSquare, size: { w: 620, h: 440 }, View: WallpapersView },
   { id: "translate", hue: "cyan", label: "Übersetzen", icon: Translate, size: { w: 640, h: 340 }, View: TranslateView },
-  { id: "files", hue: "lime", label: "Dateien", icon: Files, size: { w: 580, h: 340 }, View: FilesView },
 ];
 
 /** Settings: reached via the gear, not in the tool bar. */

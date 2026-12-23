@@ -83,7 +83,6 @@ import { setMusic } from "../now-playing/music";
 import { UsageSettings } from "../usage/UsageSettings";
 import { SystemSettings } from "../system/SystemSettings";
 import { LauncherSettings } from "../launcher/LauncherSettings";
-import { FilesSettings } from "../files/FilesSettings";
 import { CalendarSettings } from "../calendar/CalendarSettings";
 import { NoticesSettings } from "../notices/NoticesSettings";
 import { WindowSettings, keyText } from "../window/WindowSettings";
@@ -899,7 +898,6 @@ function PageContent({ page }: { page: PageId }) {
           <ProductivitySettings />
           <ScreenTimeSettings />
           {findTab("launcher") && <LauncherSettings />}
-          {findTab("files") && <FilesSettings />}
           <ClipboardSettings />
           <TranslateSettings />
           {findTab("notes") && <NotesSettings />}

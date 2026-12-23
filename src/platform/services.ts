@@ -1,7 +1,6 @@
 import { askNotch } from "../lib/tauriTransport";
 import { isNotchWindow, isTaskbarWindow } from "../lib/windowKind";
 import { invoke } from "@tauri-apps/api/core";
-import { Channel } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { isNative } from "./native";
@@ -24,7 +23,6 @@ import type { BarScreen } from "../features/taskbar/screens";
 import type { BarSeen } from "../features/taskbar/widgets";
 import type { Favorite } from "../features/launcher/apps";
 import type { LiveWallpapers, WallFit, WallSource } from "../features/wallpapers/model";
-import type { License, Op, RunLine } from "../features/files/model";
 import { COLLECTION } from "../features/wallpapers/collection";
 import bundledChangelog from "../changelog.json";
 import { demo, photo, sample, sampleAvatar, screenshot, showcaseCall, showcaseFileSizes } from "../dev/showcase-data";
@@ -2400,65 +2398,6 @@ export const capture = {
   onState: (handler: (s: CaptureRecState) => void): (() => void) => {
     if (!isNative) return () => {};
     const off = listen<CaptureRecState>("capture://state", (e) => handler(e.payload));
-    return () => void off.then((f) => f());
-  },
-};
-
-// ---------- Files tool: the separate engine (src-tauri/src/pomelo_engine) ----------
-
-export interface EngineStatus {
-  /** The installed version, null without one. */
-  version: string | null;
-  /** Only an older package is installed: a download updates it. */
-  outdated: boolean;
-  /** This build knows an archive to download. */
-  available: boolean;
-  /** The download's size in bytes, 0 when unknown. */
-  size: number;
-  /** The package comes inside Crest's own (the Microsoft Store build): no download, update or removal. */
-  bundled: boolean;
-}
-
-/** In the browser the made-up engine of src/dev/files-sample.ts answers, so the tool can be designed without the app. */
-const filesSample = () => import("../dev/files-sample");
-
-export const filesEngine = {
-  status: (): Promise<EngineStatus> => (isNative ? invoke<EngineStatus>("files_engine_status") : filesSample().then((m) => m.status())),
-  download: (onProgress: (p: { done: number; total: number }) => void): Promise<string> => {
-    if (!isNative) return filesSample().then((m) => m.download(onProgress));
-    const channel = new Channel<{ done: number; total: number }>();
-    channel.onmessage = onProgress;
-    return invoke<string>("files_engine_download", { onProgress: channel });
-  },
-  downloadCancel: (): Promise<void> => (isNative ? invoke("files_engine_download_cancel") : filesSample().then((m) => m.downloadCancel())),
-  remove: (): Promise<void> => (isNative ? invoke("files_engine_remove") : filesSample().then((m) => m.remove())),
-  catalog: (lang: string): Promise<Op[]> => (isNative ? invoke<Op[]>("files_catalog", { lang }) : filesSample().then((m) => m.catalog())),
-  /** `options` as (id, value) pairs; resolves when the engine is done, rejects with its reason ("locked", "cancelled", ...). */
-  run: (req: { op: string; files: string[]; out: string | null; options: [string, string][]; secret: string | null; lang: string }, onLine: (line: RunLine) => void): Promise<void> => {
-    if (!isNative) return filesSample().then((m) => m.run(req, onLine));
-    const channel = new Channel<RunLine>();
-    channel.onmessage = onLine;
-    return invoke("files_run", { ...req, onEvent: channel });
-  },
-  cancel: (): Promise<void> => (isNative ? invoke("files_cancel") : filesSample().then((m) => m.cancel())),
-  license: <T = License>(action: "status" | "activate" | "deactivate", key?: string): Promise<T> =>
-    isNative ? invoke<T>("files_license", { action, key: key ?? null }) : filesSample().then((m) => m.license(action, key) as T),
-  pickFolder: (): Promise<string | null> => (isNative ? invoke<string | null>("files_pick_folder") : Promise.resolve("C:\\Users\\demo\\Desktop")),
-  /** Opens the payment page `license status` names, in the browser. */
-  buy: (): Promise<void> => (isNative ? invoke("files_buy") : Promise.resolve()),
-  /** Opens a page of pomeloapp.net: Pomelo's site, or the one that sends a bought key again. */
-  page: (page: "site" | "recover"): Promise<void> => (isNative ? invoke("files_page", { page }) : Promise.resolve()),
-  /**
-   * The key of a `crest://license` link, once, when `take` (only the settings window's Files licence panel takes it); null
-   * without one, and always in the Store build, which has no links. Any licence panel asks, so a copy can register
-   * the scheme.
-   */
-  linkKey: (take: boolean): Promise<string | null> =>
-    isNative ? invoke<string | null>("files_link_key", { take }).catch(() => null) : take ? filesSample().then((m) => m.linkKey()) : Promise.resolve(null),
-  /** A link brought a key while the settings window is open: ask `linkKey`. Heard in that window only. */
-  onLinkKey(handler: () => void): () => void {
-    if (!isNative) return () => {};
-    const off = getCurrentWebviewWindow().listen("licence://key", handler);
     return () => void off.then((f) => f());
   },
 };

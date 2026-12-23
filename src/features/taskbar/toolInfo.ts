@@ -13,7 +13,6 @@ import {
   Cpu,
   Drop,
   Eyedropper,
-  Files,
   Gauge,
   GlobeHemisphereWest,
   ImageSquare,
@@ -58,6 +57,5 @@ export const toolInfo: Record<string, { label: string; icon: Icon; hue?: Hue }> 
   calc: { label: "Rechner", icon: Calculator, hue: "indigo" },
   wallpapers: { label: "Hintergründe", icon: ImageSquare, hue: "sky" },
   translate: { label: "Übersetzen", icon: Translate, hue: "cyan" },
-  files: { label: "Dateien", icon: Files, hue: "lime" },
   find: { label: "Auf dem Bildschirm suchen", icon: MagnifyingGlass },
 };
