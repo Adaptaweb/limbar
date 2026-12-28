@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.11.0",
+    "date": "2026-12-28",
+    "items": [
+      {
+        "en": "A new version downloads in the background, then Limbar asks: install it now or later. It no longer restarts on its own",
+        "es": "Una versión nueva se descarga en segundo plano y luego Limbar pregunta: instalarla ahora o más tarde. Ya no se reinicia por su cuenta"
+      },
+      {
+        "en": "Later keeps it quiet for a day, and the question never opens over a full-screen game or video",
+        "es": "Más tarde la silencia un día, y la pregunta nunca se abre sobre un juego o un video a pantalla completa"
+      },
+      {
+        "en": "Download on its own can be turned off, to only be told about new versions (Settings, General)",
+        "es": "Se puede apagar Descargar sola, para que solo avise de las versiones nuevas (Configuración, General)"
+      }
+    ]
+  },
+  {
     "version": "1.10.1",
     "date": "2026-12-28",
     "items": [

@@ -400,7 +400,9 @@ export const systemDiagnostics = (): Promise<SystemDiagnostics> =>
 /** A found update: version + install (downloads, installs, restarts). */
 export interface UpdateHandle {
   version: string;
-  /** Resolves "page" when it only opened the download page (a read-only portable copy) and the app keeps running. */
+  /** Fetches and verifies the new version without touching the running one. Missing on a portable copy, whose install does it all. */
+  download?: (onProgress: (fraction: number) => void) => Promise<void>;
+  /** Puts the new version in place and restarts. Resolves "page" when it only opened the download page (a read-only portable copy) and the app keeps running. */
   install: (onProgress: (fraction: number) => void) => Promise<"page" | void>;
 }
 
@@ -418,11 +420,14 @@ export interface ChangelogEntry {
 /** In the browser, `?update` in the URL fakes an update for testing. */
 const mockUpdate: UpdateHandle = {
   version: demo ? "1.0.0" : "1.3.0",
-  install: async (onProgress) => {
+  download: async (onProgress) => {
     for (let i = 1; i <= 20; i++) {
       await new Promise((r) => setTimeout(r, 120));
       onProgress(i / 20);
     }
+  },
+  install: async () => {
+    await new Promise((r) => setTimeout(r, 1200));
     // The app restarts after an update; the demo starts over the same way.
     if (demo) location.reload();
   },
@@ -447,16 +452,19 @@ export const updater = {
     if (!found) return null;
     return {
       version: found.version,
-      install: async (onProgress) => {
+      download: async (onProgress) => {
         let total = 0;
         let done = 0;
-        // The installer ends the process without Tauri's exit event, so a running recording is finished first.
-        // A failed or hung stop never blocks the install: the fragmented MP4 plays as far as it got.
-        await Promise.race([invoke("capture_stop").catch(() => {}), new Promise((done) => setTimeout(done, 6000))]);
-        await found.downloadAndInstall((e) => {
+        await found.download((e) => {
           if (e.event === "Started") total = e.data.contentLength ?? 0;
           else if (e.event === "Progress" && total) onProgress(Math.min(1, (done += e.data.chunkLength) / total));
         });
+      },
+      install: async () => {
+        // The installer ends the process without Tauri's exit event, so a running recording is finished first.
+        // A failed or hung stop never blocks the install: the fragmented MP4 plays as far as it got.
+        await Promise.race([invoke("capture_stop").catch(() => {}), new Promise((done) => setTimeout(done, 6000))]);
+        await found.install();
         // Windows quits the app itself while installing; otherwise restart here.
         const { relaunch } = await import("@tauri-apps/plugin-process");
         await relaunch();

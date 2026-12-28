@@ -68,6 +68,10 @@ export const noticeHover = createStore(false);
 /** The notch is open: the closed row and its notices (a break, say) are not on screen. */
 export const notchOpen = createStore(false);
 
+let closer = () => {};
+/** Closes the notch from a page's own button ("Later" on an update), as Esc does. */
+export const closeNotch = () => closer();
+
 /**
  * Notch state machine:
  *
@@ -187,8 +191,10 @@ export function useNotchState() {
   // Esc closes directly.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    closer = close;
     window.addEventListener("keydown", onKey);
     return () => {
+      closer = () => {};
       window.removeEventListener("keydown", onKey);
       window.clearTimeout(timer.current);
     };

@@ -392,7 +392,7 @@ function clearNotices(kind: string) {
   waterDue.set(false);
   calendarDue.set(null);
   demoOffer.on = false;
-  update.set((s) => (s.phase === "available" ? { ...s, phase: "current", version: null } : s));
+  update.set((s) => (s.phase === "available" || s.phase === "ready" ? { ...s, phase: "current", version: null } : s));
   dismissPop();
   stopDownload();
   dismissDownload();

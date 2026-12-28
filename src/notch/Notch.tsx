@@ -59,6 +59,7 @@ import { clickedPart, noticeAt, pointedOpen, type Pointed } from "./row/noticeOp
 import { navRoute } from "./navRoute";
 import { stepTool, toolArrow } from "./toolKeys";
 import { windowKind } from "../lib/windowKind";
+import { offerOf } from "../features/whatsnew/model";
 import { update } from "../lib/update";
 import { findOnScreenTab, findTab, pageTabs, settingsTab, setupTab, tabs, type NotchTab } from "./tabs";
 import { scanScreens } from "../features/find/store";
@@ -892,7 +893,7 @@ function Dock({ tabs, activeId, liquid, fades, top, plus, name }: { tabs: NotchT
   // The shader draws the capsule and its drop only with the background on (GlassLayer.tsx uBar); under Liquid Glass + the capsule alone.
   const glassBar = liquid && fill;
   const inSettings = activeId === settingsTab.id;
-  const updateReady = update.use().phase === "available";
+  const updateReady = offerOf(update.use()) !== null;
   // Dot on the gear = update ready or unseen changes → jump straight to that section.
   const unseen = useUnseen().length > 0;
   const badge = updateReady || unseen;

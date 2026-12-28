@@ -114,7 +114,7 @@ export interface Settings {
    */
   presentation: { manual: boolean; auto: boolean; hideFromCapture: boolean };
   /** Check for a new version every 4 hours, anonymously (installs only on click). `count`: the anonymous daily count (src/lib/dailyCount.ts). */
-  /** auto: look every 4 hours; install: a version found installs and restarts on its own; count: the daily count (Crest's only). */
+  /** auto: look every 4 hours; install: a version found downloads on its own, then asks before it installs; count: the daily count (Crest's only). */
   updates: { auto: boolean; install: boolean; count: boolean };
   /** Look of the big countdown in the Timer tool and the detached timer window; background sound while a focus timer runs, volume 0 to 1. */
   timer: { look: TimerLook; clockLook: ClockLook; color: LookColor; clockColor: LookColor; focusSound: FocusSound; focusVolume: number; longBreak: boolean };

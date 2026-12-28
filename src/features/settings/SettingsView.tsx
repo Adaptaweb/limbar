@@ -90,6 +90,7 @@ import { keycaps } from "../window/hotkeys";
 import { hotkeyStatus } from "../window/store";
 import { detectPlace } from "../weather/store";
 import { checkForUpdate, installUpdate, update } from "../../lib/update";
+import { offerAction } from "../whatsnew/WhatsNewView";
 import { across } from "../../notch/edge";
 import { EdgeSettings } from "../../notch/EdgeSettings";
 import { SizeSettings } from "../../notch/SizeSettings";
@@ -948,13 +949,16 @@ function Updates() {
   // Remember what was new when the section opened, so the labels stay while reading.
   const [fresh] = useState(() => new Set(unseen.map((e) => e.version)));
   const [showLog, setShowLog] = useState(false);
-  const busy = u.phase === "checking" || u.phase === "downloading";
+  const working = u.phase === "downloading" || u.phase === "installing";
+  const busy = u.phase === "checking" || working;
   const status = {
     idle: undefined,
     checking: t("Suche …"),
     current: t("Du hast die neueste Version"),
     available: u.installFailed ? t("Download fehlgeschlagen, später noch einmal versuchen") : t("Neue Version gefunden"),
     downloading: t("Wird geladen … {n} %", { n: Math.round(u.progress * 100) }),
+    ready: u.installFailed ? t("Installation fehlgeschlagen, später noch einmal versuchen") : t("Neue Version gefunden"),
+    installing: t("Wird installiert …"),
     error: t("Prüfung fehlgeschlagen, später erneut versuchen"),
   }[u.phase];
   const upcoming = u.notes && u.version && u.current ? between(u.notes, u.current, u.version) : [];
@@ -972,16 +976,16 @@ function Updates() {
       <DiagnosticsRow />
       <PortableNote />
       <AnimatePresence initial={false}>
-        {(u.phase === "available" || u.phase === "downloading") && u.version && (
+        {(u.phase === "available" || u.phase === "ready" || working) && u.version && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={fade} className="overflow-hidden">
-            <Row icon="download" label={t("Version {v} verfügbar", { v: u.version })} hint={t("Lädt, installiert und startet neu")}>
-              {u.phase === "downloading" ? (
+            <Row icon="download" label={t("Version {v} verfügbar", { v: u.version })} hint={u.phase === "ready" ? t("Bereit zum Installieren") : undefined}>
+              {u.phase === "installing" ? null : u.phase === "downloading" ? (
                 <div className="h-1.5 w-28 overflow-hidden rounded-full bg-fill-2">
                   <div className="h-full origin-left rtl:origin-right rounded-full bg-primary transition-transform duration-150 ease-linear" style={{ transform: `scaleX(${u.progress})` }} />
                 </div>
               ) : (
                 <Button primary onClick={() => void installUpdate()}>
-                  {t("Jetzt aktualisieren")}
+                  {offerAction(u)}
                 </Button>
               )}
             </Row>
@@ -1020,8 +1024,8 @@ function Updates() {
         </Row>
       )}
       {!u.external && (
-        <Row icon="download_done" label={t("Selbst installieren")} hint={t("Eine neue Version wird geladen, installiert und Crest startet neu. Aus: nur Bescheid geben")}>
-          <Switch label={t("Selbst installieren")} checked={install} onChange={(on) => updateSettings((cur) => ({ updates: { ...cur.updates, install: on } }))} />
+        <Row icon="download_done" label={t("Selbst laden")} hint={t("Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben")}>
+          <Switch label={t("Selbst laden")} checked={install} onChange={(on) => updateSettings((cur) => ({ updates: { ...cur.updates, install: on } }))} />
         </Row>
       )}
       {CREST_SERVICES && <CountRow />}
