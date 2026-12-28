@@ -764,7 +764,7 @@ dependencies = [
 
 [[package]]
 name = "crest"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "aes-gcm",
  "arboard",
