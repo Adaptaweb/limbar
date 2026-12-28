@@ -40,7 +40,7 @@ use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, CreatePo
 pub(crate) const APPS_PREFIX: &str = r"shell:AppsFolder\";
 /// Icon edge in device pixels: 32 CSS px tiles on a 200 % screen.
 const ICON_PX: i32 = 64;
-/// The Start menu's large icons (start/look.ts START_ICON): Windows' largest, which it scales up itself for an app without one.
+/// The Start menu's large icons (start/look.ts START_ICON): Windows' largest, an app without one is scaled up from what it brings (`unframed`).
 const LARGE_PX: i32 = 256;
 const DIGITS: [Code; 6] = [Code::Digit1, Code::Digit2, Code::Digit3, Code::Digit4, Code::Digit5, Code::Digit6];
 /// System.Link.TargetParsingPath and System.Link.Arguments of a Start entry's shortcut, defined here so two keys do not need the
@@ -583,14 +583,68 @@ fn item_png_at(item: &IShellItem, px: i32) -> Option<String> {
     unsafe {
         let factory: IShellItemImageFactory = item.cast().ok()?;
         let bitmap = factory.GetImage(SIZE { cx: px, cy: px }, SIIGBF_ICONONLY).ok()?;
-        let png = bitmap_to_png(bitmap);
+        let img = bitmap_to_image(bitmap);
         let _ = DeleteObject(bitmap.into());
-        Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png?)))
+        Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(to_png(&unframed(img?))?)))
     }
+}
+
+/// An app that brings no icon of the size asked for (48 px at most, as RustDesk's) comes from Windows small in the middle of a faint
+/// frame: that icon drawn as large as the others. Any other image as it is.
+fn unframed(img: image::RgbaImage) -> image::RgbaImage {
+    let (w, h) = img.dimensions();
+    if w != h || w < 32 {
+        return img;
+    }
+    let alpha = |x: u32, y: u32| img.get_pixel(x, y)[3];
+    let sides = |i: u32, d: u32| [alpha(i, d), alpha(i, w - 1 - d), alpha(d, i), alpha(w - 1 - d, i)];
+    // The frame: one faint line on the very edge, the same on all four sides, and nothing between it and the icon.
+    let line = alpha(w / 2, 0);
+    let gap = (w / 32).max(2);
+    if line == 0 || line > 127 || (w / 4..w * 3 / 4).any(|i| sides(i, 0) != [line; 4]) || (gap..w - gap).any(|i| sides(i, gap) != [0; 4]) {
+        return img;
+    }
+    // Cut as a square about the middle, so the icon keeps its place and its proportions.
+    let far = |v: u32| (2 * v + 1).abs_diff(w).div_ceil(2);
+    let reach = (gap..w - gap).flat_map(|y| (gap..w - gap).map(move |x| (x, y))).filter(|&(x, y)| alpha(x, y) > 0).map(|(x, y)| far(x).max(far(y))).max();
+    let Some(half) = reach else { return img };
+    let mut icon = image::imageops::crop_imm(&img, w / 2 - half, w / 2 - half, 2 * half, 2 * half).to_image();
+    // Scaled with its colours multiplied by their alpha: the empty pixels round the icon would darken its edge.
+    for p in icon.pixels_mut() {
+        let a = p[3] as u32;
+        for c in &mut p.0[..3] {
+            *c = ((*c as u32 * a + 127) / 255) as u8;
+        }
+    }
+    let mut out = image::imageops::resize(&icon, w, h, image::imageops::FilterType::CatmullRom);
+    for p in out.pixels_mut() {
+        straighten(&mut p.0);
+    }
+    out
+}
+
+/// A pixel with its colours multiplied by its alpha, back to plain ones.
+fn straighten(p: &mut [u8]) {
+    let a = p[3] as u32;
+    if a > 0 && a < 255 {
+        for c in &mut p[..3] {
+            *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
+        }
+    }
+}
+
+fn to_png(img: &image::RgbaImage) -> Option<Vec<u8>> {
+    let mut png = Vec::new();
+    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    Some(png)
 }
 
 /// 32-bit bitmap with premultiplied alpha (what the shell hands out) to a straight-alpha PNG.
 pub(crate) unsafe fn bitmap_to_png(bitmap: HBITMAP) -> Option<Vec<u8>> {
+    to_png(&bitmap_to_image(bitmap)?)
+}
+
+unsafe fn bitmap_to_image(bitmap: HBITMAP) -> Option<image::RgbaImage> {
     let mut bm = BITMAP::default();
     if GetObjectW(bitmap.into(), std::mem::size_of::<BITMAP>() as i32, Some((&mut bm as *mut BITMAP).cast())) == 0 {
         return None;
@@ -618,22 +672,37 @@ pub(crate) unsafe fn bitmap_to_png(bitmap: HBITMAP) -> Option<Vec<u8>> {
         p.swap(0, 2); // BGRA → RGBA
         if no_alpha {
             p[3] = 255;
-        } else if p[3] > 0 && p[3] < 255 {
-            let a = p[3] as u32;
-            for c in &mut p[..3] {
-                *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
-            }
+        } else {
+            straighten(p);
         }
     }
-    let img = image::RgbaImage::from_raw(w as u32, h as u32, px)?;
-    let mut png = Vec::new();
-    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
-    Some(png)
+    image::RgbaImage::from_raw(w as u32, h as u32, px)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_small_icon_in_windows_frame_is_drawn_full_size() {
+        let framed = |size: u32, icon: u32, line: u8| {
+            let (a, b) = ((size - icon) / 2, (size + icon) / 2);
+            image::RgbaImage::from_fn(size, size, |x, y| {
+                let inside = (a..b).contains(&x) && (a..b).contains(&y);
+                let edge = x == 0 || y == 0 || x == size - 1 || y == size - 1;
+                image::Rgba(if inside { [200, 40, 40, 255] } else if edge { [0, 0, 0, line] } else { [0; 4] })
+            })
+        };
+        for size in [64, 256] {
+            let out = unframed(framed(size, 48, 38));
+            assert_eq!(out.dimensions(), (size, size));
+            assert!([(0, 0), (size - 1, 0), (size / 2, size / 2), (size - 1, size - 1)].iter().all(|&(x, y)| *out.get_pixel(x, y) == image::Rgba([200, 40, 40, 255])));
+        }
+        // No frame, a solid edge, or nothing in the frame: as it came.
+        for img in [framed(256, 48, 0), framed(256, 48, 255), framed(256, 0, 38)] {
+            assert_eq!(unframed(img.clone()), img);
+        }
+    }
 
     #[test]
     fn apps_folder_has_listed_ids_not_made_up_ones() {
