@@ -4,8 +4,9 @@ import { settings } from "../../settings/store";
 import { Group, Row, Segmented, Slider, StyleCards, Switch } from "../../ui/controls";
 import { launcherApps, loadApps, useIcons } from "../launcher/store";
 import { keyOf, placesOf } from "./folderModel";
+import { PANEL_EDGE, fitPanel } from "./panelModel";
 import { sizeFor } from "./screens";
-import { START_COLS, START_GAP, START_ICON, START_LOOK, START_PRESETS, START_ROWS, centerSize, changeLook, drawnLook, presetOf, startCell, startSize, type StartLayout, type StartLook, type StartPlace, type StartPlate, type StartPreset, type StartShape, type StartSpacing } from "./start/look";
+import { CENTER_PAD, START_COLS, START_GAP, START_ICON, START_LOOK, START_PAD, START_PANEL, START_PRESETS, START_ROWS, centerSize, changeLook, drawnLook, fitCols, fullGrid, presetOf, startCell, startSize, type StartLayout, type StartLook, type StartPlace, type StartPlate, type StartPreset, type StartShape, type StartSpacing } from "./start/look";
 import { startLists } from "./start/model";
 import { startPins } from "./start/store";
 import { setTaskbar } from "./store";
@@ -20,6 +21,15 @@ const LAYOUT_LABEL: Record<StartLayout, [string, string]> = {
 };
 const set = (patch: Partial<Omit<StartLook, "grids">>) => setTaskbar((cur) => ({ startLook: changeLook(cur.startLook, patch) }));
 
+/** This monitor at the app's scale, less the panel's room at both sides: the panel as it opens on it, without the bar's own height, which only takes from the tallest. */
+function onScreen(look: StartLook, lists: number) {
+  const zoom = settings.get().behavior.scale / 100, all = { w: screen.width / zoom, h: screen.height / zoom };
+  const room = { w: screen.width - 2 * PANEL_EDGE, h: screen.height - 2 * PANEL_EDGE };
+  if (look.layout === "full") return { size: all, all, cols: fullGrid(look, all).cols };
+  const size = look.layout === "center" ? fitPanel(centerSize(look, all), room, zoom) : fitPanel(startSize(look, lists), { ...room, h: Infinity }, zoom);
+  return { size, all, cols: fitCols(look, size.w - (look.layout === "center" ? 2 * CENTER_PAD : START_PAD)) };
+}
+
 /** Start menu → its look: a drawing of the menu as it is set, ready looks, and each part of them. */
 export function StartLookSettings() {
   const { taskbar } = settings.use();
@@ -30,6 +40,9 @@ export function StartLookSettings() {
   // The bar's window ends here (bar.rs bar_rect): a taller menu shows fewer rows and scrolls.
   const room = Math.min(792, screen.availHeight * 0.75) - sizeFor(taskbar, null).height - 24;
   const plated = look.shape !== "original";
+  const { size, all, cols } = onScreen(look, lists);
+  const panel = layout === "center" ? look.panel : null;
+  const percent = (part: number, of: number) => Math.min(START_PANEL[1], Math.max(START_PANEL[0], Math.round((part / of) * 100)));
   return (
     <>
       <Group id="settings-taskbar-start-look" title={t("Aussehen")}>
@@ -47,13 +60,30 @@ export function StartLookSettings() {
         </div>
       </Group>
       <Group id="settings-taskbar-start-size" title={t("Größe")}>
+        {layout === "center" && (
+          <Row icon="fit_screen" label={t("Fenster an die Symbole anpassen")} hint={t("Ausgeschaltet stellst du Breite und Höhe selbst ein")}>
+            <Switch label={t("Fenster an die Symbole anpassen")} checked={!panel} onChange={(on) => set({ panel: on ? null : { w: percent(size.w, all.w), h: percent(size.h, all.h) } })} />
+          </Row>
+        )}
+        {panel && (["w", "h"] as const).map((k) => {
+          const label = t(k === "w" ? "Breite" : "Höhe");
+          return (
+            <SizeRow key={k} label={label} value={`${panel[k]} %`}>
+              <Slider label={label} value={panel[k]} min={START_PANEL[0]} max={START_PANEL[1]} step={1} onChange={(v) => set({ panel: { ...panel, [k]: v } })} />
+            </SizeRow>
+          );
+        })}
         <SizeRow label={t("Spalten")} value={`${look.cols}`}>
           <Slider label={t("Spalten")} value={look.cols} min={START_COLS[0]} max={START_COLS[1]} step={1} onChange={(cols) => set({ cols })} />
         </SizeRow>
-        <SizeRow label={t("Reihen")} value={`${look.rows}`}>
-          <Slider label={t("Reihen")} value={look.rows} min={START_ROWS[0]} max={START_ROWS[1]} step={1} onChange={(rows) => set({ rows })} />
-        </SizeRow>
+        {/* A panel of its own height shows as many rows as fit. */}
+        {!panel && (
+          <SizeRow label={t("Reihen")} value={`${look.rows}`}>
+            <Slider label={t("Reihen")} value={look.rows} min={START_ROWS[0]} max={START_ROWS[1]} step={1} onChange={(rows) => set({ rows })} />
+          </SizeRow>
+        )}
         <PxRow label={t("Symbolgröße")} value={look.iconSize} min={START_ICON[0]} max={START_ICON[1]} onChange={(iconSize) => set({ iconSize })} />
+        {cols < look.cols && <p role="status" className="px-3 py-2 text-caption text-label-2 roomy:px-[14px]">{t("Bei dieser Größe passen {n} Spalten nebeneinander", { n: cols })}</p>}
         {layout === "menu" && h > room && <p role="status" className="px-3 py-2 text-caption text-label-2 roomy:px-[14px]">{t("Höher als der Bildschirm zulässt: Die übrigen Reihen erreichst du durch Scrollen")}</p>}
         <Row icon="padding" label={t("Abstand der Symbole")}>
           <Segmented<StartSpacing>
@@ -161,7 +191,7 @@ function LayoutThumb({ layout }: { layout: StartLayout }) {
 
 /** The first cells of a look, for its card. */
 function Thumb({ look }: { look: StartLook }) {
-  const size = Math.round(look.iconSize * 0.32);
+  const size = Math.min(26, Math.round(look.iconSize * 0.32));
   const { pins, icons } = usePins(4);
   return (
     <span className="flex h-8 w-full items-center justify-center gap-1.5 overflow-hidden" aria-hidden>
@@ -189,10 +219,10 @@ const FIT = { w: 440, h: 300 };
 /** The two large layouts, smaller: the user's own pins in their measures; the field, the chips and the dots as plain shapes. */
 function LargePreview({ look }: { look: StartLook }) {
   useEffect(() => void loadApps(), []);
-  const whole = look.layout === "full", { w, h } = whole ? { w: 1536, h: 864 } : centerSize(look);
+  const whole = look.layout === "full", { size, cols } = onScreen(look, 0), { w, h } = size;
   const scale = Math.min(FIT.w / w, FIT.h / h, 1);
   const cell = startCell(look);
-  const { pins, icons } = usePins(look.cols * look.rows);
+  const { pins, icons } = usePins(look.panel ? cols * Math.ceil(h / cell.h) : cols * look.rows);
   const line = "rounded-full bg-fill-2";
   return (
     <div aria-hidden className="flex justify-center p-3">
@@ -212,7 +242,7 @@ function LargePreview({ look }: { look: StartLook }) {
               </span>
             </>
           )}
-          <div className={`grid min-h-0 content-start overflow-hidden ${whole ? "mt-8" : "flex-1"}`} style={{ gap: START_GAP, gridTemplateColumns: whole ? `repeat(${look.cols}, ${Math.min(cell.w * 1.3, 1400 / look.cols)}px)` : `repeat(${look.cols}, minmax(0, 1fr))` }}>
+          <div className={`grid min-h-0 content-start overflow-hidden ${whole ? "mt-8" : "flex-1"}`} style={{ gap: START_GAP, gridTemplateColumns: whole ? `repeat(${cols}, ${Math.min(cell.w * 1.3, (w - 136) / cols)}px)` : `repeat(${cols}, minmax(0, 1fr))` }}>
             {pins.map((p) => (
               <span key={p.id} className="flex min-w-0 flex-col items-center justify-center gap-1.5 px-1" style={{ height: cell.h }}>
                 <StartIcon src={icons[p.id]} look={look} size={look.iconSize} />
@@ -229,11 +259,11 @@ function LargePreview({ look }: { look: StartLook }) {
 /** The menu as it opens, smaller: its own pins in its own measures, the rest as plain shapes. */
 function Preview({ look, lists }: { look: StartLook; lists: number }) {
   useEffect(() => void loadApps(), []);
-  const { w, h } = startSize(look, lists);
+  const { size, cols } = onScreen(look, lists), { w, h } = size;
   const scale = Math.min(FIT.w / w, FIT.h / h, 1);
   const cell = startCell(look);
   const { pins, icons } = usePins(Infinity);
-  const places = placesOf({ pinned: pins, folders: settings.get().taskbar.startFolders }).slice(0, look.cols * look.rows);
+  const places = placesOf({ pinned: pins, folders: settings.get().taskbar.startFolders }).slice(0, cols * look.rows);
   const name = new Map(pins.map((p) => [p.id, p.name]));
   const line = "rounded-full bg-fill-2";
   return (
@@ -245,7 +275,7 @@ function Preview({ look, lists }: { look: StartLook; lists: number }) {
             <span className={`h-3 w-28 ${line}`} />
             <span className={`h-7 w-24 ${line}`} />
           </div>
-          <div className="mt-1 grid min-h-0 flex-1 content-start overflow-hidden" style={{ gap: START_GAP, gridTemplateColumns: `repeat(${look.cols}, minmax(0, 1fr))` }}>
+          <div className="mt-1 grid min-h-0 flex-1 content-start overflow-hidden" style={{ gap: START_GAP, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
             {places.map((p) => {
               const label = typeof p === "string" ? name.get(p) : p.name || t("Ordner");
               return (

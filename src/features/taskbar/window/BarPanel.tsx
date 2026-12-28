@@ -406,7 +406,7 @@ function Panel({
                     <SearchPanel />
                   ) : open.content.kind === "start" ? (
                     <Suspense fallback={null}>
-                      <StartPanel layout="menu" onFail={onStartFail} />
+                      <StartPanel layout="menu" room={size ?? room} onFail={onStartFail} />
                     </Suspense>
                   ) : open.content.kind === "crypto" ? (
                     <CryptoPanel />
@@ -530,7 +530,7 @@ function LargeStart({
 
   // Clear of the bar on both sides, so its middle is the monitor's.
   const taken = view.off + PANEL_GAP;
-  const fitted = fitPanel(centerSize(drawnLook(startLook)), { w: view.width - 2 * PANEL_EDGE, h: view.height - 2 * taken }, zoom);
+  const fitted = fitPanel(centerSize(drawnLook(startLook), { w: view.width / zoom, h: view.height / zoom }), { w: view.width - 2 * PANEL_EDGE, h: view.height - 2 * taken }, zoom);
   const size = whole ? { w: view.width / zoom, h: view.height / zoom } : fitted;
   const w = size.w * zoom, h = size.h * zoom;
   const x = whole ? 0 : Math.round((view.width - w) / 2), y = whole ? 0 : Math.round((view.height - h) / 2);

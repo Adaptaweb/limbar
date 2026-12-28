@@ -8,7 +8,7 @@ import { settings } from "../../../settings/store";
 import { allZones } from "../../clocks/zones";
 import { AppIcon } from "../../launcher/AppIcon";
 import { toggleFavorite, type Favorite, type LauncherApp } from "../../launcher/apps";
-import { launcherApps, launcherIcons, useIcons } from "../../launcher/store";
+import { launcherApps, launcherIcons, launcherLargeIcons, useIcons } from "../../launcher/store";
 import { PowerButton } from "../../overview/PowerButton";
 import { powerButtonInfo } from "../../overview/powerButtonInfo";
 import { barEngine } from "../../overview/search";
@@ -20,11 +20,12 @@ import { fileHits, latestSearch } from "../search/files";
 import { keepSelected, settingsSearchHit, webOrPathHit, type Hit, type HitIcon } from "../search/model";
 import { runAction } from "../search/run";
 import { CATEGORY_LABEL, START_CATEGORIES, byCategory, categoryOf, type StartCategory } from "../start/categories";
-import { FULL_TOP, START_GAP, changeLook, drawnLook, fullGrid, startCell, startListCols, startSize, type StartLayout, type StartLook } from "../start/look";
+import { CENTER_PAD, FULL_TOP, START_GAP, START_PAD, changeLook, drawnLook, fitCols, fullGrid, startCell, startListCols, wantsLarge, type StartLayout, type StartLook } from "../start/look";
 import { byLetter, findApps, indexApps, lastStarted, mostUsed, startLists } from "../start/model";
 import { editPins, freshApps, startApp, startPins, startUses, useInstalled } from "../start/store";
 import { barWindows, openBarSettings, setTaskbar } from "../store";
 import { folderLabel } from "./FolderPanel";
+import { zoomFolder } from "./folderZoom";
 import { pressDragged } from "./press";
 import { StartDragLayer, pressPin } from "./StartDrag";
 import { StartIcon } from "./StartIcon";
@@ -47,16 +48,16 @@ type Fresh = { admin?: boolean; fresh?: boolean };
  * keyboard from the start and any letter typed goes to it, so a program is a few letters and Enter: the apps are matched at each key from
  * a list read ahead (start/store.ts), and nothing slower (files, the web) ever takes the first row from them. Ctrl+Shift+Enter starts
  * the app as administrator, Shift+Enter or a middle click a new copy. A start closes the menu at once; one that fails is told to
- * `onFail`. The arrows go through whatever shows. `layout` is the menu, the centred panel or the whole screen (start/look.ts), the last
- * in `room` px.
+ * `onFail`. The arrows go through whatever shows. `layout` is the menu, the centred panel or the whole screen (start/look.ts), in
+ * `room` px.
  */
-export default function StartPanel({ layout, room, onFail }: { layout: StartLayout; room?: { w: number; h: number }; onFail: (text: string) => void }) {
+export default function StartPanel({ layout, room, onFail }: { layout: StartLayout; room: { w: number; h: number }; onFail: (text: string) => void }) {
   const s = settings.use();
   const { apps, failed } = launcherApps.use();
   const uses = startUses.use();
   const [query, setQuery] = useState("");
   const [all, setAll] = useState(false);
-  const [folderId, setFolder] = useState<string | null>(null);
+  const [folderId, showFolder] = useState<string | null>(null);
   const [sel, setSel] = useState(-1);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +73,12 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
 
   const pins: Pins = { pinned: startPins(apps), folders: s.taskbar.startFolders };
   const folder = pins.folders.find((f) => f.id === folderId);
+  /** Opens a folder, or closes the open one, out of its icon and back into it. */
+  const setFolder = (id: string | null) => {
+    const on = id ? pins.folders.find((f) => f.id === id) : folder;
+    if (on && id !== folderId) zoomFolder(root.current, keyOf(on), id !== null, () => showFolder(id));
+    else showFolder(id);
+  };
   const index = useMemo(() => indexApps(apps ?? []), [apps]);
   const zones = useMemo(() => allZones(), []);
   const searchFiles = useMemo(() => latestSearch((q) => fileSearch.find(q, FILES), (q, found) => setFiles({ q, found })), []);
@@ -229,7 +236,7 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
       {menu && <AppMenu {...menu} box={root.current} pins={pins} onStart={start} onFail={onFail} onClose={() => (setMenu(null), field.current?.focus({ preventScroll: true }))} />}
     </>
   );
-  const large = { pins, apps, folder, onFolder: setFolder, onStart: start, onMenu: openMenu };
+  const large = { pins, apps, folder, onFolder: setFolder, onStart: start, onMenu: openMenu, room };
   const isBeside = (el: EventTarget) => !(el as Element).closest("button, label, input, [role=menu], [data-start-keep]");
   const closeMenuOutside = (e: ReactPointerEvent) => menu && !(e.target as Element).closest("[role=menu]") && setMenu(null);
 
@@ -273,7 +280,7 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
             {results}
           </div>
         ) : (
-          <FullApps {...large} room={room ?? { w: innerWidth, h: innerHeight }} />
+          <FullApps {...large} />
         )}
         {over}
       </div>
@@ -290,9 +297,9 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
       {text ? (
         results
       ) : all ? (
-        <AllApps apps={apps} failed={failed} onBack={() => setAll(false)} onStart={start} onMenu={openMenu} />
+        <AllApps apps={apps} failed={failed} cols={startListCols(room.w)} onBack={() => setAll(false)} onStart={start} onMenu={openMenu} />
       ) : (
-        <Home key={folder?.id} pins={pins} folder={folder} onFolder={setFolder} onAll={() => setAll(true)} onStart={start} onMenu={openMenu} />
+        <Home pins={pins} folder={folder} onFolder={setFolder} onAll={() => setAll(true)} onStart={start} onMenu={openMenu} room={room} />
       )}
 
       <footer className="mt-2 flex shrink-0 items-center gap-2 border-t border-separator pt-2">
@@ -317,7 +324,7 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
 /** What is dragged, as its cell draws it. */
 function DraggedIcon({ id, pins }: { id: string; pins: Pins }) {
   const look = drawnLook(settings.use().taskbar.startLook);
-  const icons = launcherIcons.use();
+  const icons = { ...launcherIcons.use(), ...launcherLargeIcons.use() };
   const folder = pins.folders.find((f) => keyOf(f) === id);
   return <StartIcon src={icons[id]} minis={folder?.apps.map((a) => icons[a])} look={look} size={look.iconSize} />;
 }
@@ -337,7 +344,9 @@ function Home({
   onAll,
   onStart,
   onMenu,
+  room,
 }: {
+  room: { w: number; h: number };
   pins: Pins;
   folder: AppFolder | undefined;
   onFolder: (id: string | null) => void;
@@ -346,17 +355,17 @@ function Home({
   onMenu: (on: Entry | AppFolder, e: ReactMouseEvent<HTMLElement>) => void;
 }) {
   const { taskbar: bar } = settings.use();
-  const look = bar.startLook;
+  const look = bar.startLook, cols = fitCols(look, room.w - START_PAD), listCols = startListCols(room.w);
   const back = useRef<HTMLButtonElement>(null);
   // The cell that had the keyboard is gone with the grid it was in.
   useEffect(() => {
     if (folder && document.activeElement === document.body) back.current?.focus({ preventScroll: true });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [folder?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div className={`${HEAD} mt-3`}>
         {folder ? (
-          <FolderHead folder={folder} back={back} onBack={() => onFolder(null)} />
+          <FolderHead key={folder.id} folder={folder} back={back} onBack={() => onFolder(null)} />
         ) : (
           <h2 className="px-1 text-footnote font-semibold text-label">{t("Angeheftete Apps")}</h2>
         )}
@@ -365,11 +374,11 @@ function Home({
           <CaretRight size={11} weight="bold" className="rtl:-scale-x-100" />
         </button>
       </div>
-      <div data-grid={look.cols} className="mt-1 grid min-h-0 flex-1 content-start overflow-y-auto [scrollbar-color:var(--color-fill-3)_transparent] [scrollbar-width:thin]" style={{ gap: START_GAP, gridTemplateColumns: `repeat(${look.cols}, minmax(0, 1fr))` }}>
+      <div key={folder?.id} data-folder-view data-grid={cols} className="mt-1 grid min-h-0 flex-1 content-start overflow-y-auto [scrollbar-color:var(--color-fill-3)_transparent] [scrollbar-width:thin]" style={{ gap: START_GAP, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         <PinCells pins={pins} folder={folder} onFolder={onFolder} onStart={onStart} onMenu={onMenu} />
       </div>
-      <Installed onStart={onStart} onMenu={onMenu} />
-      {startLists(bar).recent && <Recent onStart={onStart} onMenu={onMenu} />}
+      <Installed cols={listCols} onStart={onStart} onMenu={onMenu} />
+      {startLists(bar).recent && <Recent cols={listCols} onStart={onStart} onMenu={onMenu} />}
     </>
   );
 }
@@ -398,7 +407,7 @@ function PinCells({ pins, folder, places, height, onFolder, onStart, onMenu }: {
   const look = drawnLook(settings.use().taskbar.startLook);
   // Only what is dragged: the pointer's moves would draw the whole grid again.
   const dragged = useSyncExternalStore(startDrag.subscribe, () => startDrag.get()?.id ?? null);
-  const icons = useIcons(pins.pinned.map((p) => p.id));
+  const icons = useLookIcons(pins.pinned.map((p) => p.id), look);
   const byId = new Map(pins.pinned.map((p) => [p.id, p]));
   const cell = (key: string) => ({ height: height ?? startCell(look).h, opacity: key === dragged ? 0.2 : 1 });
   return (folder ? folder.apps : (places ?? placesOf(pins))).map((place) => {
@@ -441,14 +450,22 @@ function AppCell({ app, icon, look, style, onPress, onStart, onMenu }: { app: En
   );
 }
 
-/** The icons of a long list, a batch at a time from the top. */
-function useIconsInTurn(ids: string[]) {
-  const got = launcherIcons.use();
-  const missing = ids.findIndex((id) => !(id in got));
-  return useIcons(ids.slice(0, (missing < 0 ? ids.length : missing) + ICON_BATCH));
+/** The icons at the size the look draws them: past the usual one the large ones, and the usual one while a large one is on its way. */
+function useLookIcons(ids: string[], look?: StartLook) {
+  const scale = settings.use().behavior.scale;
+  const large = !!look && wantsLarge(look, (devicePixelRatio * scale) / 100);
+  const usual = useIcons(ids), big = useIcons(large ? ids : [], true);
+  return useMemo(() => (large ? { ...usual, ...Object.fromEntries(Object.entries(big).filter(([, src]) => src)) } : usual), [large, usual, big]);
 }
 
-type LargeProps = { pins: Pins; apps: LauncherApp[] | null; folder: AppFolder | undefined; onFolder: (id: string | null) => void; onStart: (a: Entry, how?: Fresh) => void; onMenu: (on: Entry | AppFolder, e: ReactMouseEvent<HTMLElement>) => void };
+/** The icons of a long list, a batch at a time from the top. */
+function useIconsInTurn(ids: string[], look?: StartLook) {
+  const got = launcherIcons.use();
+  const missing = ids.findIndex((id) => !(id in got));
+  return useLookIcons(ids.slice(0, (missing < 0 ? ids.length : missing) + ICON_BATCH), look);
+}
+
+type LargeProps = { room: { w: number; h: number };  pins: Pins; apps: LauncherApp[] | null; folder: AppFolder | undefined; onFolder: (id: string | null) => void; onStart: (a: Entry, how?: Fresh) => void; onMenu: (on: Entry | AppFolder, e: ReactMouseEvent<HTMLElement>) => void };
 
 /** Said where the pins would be; a t() key. */
 const NO_PINS = "Noch nichts angeheftet: Suche eine App und hefte sie mit einem Rechtsklick an";
@@ -460,9 +477,10 @@ const SCROLLS = "overflow-y-auto [scrollbar-color:var(--color-fill-3)_transparen
  * those in folders too. With every app on (`startAllApps`), every app by name under the ones used most and installed last, the pins, or one
  * category of them all.
  */
-function CenterApps({ pins, apps, folder, onFolder, onStart, onMenu }: LargeProps) {
+function CenterApps({ pins, apps, folder, onFolder, onStart, onMenu, room }: LargeProps) {
   const { taskbar: bar } = settings.use();
-  const look = drawnLook(bar.startLook), lists = startLists(bar);
+  const drawn = drawnLook(bar.startLook), lists = startLists(bar);
+  const look = { ...drawn, cols: fitCols(drawn, room.w - 2 * CENTER_PAD) };
   const uses = startUses.use();
   const [chip, setChip] = useState<"all" | "pins" | StartCategory>("all");
   const every = bar.startAllApps;
@@ -472,7 +490,7 @@ function CenterApps({ pins, apps, folder, onFolder, onStart, onMenu }: LargeProp
   const most = useMemo(() => (lists.recent ? mostUsed(apps ?? [], uses, pins.pinned, Date.now(), look.cols) : []), [lists.recent, apps, uses, pins.pinned, look.cols]);
   const fresh = useInstalled(look.cols);
   const shown = at === "all" ? (apps ?? []) : (groups.find((g) => g.id === at)?.apps ?? []);
-  const icons = useIconsInTurn([...new Set([...most, ...fresh, ...shown].map((a) => a.id))]);
+  const icons = useIconsInTurn([...new Set([...most, ...fresh, ...shown].map((a) => a.id))], look);
   const height = startCell(look).h;
   const grid = { gap: START_GAP, gridTemplateColumns: `repeat(${look.cols}, minmax(0, 1fr))` };
   const cells = (list: readonly Entry[]) => list.map((a) => <AppCell key={a.id} app={a} icon={icons[a.id]} look={look} style={{ height }} onStart={onStart} onMenu={onMenu} />);
@@ -513,7 +531,7 @@ function CenterApps({ pins, apps, folder, onFolder, onStart, onMenu }: LargeProp
             </div>
           )}
           {/* The grid itself scrolls: a drag near its edges does it (StartDrag.tsx). */}
-          <div key={folder?.id} data-grid={look.cols} className={`grid min-h-0 flex-1 content-start px-7 pb-6 ${SCROLLS}`} style={grid}>
+          <div key={folder?.id} data-folder-view data-grid={look.cols} className={`grid min-h-0 flex-1 content-start px-7 pb-6 ${SCROLLS}`} style={grid}>
             <PinCells pins={pins} folder={folder} onFolder={onFolder} onStart={onStart} onMenu={onMenu} />
           </div>
           {pins.pinned.length === 0 && <div className="absolute inset-x-0 top-32 text-center"><Line>{t(apps ? NO_PINS : "Wird geladen …")}</Line></div>}
@@ -533,10 +551,11 @@ function CenterApps({ pins, apps, folder, onFolder, onStart, onMenu }: LargeProp
 }
 
 /** The whole screen: pages of the pins and their folders, then with every app on (`startAllApps`) all the others by name; a folder opens over them. */
-function FullApps({ pins, apps, folder, onFolder, onStart, onMenu, room }: LargeProps & { room: { w: number; h: number } }) {
+function FullApps({ pins, apps, folder, onFolder, onStart, onMenu, room }: LargeProps) {
   const { startLook, startAllApps } = settings.use().taskbar;
   const look = drawnLook(startLook);
   const { cols, rows, cellW, cellH } = fullGrid(look, room);
+  const folderCols = fitCols({ ...look, cols: Math.min(5, Math.max(3, folder?.apps.length ?? 0)) }, room.w * 0.8);
   const places = useMemo(() => placesOf(pins), [pins.pinned, pins.folders]); // eslint-disable-line react-hooks/exhaustive-deps
   const rest = useMemo(() => {
     if (!startAllApps) return [];
@@ -548,7 +567,7 @@ function FullApps({ pins, apps, folder, onFolder, onStart, onMenu, room }: Large
   const page = Math.min(asked, count - 1), from = page * per;
   const here = places.slice(from, from + per), loose = rest.slice(Math.max(0, from - places.length), Math.max(0, from + per - places.length));
   // This page first, so its icons never wait for the others'.
-  const icons = useIconsInTurn([...loose, ...rest].map((a) => a.id));
+  const icons = useIconsInTurn([...loose, ...rest].map((a) => a.id), look);
   const next = places[from + per];
   const grid = useRef<HTMLDivElement>(null);
   const turned = useRef(0);
@@ -624,12 +643,12 @@ function FullApps({ pins, apps, folder, onFolder, onStart, onMenu, room }: Large
         </div>
       )}
       {folder && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/35">
-          <section data-start-keep aria-label={folder.name || t("Ordner")} className="max-h-[70%] rounded-[30px] bg-elevated p-6 shadow-[0_16px_48px_rgb(0_0_0/0.45)] ring-1 ring-separator">
+        <div data-folder-view className="absolute inset-0 z-20 flex items-center justify-center bg-black/35">
+          <section data-folder-box data-start-keep aria-label={folder.name || t("Ordner")} className="max-h-[70%] rounded-[30px] bg-elevated p-6 shadow-[0_16px_48px_rgb(0_0_0/0.45)] ring-1 ring-separator">
             <div className="mb-3 flex h-7">
               <FolderHead folder={folder} onBack={() => onFolder(null)} />
             </div>
-            <div data-grid={Math.min(5, Math.max(3, folder.apps.length))} className={`grid max-h-[50vh] ${SCROLLS}`} style={{ gridTemplateColumns: `repeat(${Math.min(5, Math.max(3, folder.apps.length))}, ${startCell(look).w}px)` }}>
+            <div data-grid={folderCols} className={`grid max-h-[50vh] ${SCROLLS}`} style={{ gridTemplateColumns: `repeat(${folderCols}, ${startCell(look).w}px)` }}>
               <PinCells pins={pins} folder={folder} onFolder={onFolder} onStart={onStart} onMenu={onMenu} />
             </div>
           </section>
@@ -696,14 +715,10 @@ function FolderName({ folder }: { folder: AppFolder }) {
   );
 }
 
-/** The columns of the lists in a menu this wide. */
-const useListCols = (): number => startListCols(startSize(settings.use().taskbar.startLook, 0).w);
-
 type ListProps = { onStart: (a: Entry, how?: Fresh) => void; onMenu: (a: Entry, e: ReactMouseEvent<HTMLElement>) => void };
 
 /** The apps installed in the last weeks, newest first; nothing without any. */
-function Installed({ onStart, onMenu }: ListProps) {
-  const cols = useListCols();
+function Installed({ cols, onStart, onMenu }: ListProps & { cols: number }) {
   const apps = useInstalled(2 * cols);
   const icons = useIcons(apps.map((a) => a.id));
   if (!apps.length) return null;
@@ -731,11 +746,10 @@ function List({ title, cols, children }: { title: string; cols: number; children
 }
 
 /** The files Windows recorded as opened last; where it keeps no such list, the apps started last from here. Nothing at all without either. */
-function Recent({ onStart, onMenu }: ListProps) {
+function Recent({ cols, onStart, onMenu }: ListProps & { cols: number }) {
   const [list, setList] = useState<JumpList | "none" | null>(null);
   const { apps } = launcherApps.use();
   const uses = startUses.use();
-  const cols = useListCols();
   useEffect(() => {
     let live = true;
     taskbar.recent().then(
@@ -787,11 +801,10 @@ function RecentCell({ name, icon, onClick, onMenu }: { name: string; icon: strin
 }
 
 /** Every app of the Start list under its letter; their icons come a batch at a time, from the top. */
-function AllApps({ apps, failed, onBack, onStart, onMenu }: { apps: LauncherApp[] | null; failed: boolean; onBack: () => void; onStart: (a: Entry, how?: Fresh) => void; onMenu: (a: Entry, e: ReactMouseEvent<HTMLElement>) => void }) {
+function AllApps({ apps, failed, cols, onBack, onStart, onMenu }: { cols: number;  apps: LauncherApp[] | null; failed: boolean; onBack: () => void; onStart: (a: Entry, how?: Fresh) => void; onMenu: (a: Entry, e: ReactMouseEvent<HTMLElement>) => void }) {
   const groups = useMemo(() => byLetter(apps ?? []), [apps]);
   const ids = useMemo(() => groups.flatMap((g) => g.apps.map((a) => a.id)), [groups]);
   const icons = useIconsInTurn(ids);
-  const cols = useListCols();
   return (
     <>
       <div className={`${HEAD} mt-3`}>

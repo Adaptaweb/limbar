@@ -40,6 +40,8 @@ use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, CreatePo
 pub(crate) const APPS_PREFIX: &str = r"shell:AppsFolder\";
 /// Icon edge in device pixels: 32 CSS px tiles on a 200 % screen.
 const ICON_PX: i32 = 64;
+/// The Start menu's large icons (start/look.ts START_ICON): Windows' largest, which it scales up itself for an app without one.
+const LARGE_PX: i32 = 256;
 const DIGITS: [Code; 6] = [Code::Digit1, Code::Digit2, Code::Digit3, Code::Digit4, Code::Digit5, Code::Digit6];
 /// System.Link.TargetParsingPath and System.Link.Arguments of a Start entry's shortcut, defined here so two keys do not need the
 /// EnhancedStorage feature.
@@ -86,6 +88,8 @@ pub struct LauncherState {
     /// When the list was last read.
     scanned: Mutex<Option<Instant>>,
     icons: Mutex<HashMap<String, Option<String>>>,
+    /// The same at LARGE_PX, only for those asked for.
+    large: Mutex<HashMap<String, Option<String>>>,
 }
 
 /// Runs COM work on its own STA thread: shell extensions expect one, and the async runtime's
@@ -301,24 +305,25 @@ pub async fn launcher_apps(refresh: bool, app: AppHandle) -> Result<Vec<App>, St
     blocking(app, move |state| apps(state, refresh)).await?
 }
 
-/// Icons only for ids from the list, so no other path (a UNC share, say) reaches the shell.
+/// Icons, at LARGE_PX with `large`, only for ids from the list, so no other path (a UNC share, say) reaches the shell.
 #[tauri::command]
-pub async fn launcher_icons(ids: Vec<String>, app: AppHandle) -> Result<HashMap<String, Option<String>>, String> {
+pub async fn launcher_icons(ids: Vec<String>, large: Option<bool>, app: AppHandle) -> Result<HashMap<String, Option<String>>, String> {
     blocking(app, move |state| {
         apps(state, false)?;
+        let (icons, px) = if large == Some(true) { (&state.large, LARGE_PX) } else { (&state.icons, ICON_PX) };
         let ids: Vec<String> = ids.into_iter().filter(|id| is_known(state, id)).collect();
         let missing: Vec<String> = {
-            let cache = state.icons.lock().unwrap();
+            let cache = icons.lock().unwrap();
             ids.iter().filter(|id| !cache.contains_key(*id)).cloned().collect()
         };
         if !missing.is_empty() {
             // An own pin is drawn from its exe or shortcut (`icon_source`), a listed entry from its id.
             let sources: Vec<(Option<String>, String)> =
                 missing.into_iter().map(|id| (crate::taskbar::ownpins::icon_source(&id).or_else(|| listed(state, &id).then(|| id.clone())), id)).collect();
-            let fresh = on_sta(move || sources.into_iter().map(|(source, id)| (id, source.and_then(|s| icon_png(&s)))).collect::<HashMap<_, _>>());
-            state.icons.lock().unwrap().extend(fresh.unwrap_or_default());
+            let fresh = on_sta(move || sources.into_iter().map(|(source, id)| (id, source.and_then(|s| icon_png_at(&s, px)))).collect::<HashMap<_, _>>());
+            icons.lock().unwrap().extend(fresh.unwrap_or_default());
         }
-        let cache = state.icons.lock().unwrap();
+        let cache = icons.lock().unwrap();
         Ok(ids.into_iter().filter_map(|id| cache.get(&id).cloned().map(|icon| (id, icon))).collect())
     })
     .await?
@@ -561,15 +566,23 @@ pub(crate) fn in_apps_folder(app_id: &str) -> bool {
 
 /// The entry's icon as a PNG data URL (works for `shell:AppsFolder\…` ids and exe paths).
 pub(crate) fn icon_png(id: &str) -> Option<String> {
+    icon_png_at(id, ICON_PX)
+}
+
+fn icon_png_at(id: &str, px: i32) -> Option<String> {
     let item: IShellItem = unsafe { SHCreateItemFromParsingName(&HSTRING::from(id), None) }.ok()?;
-    item_png(&item)
+    item_png_at(&item, px)
 }
 
 /// A shell item's icon as a PNG data URL.
 pub(crate) fn item_png(item: &IShellItem) -> Option<String> {
+    item_png_at(item, ICON_PX)
+}
+
+fn item_png_at(item: &IShellItem, px: i32) -> Option<String> {
     unsafe {
         let factory: IShellItemImageFactory = item.cast().ok()?;
-        let bitmap = factory.GetImage(SIZE { cx: ICON_PX, cy: ICON_PX }, SIIGBF_ICONONLY).ok()?;
+        let bitmap = factory.GetImage(SIZE { cx: px, cy: px }, SIIGBF_ICONONLY).ok()?;
         let png = bitmap_to_png(bitmap);
         let _ = DeleteObject(bitmap.into());
         Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png?)))

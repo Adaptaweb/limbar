@@ -15,6 +15,8 @@ export const launcherApps = createStore<{ apps: LauncherApp[] | null; loading: b
 
 /** Icons by id (PNG data URL, null = none). Rust caches them too. */
 export const launcherIcons = createStore<Record<string, string | null>>({});
+/** The same at 256 px, only for what is drawn large (the Start menu with large icons). */
+export const launcherLargeIcons = createStore<Record<string, string | null>>({});
 
 /** Rust's answer to the last key registration: which slots Windows gave. */
 export const shortcutResult = createStore<{ ids: string[]; ok: boolean[] } | null>(null);
@@ -76,26 +78,27 @@ export function loadApps(refresh = false): Promise<void> {
 }
 
 /** Ids asked of Rust whose answer has not come yet, not asked again meanwhile: overlapping calls would make the shell extract the same icons twice. */
-const asking = new Set<string>();
+const asking = { small: new Set<string>(), large: new Set<string>() };
 /** The waits before asking again after a failed call: the Start list's own (taskbar/mod.rs `START_LIST`), as a sign-in's first read of it can fail. */
 const RETRY_MS = [5000, 20000, 60000];
 
-/** Fetches the icons of these ids that are not known yet, and again after a call that failed (`RETRY_MS`). */
-export function useIcons(ids: string[]) {
+/** Fetches the icons of these ids that are not known yet, and again after a call that failed (`RETRY_MS`); the 256 px ones with `large`. */
+export function useIcons(ids: string[], large = false) {
+  const store = large ? launcherLargeIcons : launcherIcons;
   const key = ids.join("\n");
   // How often the effect has asked again since a call last worked; in its deps, so a bump asks again.
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    const known = launcherIcons.get();
-    const missing = ids.filter((id) => !(id in known) && !asking.has(id));
+    const known = store.get(), asked = large ? asking.large : asking.small;
+    const missing = ids.filter((id) => !(id in known) && !asked.has(id));
     if (!missing.length) return;
-    for (const id of missing) asking.add(id);
+    for (const id of missing) asked.add(id);
     let timer = 0;
     void launcher
-      .icons(missing)
+      .icons(missing, large)
       .then(
         (icons) => {
-          launcherIcons.set((s) => ({ ...s, ...icons }));
+          store.set((s) => ({ ...s, ...icons }));
           if (retry) setRetry(0);
         },
         // Armed even after this run's cleanup: the run that followed skipped these ids while they were in flight.
@@ -103,10 +106,10 @@ export function useIcons(ids: string[]) {
           if (retry < RETRY_MS.length) timer = window.setTimeout(() => setRetry(retry + 1), RETRY_MS[retry]);
         },
       )
-      .finally(() => missing.forEach((id) => asking.delete(id)));
+      .finally(() => missing.forEach((id) => asked.delete(id)));
     return () => window.clearTimeout(timer);
-  }, [key, retry]);
-  return launcherIcons.use();
+  }, [key, retry, large]); // eslint-disable-line react-hooks/exhaustive-deps
+  return store.use();
 }
 
 let lastKeys: string | null = null;

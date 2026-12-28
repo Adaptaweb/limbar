@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.10.0",
+    "date": "2026-12-28",
+    "items": [
+      {
+        "en": "The centred Start menu takes the size you choose: width and height, or fitted to its icons (Settings, Start menu)",
+        "es": "El menú Inicio centrado toma el tamaño que elijas: ancho y altura, o ajustado a sus iconos (Configuración, Menú Inicio)"
+      },
+      {
+        "en": "Start icons up to 160 px, drawn sharp",
+        "es": "Iconos del menú Inicio de hasta 160 px, nítidos"
+      },
+      {
+        "en": "Start folders open out of their icon and close back into it",
+        "es": "Las carpetas del menú Inicio se abren desde su icono y se cierran volviendo a él"
+      }
+    ]
+  },
+  {
     "version": "1.9.1",
     "date": "2026-12-23",
     "items": [

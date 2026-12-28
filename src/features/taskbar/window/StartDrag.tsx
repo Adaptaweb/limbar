@@ -20,7 +20,7 @@ const WAY_MS = 260;
 const SETTLE_MS = 200;
 const EASE = "cubic-bezier(0.2, 0.85, 0.25, 1)";
 
-const still = () => stillWanted(matchMedia("(prefers-reduced-motion: reduce)").matches, settings.get().display.keepMotion);
+export const still = () => stillWanted(matchMedia("(prefers-reduced-motion: reduce)").matches, settings.get().display.keepMotion);
 const boxOf = (r: DOMRect): GridBox => ({ x: r.x, y: r.y, w: r.width, h: r.height });
 const within = (r: GridBox, x: number, y: number, by: number) => x >= r.x - by && x <= r.x + r.w + by && y >= r.y - by && y <= r.y + r.h + by;
 

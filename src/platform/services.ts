@@ -1365,8 +1365,9 @@ const mockLauncherIcon = (name: string) =>
 /** Start menu apps, icons, launching and the Alt+1..6 keys (src-tauri/src/launcher.rs). */
 export const launcher = {
   apps: (refresh = false): Promise<LauncherAppEntry[]> => (isNative ? invoke<LauncherAppEntry[]>("launcher_apps", { refresh }) : Promise.resolve(mockLauncherApps)),
-  icons: (ids: string[]): Promise<Record<string, string | null>> =>
-    isNative ? invoke("launcher_icons", { ids }) : Promise.resolve(Object.fromEntries(ids.map((id) => [id, mockLauncherIcon(id.split("\\").pop() ?? "?")]))),
+  /** `large` reads them at 256 px instead of 64. */
+  icons: (ids: string[], large = false): Promise<Record<string, string | null>> =>
+    isNative ? invoke("launcher_icons", { ids, large }) : Promise.resolve(Object.fromEntries(ids.map((id) => [id, mockLauncherIcon(id.split("\\").pop() ?? "?")]))),
   /** As administrator with `admin`, after Windows asks. With `reuse`, an app already open comes forward instead of a new copy.
    * Errors: not-found (no longer installed), cancelled (the prompt was declined), failed. */
   open: (id: string, admin = false, reuse = false): Promise<void> => (isNative ? invoke("launcher_open", { id, admin, reuse }) : Promise.resolve()),
