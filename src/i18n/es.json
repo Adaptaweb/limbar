@@ -2312,7 +2312,7 @@
   "Nur die angehefteten Apps und Ordner, ohne die Listen darunter": "Solo las apps y carpetas ancladas, sin las listas de debajo",
   "Apps, die in den letzten 30 Tagen installiert wurden": "Apps instaladas en los últimos 30 días",
   "Design": "Diseño",
-  "Ein/Aus": "Encendido",
+  "Ein/Aus": "Energía",
   "Kategorie ändern": "Cambiar categoría",
   "Kategorien": "Categorías",
   "Meistgenutzt": "Más usadas",
@@ -2368,5 +2368,13 @@
   "Wird installiert …": "Instalando …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "Error en la instalación, inténtalo más tarde",
   "Selbst laden": "Descargar sola",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Una versión nueva se descarga en segundo plano y luego Crest pregunta si instalarla ahora o más tarde. Apagado: solo avisar"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Una versión nueva se descarga en segundo plano y luego Crest pregunta si instalarla ahora o más tarde. Apagado: solo avisar",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "Apagar, reiniciar, suspender o bloquear",
+  "PC sperren?": "¿Bloquear el equipo?",
+  "PC in den Energiesparmodus versetzen?": "¿Suspender el equipo?",
+  "PC neu starten?": "¿Reiniciar el equipo?",
+  "PC herunterfahren?": "¿Apagar el equipo?",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Tus apps siguen abiertas. Para continuar tendrás que iniciar sesión de nuevo.",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Tus apps siguen abiertas y el equipo casi no gasta energía.",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Se cerrarán todas las apps. Guarda antes tu trabajo."
 }

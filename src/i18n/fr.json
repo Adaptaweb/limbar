@@ -2368,5 +2368,13 @@
   "Wird installiert …": "Installation …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "Échec de l'installation, réessayez plus tard",
   "Selbst laden": "Télécharger automatiquement",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Une nouvelle version se télécharge en arrière-plan, puis Crest demande s'il faut l'installer maintenant ou plus tard. Désactivé : seulement prévenir"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Une nouvelle version se télécharge en arrière-plan, puis Crest demande s'il faut l'installer maintenant ou plus tard. Désactivé : seulement prévenir",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "Arrêter, redémarrer, mettre en veille ou verrouiller",
+  "PC sperren?": "Verrouiller le PC ?",
+  "PC in den Energiesparmodus versetzen?": "Mettre le PC en veille ?",
+  "PC neu starten?": "Redémarrer le PC ?",
+  "PC herunterfahren?": "Arrêter le PC ?",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Vos apps restent ouvertes. Vous devrez vous reconnecter pour continuer.",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Vos apps restent ouvertes et le PC consomme très peu.",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Toutes les apps vont se fermer. Enregistrez d'abord votre travail."
 }

@@ -2368,5 +2368,13 @@
   "Wird installiert …": "インストール中 …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "インストールに失敗しました。後でもう一度お試しください",
   "Selbst laden": "自動でダウンロード",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "新しいバージョンをバックグラウンドでダウンロードし、今すぐインストールするか後にするかを Crest が確認します。オフ:通知のみ"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "新しいバージョンをバックグラウンドでダウンロードし、今すぐインストールするか後にするかを Crest が確認します。オフ:通知のみ",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "シャットダウン、再起動、スリープ、ロック",
+  "PC sperren?": "PC をロックしますか?",
+  "PC in den Energiesparmodus versetzen?": "PC をスリープしますか?",
+  "PC neu starten?": "PC を再起動しますか?",
+  "PC herunterfahren?": "PC をシャットダウンしますか?",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "アプリは開いたままです。続けるにはもう一度サインインします。",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "アプリは開いたままで、PC の消費電力はごくわずかです。",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "すべてのアプリが閉じます。先に作業を保存してください。"
 }

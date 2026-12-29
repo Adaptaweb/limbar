@@ -2368,5 +2368,13 @@
   "Wird installiert …": "Instalando …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "Falha na instalação, tente mais tarde",
   "Selbst laden": "Baixar sozinho",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Uma versão nova é baixada em segundo plano e depois o Crest pergunta se deve instalar agora ou mais tarde. Desligado: só avisar"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Uma versão nova é baixada em segundo plano e depois o Crest pergunta se deve instalar agora ou mais tarde. Desligado: só avisar",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "Desligar, reiniciar, suspender ou bloquear",
+  "PC sperren?": "Bloquear o PC?",
+  "PC in den Energiesparmodus versetzen?": "Suspender o PC?",
+  "PC neu starten?": "Reiniciar o PC?",
+  "PC herunterfahren?": "Desligar o PC?",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Seus apps continuam abertos. Para continuar, você entra de novo.",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Seus apps continuam abertos e o PC quase não gasta energia.",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Todos os apps serão fechados. Salve seu trabalho antes."
 }

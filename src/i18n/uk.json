@@ -2367,5 +2367,13 @@
   "Wird installiert …": "Встановлення …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "Не вдалося встановити, спробуйте пізніше",
   "Selbst laden": "Завантажувати самостійно",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Нова версія завантажується у фоні, потім Crest запитує, встановити її зараз чи пізніше. Вимк.: лише повідомити"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Нова версія завантажується у фоні, потім Crest запитує, встановити її зараз чи пізніше. Вимк.: лише повідомити",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "Вимкнути, перезавантажити, приспати або заблокувати",
+  "PC sperren?": "Заблокувати ПК?",
+  "PC in den Energiesparmodus versetzen?": "Перевести ПК у режим сну?",
+  "PC neu starten?": "Перезавантажити ПК?",
+  "PC herunterfahren?": "Вимкнути ПК?",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Програми залишаться відкритими. Щоб продовжити, потрібно буде знову увійти.",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Програми залишаться відкритими, а ПК майже не споживає енергії.",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Усі програми закриються. Спершу збережіть роботу."
 }

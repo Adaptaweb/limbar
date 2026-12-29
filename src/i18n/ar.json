@@ -2368,5 +2368,13 @@
   "Wird installiert …": "جارٍ التثبيت …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "فشل التثبيت، حاول لاحقًا",
   "Selbst laden": "التنزيل تلقائيًا",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "يُنزَّل الإصدار الجديد في الخلفية، ثم يسألك Crest إن كنت تريد تثبيته الآن أو لاحقًا. إيقاف: الإعلام فقط"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "يُنزَّل الإصدار الجديد في الخلفية، ثم يسألك Crest إن كنت تريد تثبيته الآن أو لاحقًا. إيقاف: الإعلام فقط",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "إيقاف التشغيل أو إعادة التشغيل أو السكون أو القفل",
+  "PC sperren?": "هل تريد قفل الحاسوب؟",
+  "PC in den Energiesparmodus versetzen?": "هل تريد وضع الحاسوب في السكون؟",
+  "PC neu starten?": "هل تريد إعادة تشغيل الحاسوب؟",
+  "PC herunterfahren?": "هل تريد إيقاف تشغيل الحاسوب؟",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "تبقى تطبيقاتك مفتوحة. للمتابعة ستسجّل الدخول من جديد.",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "تبقى تطبيقاتك مفتوحة ويستهلك الحاسوب طاقة قليلة جدًا.",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "ستُغلق كل التطبيقات. احفظ عملك أولًا."
 }

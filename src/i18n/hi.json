@@ -2368,5 +2368,13 @@
   "Wird installiert …": "इंस्टॉल हो रहा है …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "इंस्टॉल विफल, बाद में पुनः प्रयास करें",
   "Selbst laden": "अपने आप डाउनलोड करें",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "नया संस्करण पृष्ठभूमि में डाउनलोड होता है, फिर Crest पूछता है कि इसे अभी इंस्टॉल करना है या बाद में। बंद: केवल सूचना दें"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "नया संस्करण पृष्ठभूमि में डाउनलोड होता है, फिर Crest पूछता है कि इसे अभी इंस्टॉल करना है या बाद में। बंद: केवल सूचना दें",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "बंद करें, रीस्टार्ट करें, स्लीप या लॉक करें",
+  "PC sperren?": "PC लॉक करें?",
+  "PC in den Energiesparmodus versetzen?": "PC को स्लीप में डालें?",
+  "PC neu starten?": "PC रीस्टार्ट करें?",
+  "PC herunterfahren?": "PC बंद करें?",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "आपके ऐप खुले रहेंगे। जारी रखने के लिए आपको फिर से साइन इन करना होगा।",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "आपके ऐप खुले रहेंगे और PC बहुत कम बिजली लेगा।",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "सभी ऐप बंद हो जाएँगे। पहले अपना काम सहेजें।"
 }

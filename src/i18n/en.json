@@ -2368,5 +2368,13 @@
   "Wird installiert …": "Installing …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "Installation failed, try again later",
   "Selbst laden": "Download on its own",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "A new version downloads in the background, then Crest asks whether to install it now or later. Off: only let you know"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "A new version downloads in the background, then Crest asks whether to install it now or later. Off: only let you know",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "Shut down, restart, sleep or lock",
+  "PC sperren?": "Lock the PC?",
+  "PC in den Energiesparmodus versetzen?": "Put the PC to sleep?",
+  "PC neu starten?": "Restart the PC?",
+  "PC herunterfahren?": "Shut down the PC?",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Your apps stay open. You sign in again to carry on.",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Your apps stay open and the PC uses very little power.",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "All apps will close. Save your work first."
 }

@@ -2368,5 +2368,13 @@
   "Wird installiert …": "正在安装 …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "安装失败,请稍后重试",
   "Selbst laden": "自动下载",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "新版本会在后台下载,然后 Crest 询问现在安装还是稍后安装。关闭:仅通知"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "新版本会在后台下载,然后 Crest 询问现在安装还是稍后安装。关闭:仅通知",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "关机、重启、睡眠或锁定",
+  "PC sperren?": "锁定电脑?",
+  "PC in den Energiesparmodus versetzen?": "让电脑进入睡眠?",
+  "PC neu starten?": "重启电脑?",
+  "PC herunterfahren?": "关闭电脑?",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "应用会保持打开。继续使用时需要重新登录。",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "应用会保持打开,电脑几乎不耗电。",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "所有应用都会关闭。请先保存你的工作。"
 }

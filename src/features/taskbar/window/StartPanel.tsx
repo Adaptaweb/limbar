@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { content } from "../../../design/motion";
-import { ArrowsInSimple, ArrowsOutSimple, Calculator, CaretLeft, CaretRight, Check, Clock, File, Folder, FolderOpen, GearSix, Globe, MagnifyingGlass, Power, SlidersHorizontal, Sparkle, User, type Icon } from "../../../ui/iconset";
+import { ArrowsInSimple, ArrowsOutSimple, Calculator, CaretLeft, CaretRight, Check, Clock, File, Folder, FolderOpen, GearSix, Globe, MagnifyingGlass, SlidersHorizontal, Sparkle, User, type Icon } from "../../../ui/iconset";
 import { locale, t } from "../../../i18n";
-import { fileSearch, launcher, taskbar, type FoundFile } from "../../../platform/services";
+import { fileSearch, launcher, systemControls, taskbar, type FoundFile } from "../../../platform/services";
 import { settings } from "../../../settings/store";
 import { allZones } from "../../clocks/zones";
 import { AppIcon } from "../../launcher/AppIcon";
 import { toggleFavorite, type Favorite, type LauncherApp } from "../../launcher/apps";
 import { launcherApps, launcherIcons, launcherLargeIcons, useIcons } from "../../launcher/store";
-import { PowerButton } from "../../overview/PowerButton";
-import { powerButtonInfo } from "../../overview/powerButtonInfo";
 import { barEngine } from "../../overview/search";
 import { FOLDER_NAME_MAX, dropOnBar, gridKey, keyOf, moveInFolder, nextName, placesOf, renameFolder, takeOut, ungroup, type Folder as AppFolder, type Pins } from "../folderModel";
 import { insertPinned, type JumpList } from "../model";
@@ -29,9 +27,9 @@ import { zoomFolder } from "./folderZoom";
 import { pressDragged } from "./press";
 import { StartDragLayer, pressPin } from "./StartDrag";
 import { StartIcon } from "./StartIcon";
+import { PowerConfirm, PowerControl, type StartPower } from "./StartPower";
 
 const GLYPHS: Record<Extract<HitIcon, { glyph: string }>["glyph"], Icon> = { calc: Calculator, clock: Clock, setting: SlidersHorizontal, sparkle: Sparkle, web: Globe, gear: GearSix, path: FolderOpen };
-const POWER = ["lock", "sleep", "restart", "shutdown"] as const;
 const FILES = 4;
 /** The icons All apps asks for at once: the rows in sight come first, the shell draws each. */
 const ICON_BATCH = 24;
@@ -63,6 +61,7 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<{ q: string; found: FoundFile[] }>({ q: "", found: [] });
   const [menu, setMenu] = useState<(MenuFor & { x: number; y: number }) | null>(null);
+  const [power, setPower] = useState<StartPower>(null);
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
 
@@ -137,6 +136,10 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
     setError(out.error ?? null);
   };
 
+  const leavePower = () => {
+    setPower(null);
+    field.current?.focus({ preventScroll: true });
+  };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     const inField = target === field.current;
@@ -144,6 +147,10 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
       // Taken by the drag it ended (press.ts).
       if (e.defaultPrevented) return;
       // One step back at a time; from the menu's first page the panel's own Esc closes it.
+      if (power) {
+        e.preventDefault();
+        return leavePower();
+      }
       if (!menu && !query && !all && !folder) return;
       e.preventDefault();
       if (menu) setMenu(null);
@@ -153,7 +160,7 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
       return field.current?.focus({ preventScroll: true });
     }
     // A folder's name being typed keeps its keys.
-    if (menu || (target instanceof HTMLInputElement && !inField)) return;
+    if (menu || power || (target instanceof HTMLInputElement && !inField)) return;
     if (inField && text) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -234,11 +241,25 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
     <>
       <StartDragLayer root={root} icon={(id) => <DraggedIcon id={id} pins={pins} />} />
       {menu && <AppMenu {...menu} box={root.current} pins={pins} onStart={start} onFail={onFail} onClose={() => (setMenu(null), field.current?.focus({ preventScroll: true }))} />}
+      {power && power !== "list" && (
+        <PowerConfirm
+          action={power}
+          onCancel={leavePower}
+          onRun={() => {
+            closePanel();
+            systemControls.power(power).catch(() => onFail(t("Das hat nicht geklappt")));
+          }}
+        />
+      )}
     </>
   );
   const large = { pins, apps, folder, onFolder: setFolder, onStart: start, onMenu: openMenu, room };
   const isBeside = (el: EventTarget) => !(el as Element).closest("button, label, input, [role=menu], [data-start-keep]");
-  const closeMenuOutside = (e: ReactPointerEvent) => menu && !(e.target as Element).closest("[role=menu]") && setMenu(null);
+  const closeMenuOutside = (e: ReactPointerEvent) => {
+    const on = e.target as Element;
+    if (menu && !on.closest("[role=menu]")) setMenu(null);
+    if (power === "list" && !on.closest("[data-start-power]")) setPower(null);
+  };
 
   if (layout === "center")
     return (
@@ -246,7 +267,7 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
         <div className="mx-7 flex shrink-0 items-center gap-1 border-b border-separator py-3">
           {search("h-11 flex-1", "text-title font-normal", t("Apps"))}
           {said}
-          <LargeActions to="full" onError={() => setError(t("Das hat nicht geklappt"))} />
+          <LargeActions to="full" power={power} onPower={setPower} />
         </div>
         {text ? <div className="flex min-h-0 flex-1 flex-col px-5 pb-4">{results}</div> : <CenterApps {...large} />}
         {over}
@@ -259,7 +280,7 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
         className="relative h-full"
         onKeyDown={onKey}
         onPointerDown={(e) => {
-          beside.current = !menu && e.button === 0 && isBeside(e.target);
+          beside.current = !menu && !power && e.button === 0 && isBeside(e.target);
           closeMenuOutside(e);
         }}
         // As on a Mac: a click beside the apps closes it, one that was pressed there too, so no drag's end does.
@@ -273,7 +294,7 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
         <div className="pointer-events-none absolute inset-x-0 top-[62px] z-10 flex justify-center *:pointer-events-auto">{search("h-[46px] w-[360px] rounded-full bg-fill-2 px-4 ring-1 ring-separator", "text-body", t("Suchen"))}</div>
         <div className="absolute end-8 top-[62px] z-10 flex h-[46px] items-center gap-1">
           {said}
-          <LargeActions to="center" onError={() => setError(t("Das hat nicht geklappt"))} />
+          <LargeActions to="center" power={power} onPower={setPower} />
         </div>
         {text ? (
           <div data-start-keep className="absolute top-[124px] bottom-6 left-1/2 flex w-[620px] max-w-[calc(100%-32px)] -translate-x-1/2 flex-col">
@@ -311,9 +332,7 @@ export default function StartPanel({ layout, room, onFail }: { layout: StartLayo
         <div className="flex shrink-0 gap-1">
           <SettingsButton label={t("Startmenü anpassen")} page="taskbar-start" icon={SlidersHorizontal} />
           <SettingsButton label={t("Crest-Einstellungen …")} page="taskbar-items" icon={GearSix} />
-          {POWER.map((id) => (
-            <PowerButton key={id} action={id} {...powerButtonInfo(id)} onError={() => setError(t("Das hat nicht geklappt"))} />
-          ))}
+          <PowerControl up power={power} onPower={setPower} />
         </div>
       </footer>
       {over}
@@ -587,7 +606,7 @@ function FullApps({ pins, apps, folder, onFolder, onStart, onMenu, room }: Large
   // Page Up and Page Down from anywhere, the field too, and the arrows past the page's ends. Before the panel's own keys.
   const keys = useRef<(e: globalThis.KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
-    if (folder || document.querySelector("[role=menu]")) return;
+    if (folder || document.querySelector("[role=menu], [role=alertdialog]")) return;
     const by = e.key === "PageDown" ? 1 : e.key === "PageUp" ? -1 : 0;
     const cells = [...(grid.current?.querySelectorAll<HTMLElement>("[data-cell]") ?? [])], at = cells.indexOf(e.target as HTMLElement);
     const rtl = document.documentElement.dir === "rtl", on = rtl ? "ArrowLeft" : "ArrowRight", off = rtl ? "ArrowRight" : "ArrowLeft";
@@ -658,9 +677,8 @@ function FullApps({ pins, apps, folder, onFolder, onStart, onMenu, room }: Large
   );
 }
 
-/** The buttons of the two large layouts: over to the other one, the settings, and the PC's power, whose four come out of one. */
-function LargeActions({ to, onError }: { to: Exclude<StartLayout, "menu">; onError: () => void }) {
-  const [power, setPower] = useState(false);
+/** The buttons of the two large layouts: over to the other one, the settings, and the PC's power. */
+function LargeActions({ to, power, onPower }: { to: Exclude<StartLayout, "menu">; power: StartPower; onPower: (p: StartPower) => void }) {
   const label = t(to === "full" ? "Im Vollbild zeigen" : "Als Fenster in der Mitte zeigen");
   const I = to === "full" ? ArrowsOutSimple : ArrowsInSimple;
   return (
@@ -670,12 +688,7 @@ function LargeActions({ to, onError }: { to: Exclude<StartLayout, "menu">; onErr
       </button>
       <SettingsButton label={t("Startmenü anpassen")} page="taskbar-start" icon={SlidersHorizontal} />
       <SettingsButton label={t("Crest-Einstellungen …")} page="taskbar-items" icon={GearSix} />
-      {power && POWER.map((id) => <PowerButton key={id} action={id} {...powerButtonInfo(id)} onError={onError} />)}
-      {!power && (
-        <button type="button" aria-label={t("Ein/Aus")} title={t("Ein/Aus")} aria-expanded={false} onClick={() => setPower(true)} className={ACTION}>
-          <Power size={15} weight="bold" />
-        </button>
-      )}
+      <PowerControl power={power} onPower={onPower} />
     </div>
   );
 }

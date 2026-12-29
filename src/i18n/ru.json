@@ -2368,5 +2368,13 @@
   "Wird installiert …": "Установка …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "Не удалось установить, попробуйте позже",
   "Selbst laden": "Загружать самостоятельно",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Новая версия загружается в фоне, затем Crest спрашивает, установить её сейчас или позже. Выкл.: только сообщить"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Новая версия загружается в фоне, затем Crest спрашивает, установить её сейчас или позже. Выкл.: только сообщить",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "Выключить, перезагрузить, усыпить или заблокировать",
+  "PC sperren?": "Заблокировать ПК?",
+  "PC in den Energiesparmodus versetzen?": "Перевести ПК в спящий режим?",
+  "PC neu starten?": "Перезагрузить ПК?",
+  "PC herunterfahren?": "Выключить ПК?",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Приложения останутся открытыми. Чтобы продолжить, нужно будет снова войти.",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Приложения останутся открытыми, а ПК почти не расходует энергию.",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Все приложения закроются. Сначала сохраните работу."
 }

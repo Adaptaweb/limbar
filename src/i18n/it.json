@@ -2368,5 +2368,13 @@
   "Wird installiert …": "Installazione …",
   "Installation fehlgeschlagen, später noch einmal versuchen": "Installazione non riuscita, riprova più tardi",
   "Selbst laden": "Scarica da solo",
-  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Una nuova versione viene scaricata in background, poi Crest chiede se installarla ora o più tardi. Spento: avvisa soltanto"
+  "Eine neue Version wird im Hintergrund geladen, dann fragt Crest, ob sie jetzt oder später installiert wird. Aus: nur Bescheid geben": "Una nuova versione viene scaricata in background, poi Crest chiede se installarla ora o più tardi. Spento: avvisa soltanto",
+  "Herunterfahren, neu starten, Energie sparen oder sperren": "Arresta, riavvia, sospendi o blocca",
+  "PC sperren?": "Bloccare il PC?",
+  "PC in den Energiesparmodus versetzen?": "Sospendere il PC?",
+  "PC neu starten?": "Riavviare il PC?",
+  "PC herunterfahren?": "Arrestare il PC?",
+  "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Le app restano aperte. Per continuare dovrai accedere di nuovo.",
+  "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Le app restano aperte e il PC consuma pochissimo.",
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Tutte le app verranno chiuse. Salva prima il tuo lavoro."
 }
