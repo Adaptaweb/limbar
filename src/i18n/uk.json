@@ -2375,5 +2375,21 @@
   "PC herunterfahren?": "Вимкнути ПК?",
   "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Програми залишаться відкритими. Щоб продовжити, потрібно буде знову увійти.",
   "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Програми залишаться відкритими, а ПК майже не споживає енергії.",
-  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Усі програми закриються. Спершу збережіть роботу."
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Усі програми закриються. Спершу збережіть роботу.",
+  "Fenster wechseln": "Перемикання вікон",
+  "Bewegen": "Переміщення",
+  "Entf": "Del",
+  "Alt+Tab öffnet Crests Fensterwechsler": "Alt+Tab відкриває перемикач вікон Crest",
+  "Alt halten und Tab drücken, loslassen wechselt. Aus öffnet Alt+Tab die Ansicht von Windows": "Утримуйте Alt і натискайте Tab, відпустіть для переходу. Якщо вимкнено, Alt+Tab відкриває вигляд Windows",
+  "Mosaik": "Мозаїка",
+  "Alle Fenster auf einmal": "Усі вікна одразу",
+  "App-Symbole": "Значки програм",
+  "Ein Symbol je App, darunter ihre Fenster": "Один значок на програму, під ним її вікна",
+  "Karussell": "Карусель",
+  "Ein Fenster groß in der Mitte, auf dem ganzen Bildschirm": "Одне велике вікно в центрі, на весь екран",
+  "Form der Symbole": "Форма значків",
+  "Start-Schaltfläche": "Кнопка «Пуск»",
+  "Die Windows-Taste öffnet das Startmenü von Windows": "Клавіша Windows відкриває меню «Пуск» Windows",
+  "Win+V öffnet den Verlauf von Windows": "Win+V відкриває журнал Windows",
+  "Alt+Tab öffnet die Ansicht von Windows": "Alt+Tab відкриває вигляд Windows"
 }

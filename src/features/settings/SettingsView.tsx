@@ -109,11 +109,12 @@ import { TranslateSettings } from "../translate/TranslateSettings";
 import { WallpapersView } from "../wallpapers/WallpapersView";
 import { NotesSettings } from "../notes/NotesSettings";
 import { ResourcesSettings } from "./ResourcesSettings";
-import { AllBars, BarSurface, StartPage, useTaskbarShown } from "../taskbar/TaskbarSettings";
+import { AllBars, BarSurface, StartIndex, StartPage, useTaskbarShown } from "../taskbar/TaskbarSettings";
+import { partOfGroup } from "../taskbar/startParts";
 import type { BarItem } from "../taskbar/model";
 import { ScreensIndex, ScreensPage } from "../taskbar/ScreensPage";
 import { NotchStage } from "../taskbar/NotchStage";
-import { barPick } from "../taskbar/store";
+import { barPick, startPart } from "../taskbar/store";
 
 type PageId =
   | "general"
@@ -260,6 +261,7 @@ nav.subscribe(() => {
   if (!page) return;
   const item = section === "taskbar-widgets" ? "add" : itemOfSection(section);
   if (item) barPick.set(item);
+  if (page === "taskbar-start") startPart.set("menu");
   linkedPage = page;
   askedAt = Date.now();
   openPage(page);
@@ -421,6 +423,8 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
   const openHit = (h: Hit) => {
     // A row of one item of the bar: the page shows it only while the item is picked.
     if (h.groupId.startsWith(BAR_ITEM)) barPick.set(h.groupId.slice(BAR_ITEM.length) as BarItem);
+    // The Start menu's page shows one of its parts at a time.
+    if (h.page === "taskbar-start") startPart.set(partOfGroup(h.groupId));
     show(h.page);
     setTarget(h);
   };
@@ -650,7 +654,7 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
         {pages.map((p) => (
           <div key={p.id} data-page={p.id}>
             {/* Wallpapers has no rows, and would read the folder's pictures: its name stands for it. */}
-            {p.id === "wallpapers" ? <Row icon="wallpaper" label={pageName(p)} /> : p.id === "taskbar-items" ? <ScreensIndex /> : p.id === "taskbar-notch" ? <NotchIndex /> : <PageContent page={p.id} />}
+            {p.id === "wallpapers" ? <Row icon="wallpaper" label={pageName(p)} /> : p.id === "taskbar-items" ? <ScreensIndex /> : p.id === "taskbar-notch" ? <NotchIndex /> : p.id === "taskbar-start" ? <StartIndex /> : <PageContent page={p.id} />}
           </div>
         ))}
       </LayoutGroup>

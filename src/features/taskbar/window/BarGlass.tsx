@@ -174,6 +174,10 @@ function setup(gl: WebGL2RenderingContext, look: BarLook) {
   return { down, main, vao, fbo: gl.createFramebuffer() };
 }
 
+/** Where the panel's shapes are this instant and how opaque: a paint is due when it changes. */
+const panelAt = ({ el, also, fade }: PanelGlass) =>
+  [el, ...(also ? [also] : [])].map((e) => e.getBoundingClientRect()).map((r) => `${r.left}|${r.top}|${r.width}|${r.height}`).join("|") + `|${fade?.get() ?? 1}`;
+
 function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { reduced: boolean; edge: BarEdge } }) {
   // One context per element: StrictMode's second mount of the same canvas gets the same one back. Without one no renderer is set, no
   // copy runs and the bar keeps its CSS surface.
@@ -262,12 +266,14 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
     // The open panel, over the same copy and in the same look, as its shape is drawn this instant: blended over the bar's pass, or
     // under it when it takes the whole screen.
     const shown = panel?.el.isConnected ? panel.el.getBoundingClientRect() : null;
-    drawnPanel = shown ? `${shown.left}|${shown.top}|${shown.width}|${shown.height}|${panel!.fade?.get() ?? 1}` : "";
+    const also = shown && panel?.also?.isConnected ? panel.also.getBoundingClientRect() : null;
+    drawnPanel = shown ? panelAt(panel!) : "";
     if (shown && shown.width > 1 && shown.height > 1) {
       rects.fill(0);
       rects.set([shown.left, shown.top - top, shown.width, shown.height], 0);
+      if (also) rects.set([also.left, also.top - top, also.width, also.height], 4);
       gl.uniform4fv(u["uRects[0]"], rects);
-      gl.uniform1i(u.uCount, 1);
+      gl.uniform1i(u.uCount, also ? 2 : 1);
       gl.uniform1f(u.uRadius, panel!.radius);
       gl.uniform1f(u.uFade, Math.min(1, Math.max(0, panel!.fade?.get() ?? 1)));
       if (plus) gl.uniform1f(u.uDocked, 0);
@@ -335,10 +341,8 @@ function startBarGlass(canvas: HTMLCanvasElement, now: { current: Props & { redu
   };
   // While a panel is open its shape springs (opening, switching, closing): each frame, a paint only if it moved since the last.
   const follow = () => {
-    const el = now.current.panel?.el;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    if (`${r.left}|${r.top}|${r.width}|${r.height}|${now.current.panel?.fade?.get() ?? 1}` !== drawnPanel) draw();
+    const { panel } = now.current;
+    if (panel && panelAt(panel) !== drawnPanel) draw();
   };
   // Only while a panel is up: at rest nothing runs.
   const loop = () => (panelGlass.get() ? frame.render(follow, true) : (cancelFrame(follow), frame.render(draw)));

@@ -14,6 +14,7 @@ import type { PartMessage } from "../features/notices/scriptParts";
 import type { Ask } from "../features/notices/asks";
 import type { PluginManifest } from "../features/plugins/model";
 import type { BarKey, ButtonBox, JumpList, TrayState, WindowList, WindowState } from "../features/taskbar/model";
+import type { SwitchEvent } from "../features/taskbar/switcher";
 import type { AppBadge, Decor } from "../features/taskbar/decorModel";
 import type { DiskDrive, DiskScan } from "../features/taskbar/disks";
 import type { BarStatus, NetworkState, SoundState } from "../features/taskbar/statusModel";
@@ -1509,14 +1510,14 @@ export const taskbar = {
   reveal: (id: number): Promise<void> => (isNative ? invoke("taskbar_reveal", { id }) : Promise.resolve()),
   /** The notch, once per start: Rust forgets its own pins that are not in `ids`. */
   keepPins: (ids: string[]): Promise<void> => (isNative ? invoke("taskbar_own_pins_keep", { ids }) : Promise.resolve()),
-  /** The preview card's live thumbnails in its slots (CSS px of this page), each call the whole set: `[]` takes them all away. Each answer is where that thumbnail shows, or null where none does (in the browser, always). */
+  /** The live thumbnails of the preview card or the window switcher in their slots (CSS px of this page; `alpha` how opaque, whole without it), each call the whole set: `[]` takes them all away. Each answer is where that thumbnail shows, or null where none does (in the browser, always). */
   /** The bar's app buttons for the window animation (src-tauri genie/buttons.rs), the whole set each time. The bar only. */
   buttons: (boxes: ButtonBox[]): Promise<void> => (isNative ? invoke("taskbar_buttons", { boxes }) : Promise.resolve()),
-  preview: (slots: { id: number; x: number; y: number; w: number; h: number }[]): Promise<({ x: number; y: number; w: number; h: number } | null)[]> => (isNative ? invoke("taskbar_preview", { slots }) : Promise.resolve(slots.map(() => null))),
+  preview: (slots: { id: number; x: number; y: number; w: number; h: number; alpha?: number }[]): Promise<({ x: number; y: number; w: number; h: number } | null)[]> => (isNative ? invoke("taskbar_preview", { slots }) : Promise.resolve(slots.map(() => null))),
   /** The bar's Windows keys wanted or not (keysWanted), `start` for the saved state Crest starts with; Rust writes Explorer's value, restarts Explorer when needed (never at a start) and answers the status. The notch only. */
   keys: (on: boolean, start: boolean): Promise<KeysStatus> => (isNative ? invoke<KeysStatus>("taskbar_keys", { on, start }) : Promise.resolve("off")),
-  /** The Windows key alone opens Crest's Start menu, or Windows' again (startKeyWanted), and Win+V Crest's clipboard or Windows' history (clipKeyWanted). The notch only. */
-  startKey: (on: boolean, clips: boolean): Promise<void> => (isNative ? invoke("taskbar_start_key", { on, clips }) : Promise.resolve()),
+  /** The Windows key alone opens Crest's Start menu, or Windows' again (startKeyWanted), Win+V Crest's clipboard or Windows' history (clipKeyWanted), and Alt+Tab Crest's window switcher or Windows' (altTabWanted). The notch only. */
+  startKey: (on: boolean, clips: boolean, tabs: boolean): Promise<void> => (isNative ? invoke("taskbar_start_key", { on, clips, tabs }) : Promise.resolve()),
   /** Windows' Start pins in their order and the folders made there. The settings only. Errors: unsupported (Windows 10). */
   startImport: (): Promise<{ pins: Favorite[]; folders: { name: string; apps: string[] }[] }> =>
     isNative ? invoke("taskbar_start_import") : Promise.resolve({ pins: [], folders: [] }),
@@ -1534,6 +1535,14 @@ export const taskbar = {
     const off = getCurrentWebviewWindow().listen<BarKey>("taskbar://key", (e) => handler(e.payload));
     return () => void off.then((f) => f());
   },
+  /** A key of the window switcher (Alt+Tab), to the bar that shows it only. */
+  onSwitch(handler: (e: SwitchEvent) => void): () => void {
+    if (!isNative) return () => {};
+    const off = getCurrentWebviewWindow().listen<SwitchEvent>("taskbar://switch", (e) => handler(e.payload));
+    return () => void off.then((f) => f());
+  },
+  /** This bar's window switcher closed by itself, by a click. The bar only. */
+  switchEnd: (): Promise<void> => (isNative ? invoke("taskbar_switch_end") : Promise.resolve()),
   /** This bar takes the keyboard after one of its keys; Windows may refuse. */
   focus: (): Promise<void> => (isNative ? invoke("taskbar_focus") : Promise.resolve()),
   /** Gives the keyboard back to the app in front, or the last one if only Start came after it (none after the desktop or a Crest window), after a menu or panel closed from the bar. */

@@ -34,6 +34,7 @@ import { SearchPanel } from "./SearchPanel";
 import { Spotlight } from "./Spotlight";
 import { placeSpotlight } from "../spotlight";
 import { ClipPanel } from "./ClipPanel";
+import { Switcher, switching } from "./Switcher";
 import { levelRows } from "../disks";
 import { centerSize, drawnLook, startSize, type StartLayout } from "../start/look";
 import { startLists } from "../start/model";
@@ -58,9 +59,10 @@ export interface PanelSurface {
 /**
  * The open panel for the bar's glass (BarGlass.tsx), from its mount to its unmount: its final box in the window's px (for the live
  * copy's zone and the canvas), its drawn shape (read on each paint, as it springs) and its corners at Crest's scale. `fade` is its
- * opacity where it fades rather than grows; `whole`, the Start menu over the whole screen, lies under the bar.
+ * opacity where it fades rather than grows; `whole`, the Start menu over the whole screen, lies under the bar. `also` is a second shape of the
+ * same panel, inside `box` too (the window switcher's icons and windows).
  */
-export const panelGlass = createStore<{ box: { x: number; y: number; w: number; h: number }; el: HTMLElement; radius: number; fade?: MotionValue<number>; whole?: boolean } | null>(null);
+export const panelGlass = createStore<{ box: { x: number; y: number; w: number; h: number }; el: HTMLElement; radius: number; fade?: MotionValue<number>; whole?: boolean; also?: HTMLElement } | null>(null);
 
 /** Loaded the first time Stato opens it. */
 const QuickPanel = lazy(() => import("./QuickPanel"));
@@ -85,8 +87,11 @@ export function BarPanel(props: {
   surface?: PanelSurface;
   /** An app the Start menu could not start: the menu is closed by then, so the bar says it. */
   onStartFail: (text: string) => void;
+  /** Windows kept back the window picked in the switcher. */
+  onRefused: (name: string) => void;
 }) {
   const open = panel.use();
+  const switches = switching.use()?.shown === true;
   const { layout } = settings.use().taskbar.startLook;
   const large = open?.content.kind === "start" && layout !== "menu", middle = open?.content.kind === "spotlight" || open?.content.kind === "clipboard" ? open.content.kind : null;
   // One zone for all of them: a panel on its way out gives it up only while none has taken its place.
@@ -98,14 +103,17 @@ export function BarPanel(props: {
       else if (holder.current !== who) return;
       onPlace(box);
     };
-    return { center: as("center"), full: as("full"), spotlight: as("spotlight"), clipboard: as("clipboard"), panel: as("panel") };
+    return { center: as("center"), full: as("full"), spotlight: as("spotlight"), clipboard: as("clipboard"), panel: as("panel"), switch: as("switch") };
   }, [onPlace]);
   return (
-    <AnimatePresence>
-      {open && middle && <SpotlightFrame key={middle} shows={middle} open={open} {...props} onPlace={place[middle]} />}
-      {open && large && <LargeStart key={layout} open={open} layout={layout} {...props} onPlace={place[layout]} />}
-      {open && !large && !middle && <Panel key="panel" open={open} {...props} onPlace={place.panel} />}
-    </AnimatePresence>
+    <>
+      {switches && <Switcher surface={props.surface} onPlace={place.switch} onRefused={props.onRefused} />}
+      <AnimatePresence>
+        {open && middle && <SpotlightFrame key={middle} shows={middle} open={open} {...props} onPlace={place[middle]} />}
+        {open && large && <LargeStart key={layout} open={open} layout={layout} {...props} onPlace={place[layout]} />}
+        {open && !large && !middle && <Panel key="panel" open={open} {...props} onPlace={place.panel} />}
+      </AnimatePresence>
+    </>
   );
 }
 

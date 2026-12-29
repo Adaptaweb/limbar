@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.13.0",
+    "date": "2026-12-29",
+    "items": [
+      {
+        "en": "Limbar's own Alt+Tab, in the middle of the screen and in your bar's theme, with three looks: carousel, mosaic or app icons",
+        "es": "Alt+Tab propio de Limbar, en el centro de la pantalla y con el tema de tu barra, con tres vistas: carrusel, mosaico o iconos de apps"
+      },
+      {
+        "en": "It can be turned off to go back to Windows' Alt+Tab (Settings, Start menu)",
+        "es": "Se puede apagar para volver al Alt+Tab de Windows (Configuración, Menú Inicio)"
+      },
+      {
+        "en": "The Start menu's settings show a live preview of your desktop, with cards for the menu, search, clipboard and window switcher",
+        "es": "La configuración del menú Inicio muestra una vista previa de tu escritorio, con tarjetas para el menú, la búsqueda, el portapapeles y el cambio de ventana"
+      }
+    ]
+  },
+  {
     "version": "1.12.0",
     "date": "2026-12-29",
     "items": [

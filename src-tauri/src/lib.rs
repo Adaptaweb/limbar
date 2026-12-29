@@ -116,7 +116,7 @@ const SETTINGS_DENIED: &[&str] = &[
     "timer_window_open", "taskbar_apply", "taskbar_hit_rects", "taskbar_window", "taskbar_release", "taskbar_panel", "taskbar_ask",
     "taskbar_auto_hide", "taskbar_slid", "taskbar_shell", "taskbar_user", "taskbar_windows_pins", "taskbar_tray_on", "taskbar_tray_click",
     "taskbar_settings", "taskbar_wifi_scan", "taskbar_wifi_allow", "taskbar_wifi_focus", "taskbar_wifi_connect", "taskbar_wifi_disconnect", "taskbar_wifi_cancel",
-    "taskbar_bt_devices", "taskbar_preview", "taskbar_buttons", "taskbar_pin_window", "taskbar_launch_window", "taskbar_reveal", "taskbar_own_pins_keep",
+    "taskbar_bt_devices", "taskbar_preview", "taskbar_switch_end", "taskbar_buttons", "taskbar_pin_window", "taskbar_launch_window", "taskbar_reveal", "taskbar_own_pins_keep",
     "display_rescale", "taskbar_input", "taskbar_app_volume", "taskbar_spread", "taskbar_screens", "taskbar_jump_list", "taskbar_jump_open", "taskbar_recent",
     "taskbar_keys", "taskbar_start_key", "taskbar_focus", "taskbar_recycle", "taskbar_recycle_do", "taskbar_all_desktops", "taskbar_window_menu", "taskbar_arrange",
     "taskbar_window_order", "taskbar_end_task", "taskbar_decor", "taskbar_decor_images", "taskbar_badges", "taskbar_disks", "taskbar_disk_open",
@@ -132,7 +132,7 @@ const SETTINGS_DENIED: &[&str] = &[
 /// input language switcher, Show desktop, the On-Screen Keyboard and the account page (`taskbar_shell`), the name in Crest's Start menu (`taskbar_user`), the input language it shows (taskbar/input.rs), an app's volume from its button, some of its
 /// settings pages (`taskbar_settings`), the tray's icons with their pictures and clicks, the badges and progress apps report
 /// (taskbar/taskband.rs) and the badges Store apps send (taskbar/badges.rs), the quick panel's Wi-Fi page (taskbar/wifi.rs) and its
-/// Bluetooth and batteries pages (taskbar/bluetooth.rs), the window previews over an app's button (taskbar/preview.rs), the jump list of an
+/// Bluetooth and batteries pages (taskbar/bluetooth.rs), the window previews over an app's button (taskbar/preview.rs) and the end of its Alt+Tab switcher (taskbar/switcher.rs), the jump list of an
 /// app's menu and its rows opened, and the Recently opened button's list (taskbar/jumplist.rs), the keyboard after one of its Windows keys (`taskbar_focus`), the Recycle Bin
 /// (taskbar/recycle.rs), the map tiles under its Weather's rain map (map_tiles.rs), the drives of its disk space widget, opening one, ejecting one and its Scan now (taskbar/disks.rs), the window and group menus and the previews' order (taskbar/tasks.rs),
 /// the desktop's icons and the mobile hotspot of its Windows buttons (taskbar/toggles.rs), the app icons of its Unread widget (`notices_icon`), and what the notch's
@@ -158,7 +158,7 @@ const TASKBAR_ALLOWED: &[&str] = &[
     "audio_outputs", "audio_set_output", "brightness_get", "brightness_set", "focus_get", "focus_set", "quick_get", "quick_radio",
     "quick_dark", "quick_night_light", "mic_mute", "quick_power", "web_search", "web_search_browser",
     "taskbar_wifi_scan", "taskbar_wifi_allow", "taskbar_wifi_focus", "taskbar_wifi_connect", "taskbar_wifi_disconnect", "taskbar_wifi_cancel", "taskbar_bt_devices", "taskbar_battery_devices",
-    "taskbar_preview", "taskbar_buttons", "taskbar_pin_window", "taskbar_launch_window", "taskbar_reveal", "taskbar_input", "taskbar_app_volume",
+    "taskbar_preview", "taskbar_switch_end", "taskbar_buttons", "taskbar_pin_window", "taskbar_launch_window", "taskbar_reveal", "taskbar_input", "taskbar_app_volume",
     "taskbar_jump_list", "taskbar_jump_open", "taskbar_recent", "taskbar_focus", "taskbar_recycle", "taskbar_recycle_do", "taskbar_window_menu", "taskbar_arrange",
     "taskbar_window_order", "taskbar_disks", "taskbar_disk_open", "taskbar_disk_scan", "taskbar_disk_scan_stop", "taskbar_eject",
     "taskbar_desktop_icons", "taskbar_desktop_icons_set", "taskbar_hotspot", "taskbar_hotspot_set", "taskbar_toggles", "taskbar_airplane_set", "taskbar_night_set", "taskbar_dnd_set",
@@ -496,6 +496,7 @@ pub fn run() {
             taskbar::start::taskbar_shell,
             taskbar::start::taskbar_user,
             taskbar::preview::taskbar_preview,
+            taskbar::switcher::taskbar_switch_end,
             taskbar::genie::buttons::taskbar_buttons,
             taskbar::genie::taskbar_window_animation,
             taskbar::panel::taskbar_panel,
@@ -1167,6 +1168,7 @@ mod tests {
         assert!(ok("notch", "taskbar_battery_devices") && ok("settings", "taskbar_battery_devices") && ok("taskbar", "taskbar_battery_devices") && ok("taskbar-1", "taskbar_battery_devices") && !ok("timer", "taskbar_battery_devices"));
         // The window previews, on every bar, never in the settings window; the command refuses any window but a bar's, the notch too (taskbar/preview.rs).
         assert!(ok("taskbar", "taskbar_preview") && ok("taskbar-1", "taskbar_preview") && !ok("settings", "taskbar_preview") && !ok("timer", "taskbar_preview"));
+        assert!(ok("taskbar", "taskbar_switch_end") && ok("taskbar-1", "taskbar_switch_end") && !ok("settings", "taskbar_switch_end") && !ok("timer", "taskbar_switch_end"));
         // Resizing and moving the notch's window follows the notch's own page.
         assert!(!ok("settings", "display_rescale"));
         // Screen Time: the bar's panel reads the days; recording is the notch's (the user's switch), deleting the settings'.

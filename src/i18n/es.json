@@ -2376,5 +2376,21 @@
   "PC herunterfahren?": "¿Apagar el equipo?",
   "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Tus apps siguen abiertas. Para continuar tendrás que iniciar sesión de nuevo.",
   "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Tus apps siguen abiertas y el equipo casi no gasta energía.",
-  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Se cerrarán todas las apps. Guarda antes tu trabajo."
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Se cerrarán todas las apps. Guarda antes tu trabajo.",
+  "Fenster wechseln": "Cambiar de ventana",
+  "Bewegen": "Moverse",
+  "Entf": "Supr",
+  "Alt+Tab öffnet Crests Fensterwechsler": "Alt+Tab abre el cambiador de ventanas de Crest",
+  "Alt halten und Tab drücken, loslassen wechselt. Aus öffnet Alt+Tab die Ansicht von Windows": "Mantén Alt y pulsa Tab; al soltar, cambia. Si lo apagas, Alt+Tab abre la vista de Windows",
+  "Mosaik": "Mosaico",
+  "Alle Fenster auf einmal": "Todas las ventanas a la vez",
+  "App-Symbole": "Iconos de apps",
+  "Ein Symbol je App, darunter ihre Fenster": "Un icono por app y debajo sus ventanas",
+  "Karussell": "Carrusel",
+  "Ein Fenster groß in der Mitte, auf dem ganzen Bildschirm": "Una ventana grande en el centro, a pantalla completa",
+  "Form der Symbole": "Forma de los iconos",
+  "Start-Schaltfläche": "Botón Inicio",
+  "Die Windows-Taste öffnet das Startmenü von Windows": "La tecla Windows abre el menú Inicio de Windows",
+  "Win+V öffnet den Verlauf von Windows": "Win+V abre el historial de Windows",
+  "Alt+Tab öffnet die Ansicht von Windows": "Alt+Tab abre la vista de Windows"
 }

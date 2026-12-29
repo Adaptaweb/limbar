@@ -30,6 +30,7 @@ pub(crate) mod screens;
 pub(crate) mod search;
 pub(crate) mod start;
 pub(crate) mod startpins;
+pub(crate) mod switcher;
 pub(crate) mod taskband;
 pub(crate) mod tasks;
 pub(crate) mod toggles;

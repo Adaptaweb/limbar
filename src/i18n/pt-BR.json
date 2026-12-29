@@ -2376,5 +2376,21 @@
   "PC herunterfahren?": "Desligar o PC?",
   "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Seus apps continuam abertos. Para continuar, você entra de novo.",
   "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Seus apps continuam abertos e o PC quase não gasta energia.",
-  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Todos os apps serão fechados. Salve seu trabalho antes."
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Todos os apps serão fechados. Salve seu trabalho antes.",
+  "Fenster wechseln": "Alternar janelas",
+  "Bewegen": "Mover",
+  "Entf": "Del",
+  "Alt+Tab öffnet Crests Fensterwechsler": "Alt+Tab abre o alternador de janelas do Crest",
+  "Alt halten und Tab drücken, loslassen wechselt. Aus öffnet Alt+Tab die Ansicht von Windows": "Segure Alt e pressione Tab; ao soltar, alterna. Desativado, Alt+Tab abre a visão do Windows",
+  "Mosaik": "Mosaico",
+  "Alle Fenster auf einmal": "Todas as janelas de uma vez",
+  "App-Symbole": "Ícones dos apps",
+  "Ein Symbol je App, darunter ihre Fenster": "Um ícone por app e abaixo suas janelas",
+  "Karussell": "Carrossel",
+  "Ein Fenster groß in der Mitte, auf dem ganzen Bildschirm": "Uma janela grande no centro, em tela cheia",
+  "Form der Symbole": "Forma dos ícones",
+  "Start-Schaltfläche": "Botão Iniciar",
+  "Die Windows-Taste öffnet das Startmenü von Windows": "A tecla Windows abre o menu Iniciar do Windows",
+  "Win+V öffnet den Verlauf von Windows": "Win+V abre o histórico do Windows",
+  "Alt+Tab öffnet die Ansicht von Windows": "Alt+Tab abre a visão do Windows"
 }

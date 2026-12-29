@@ -16,7 +16,7 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use windows::core::{w, GUID, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::Graphics::Gdi::{MonitorFromWindow, HMONITOR, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::Storage::Packaging::Appx::{GetApplicationUserModelId, APPLICATION_USER_MODEL_ID_MAX_LENGTH};
@@ -28,15 +28,15 @@ use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyS
 use windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, BringWindowToTop, GetAncestor, GetWindowThreadProcessId, GetDesktopWindow, GetForegroundWindow, GetLastActivePopup, GetPropW, GetShellWindow, GetWindow, GetWindowLongPtrW,
-    CascadeWindows, GetWindowTextW, IsHungAppWindow, IsIconic, IsWindowVisible, IsZoomed, SwitchToThisWindow, TileWindows, KillTimer, PostMessageW, SetForegroundWindow, SetTimer, ShowWindowAsync, EVENT_OBJECT_CLOAKED,
+    CascadeWindows, GetWindowPlacement, GetWindowRect, GetWindowTextW, IsHungAppWindow, IsIconic, IsWindowVisible, IsZoomed, SwitchToThisWindow, TileWindows, KillTimer, PostMessageW, SetForegroundWindow, SetTimer, ShowWindowAsync, EVENT_OBJECT_CLOAKED,
     EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND,
     EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, GA_ROOT, GA_ROOTOWNER, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, HSHELL_HIGHBIT,
     HSHELL_LANGUAGE, HSHELL_MONITORCHANGED, HSHELL_REDRAW, HSHELL_WINDOWREPLACED, HSHELL_WINDOWREPLACING, MDITILE_HORIZONTAL, MDITILE_VERTICAL, MDITILE_ZORDER,
     SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, SW_RESTORE, WM_SYSCOMMAND, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_THICKFRAME,
+    WINDOWPLACEMENT, WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_THICKFRAME,
 };
 
-use super::{input, ownpins, screens};
+use super::{input, ownpins, screens, switcher};
 use crate::launcher::{self, LauncherState};
 use crate::{display, mixer};
 
@@ -124,6 +124,8 @@ static FOREGROUND: AtomicIsize = AtomicIsize::new(0);
 /// The last listed window in front, for when Start has held the front since (`release`); 0 once the desktop or a Crest window
 /// came after it, as then there is no app to go back to.
 static LAST_APP: AtomicIsize = AtomicIsize::new(0);
+/// The listed windows that have been in front, the last first (switcher.rs).
+static USED: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 
 /// Where the apps' buttons show (Settings → Taskbar → Show apps on): `OWN` on the bar of the window's monitor, `MAIN` there and on
 /// the primary's bar, `ALL` on every bar.
@@ -428,6 +430,7 @@ pub(super) fn on_event(event: u32, hwnd: HWND) {
     if event == EVENT_SYSTEM_FOREGROUND {
         if listed {
             LAST_APP.store(id, Ordering::SeqCst);
+            switcher::used(&mut USED.lock().unwrap_or_else(|e| e.into_inner()), id);
         } else if desktop_itself(hwnd) || display::window_pid(hwnd) == unsafe { GetCurrentProcessId() } {
             LAST_APP.store(0, Ordering::SeqCst);
         }
@@ -547,6 +550,7 @@ impl Track {
             // Also a window listed only now, after its own foreground event (a new app). Never after a clear: `active` is the
             // listed window in front now, and the desktop or a Crest window in front gives none.
             LAST_APP.store(active, Ordering::SeqCst);
+            switcher::used(&mut USED.lock().unwrap_or_else(|e| e.into_inner()), active);
         }
         // Read once per process.
         let mut processes: HashMap<u32, (Option<String>, String)> = HashMap::new();
@@ -729,6 +733,72 @@ pub fn taskbar_windows(window: WebviewWindow) -> WindowList {
     let (mode, primary) = (APPS_ON.load(Ordering::SeqCst), window.label() == super::bar::LABEL);
     let last = last();
     for_monitor(&last.list, |id| shows(mode, primary, last.monitors.get(&id), monitor, &last.bars))
+}
+
+/// An open window as the switcher lists it (switcher.rs), with its app and its size on the screen (restored, for a minimized one).
+#[derive(Clone, Serialize)]
+pub(super) struct Recent {
+    id: isize,
+    title: String,
+    minimized: bool,
+    w: i32,
+    h: i32,
+    /// Its app's group, its name, and the entry whose icon it wears (None: `taskbar_icons` has it by `key`).
+    key: String,
+    name: String,
+    pin: Option<String>,
+}
+
+impl Recent {
+    pub(super) fn id(&self) -> isize {
+        self.id
+    }
+}
+
+/// The listed windows of every monitor by last use, and whether the first is the one in front.
+pub(super) fn recent() -> (Vec<Recent>, bool) {
+    let mut all: HashMap<isize, Recent> = last()
+        .list
+        .groups
+        .iter()
+        .flat_map(|g| {
+            g.windows.iter().map(|w| {
+                let app = (g.key.clone(), g.name.clone(), g.pins.first().map(|p| p.id.clone()));
+                (w.id, Recent { id: w.id, title: w.title.clone(), minimized: w.minimized, w: 0, h: 0, key: app.0, name: app.1, pin: app.2 })
+            })
+        })
+        .collect();
+    all.retain(|&id, _| switcher::alive(id));
+    let listed: Vec<isize> = all.keys().copied().collect();
+    let front = active_now(&listed).filter(|&id| !unsafe { IsIconic(HWND(id as _)) }.as_bool());
+    let z_order: Vec<isize> = display::top_windows().into_iter().map(|h| h.0 as isize).collect();
+    let used = USED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let windows = switcher::by_use(front, &used, &z_order, &listed)
+        .into_iter()
+        .filter_map(|id| all.remove(&id))
+        .map(|w| {
+            let hwnd = HWND(w.id as _);
+            let (width, height) = size_of_window(hwnd);
+            Recent { minimized: unsafe { IsIconic(hwnd) }.as_bool(), w: width, h: height, ..w }
+        })
+        .collect();
+    (windows, front.is_some())
+}
+
+/// A window's size on the screen, a minimized one's as it comes back; 0 when it cannot be read.
+fn size_of_window(hwnd: HWND) -> (i32, i32) {
+    let mut place = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+    let mut rect = RECT::default();
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            if GetWindowPlacement(hwnd, &mut place).is_ok() {
+                rect = place.rcNormalPosition;
+            }
+        } else {
+            let _ = GetWindowRect(hwnd, &mut rect);
+        }
+    }
+    (rect.right - rect.left, rect.bottom - rect.top)
 }
 
 /// The process of listed window `id`, while the window is still of the process it was listed with: None once it is gone, or

@@ -2376,5 +2376,21 @@
   "PC herunterfahren?": "Shut down the PC?",
   "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Your apps stay open. You sign in again to carry on.",
   "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Your apps stay open and the PC uses very little power.",
-  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "All apps will close. Save your work first."
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "All apps will close. Save your work first.",
+  "Fenster wechseln": "Switch windows",
+  "Bewegen": "Move",
+  "Entf": "Del",
+  "Alt+Tab öffnet Crests Fensterwechsler": "Alt+Tab opens Crest's window switcher",
+  "Alt halten und Tab drücken, loslassen wechselt. Aus öffnet Alt+Tab die Ansicht von Windows": "Hold Alt and press Tab, let go to switch. Off, Alt+Tab opens Windows' view",
+  "Mosaik": "Mosaic",
+  "Alle Fenster auf einmal": "Every window at once",
+  "App-Symbole": "App icons",
+  "Ein Symbol je App, darunter ihre Fenster": "One icon per app, its windows below",
+  "Karussell": "Carousel",
+  "Ein Fenster groß in der Mitte, auf dem ganzen Bildschirm": "One window large in the middle, over the whole screen",
+  "Form der Symbole": "Icon shape",
+  "Start-Schaltfläche": "Start button",
+  "Die Windows-Taste öffnet das Startmenü von Windows": "The Windows key opens Windows' Start menu",
+  "Win+V öffnet den Verlauf von Windows": "Win+V opens Windows' history",
+  "Alt+Tab öffnet die Ansicht von Windows": "Alt+Tab opens Windows' view"
 }

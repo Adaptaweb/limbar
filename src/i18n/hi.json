@@ -2376,5 +2376,21 @@
   "PC herunterfahren?": "PC बंद करें?",
   "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "आपके ऐप खुले रहेंगे। जारी रखने के लिए आपको फिर से साइन इन करना होगा।",
   "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "आपके ऐप खुले रहेंगे और PC बहुत कम बिजली लेगा।",
-  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "सभी ऐप बंद हो जाएँगे। पहले अपना काम सहेजें।"
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "सभी ऐप बंद हो जाएँगे। पहले अपना काम सहेजें।",
+  "Fenster wechseln": "विंडो बदलें",
+  "Bewegen": "ले जाएँ",
+  "Entf": "Del",
+  "Alt+Tab öffnet Crests Fensterwechsler": "Alt+Tab से Crest का विंडो स्विचर खुलता है",
+  "Alt halten und Tab drücken, loslassen wechselt. Aus öffnet Alt+Tab die Ansicht von Windows": "Alt दबाए रखें और Tab दबाएँ, छोड़ने पर विंडो बदलती है। बंद होने पर Alt+Tab Windows का दृश्य खोलता है",
+  "Mosaik": "मोज़ेक",
+  "Alle Fenster auf einmal": "सभी विंडो एक साथ",
+  "App-Symbole": "ऐप आइकन",
+  "Ein Symbol je App, darunter ihre Fenster": "हर ऐप का एक आइकन, नीचे उसकी विंडो",
+  "Karussell": "कैरोसेल",
+  "Ein Fenster groß in der Mitte, auf dem ganzen Bildschirm": "बीच में एक बड़ी विंडो, पूरी स्क्रीन पर",
+  "Form der Symbole": "आइकन का आकार",
+  "Start-Schaltfläche": "स्टार्ट बटन",
+  "Die Windows-Taste öffnet das Startmenü von Windows": "Windows कुंजी Windows का स्टार्ट मेन्यू खोलती है",
+  "Win+V öffnet den Verlauf von Windows": "Win+V Windows का इतिहास खोलता है",
+  "Alt+Tab öffnet die Ansicht von Windows": "Alt+Tab Windows का दृश्य खोलता है"
 }

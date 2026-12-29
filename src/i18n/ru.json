@@ -2376,5 +2376,21 @@
   "PC herunterfahren?": "Выключить ПК?",
   "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "Приложения останутся открытыми. Чтобы продолжить, нужно будет снова войти.",
   "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "Приложения останутся открытыми, а ПК почти не расходует энергию.",
-  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Все приложения закроются. Сначала сохраните работу."
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "Все приложения закроются. Сначала сохраните работу.",
+  "Fenster wechseln": "Переключение окон",
+  "Bewegen": "Перемещение",
+  "Entf": "Del",
+  "Alt+Tab öffnet Crests Fensterwechsler": "Alt+Tab открывает переключатель окон Crest",
+  "Alt halten und Tab drücken, loslassen wechselt. Aus öffnet Alt+Tab die Ansicht von Windows": "Удерживайте Alt и нажимайте Tab, отпустите для перехода. Если выключено, Alt+Tab открывает вид Windows",
+  "Mosaik": "Мозаика",
+  "Alle Fenster auf einmal": "Все окна сразу",
+  "App-Symbole": "Значки приложений",
+  "Ein Symbol je App, darunter ihre Fenster": "Один значок на приложение, под ним его окна",
+  "Karussell": "Карусель",
+  "Ein Fenster groß in der Mitte, auf dem ganzen Bildschirm": "Одно большое окно в центре, на весь экран",
+  "Form der Symbole": "Форма значков",
+  "Start-Schaltfläche": "Кнопка «Пуск»",
+  "Die Windows-Taste öffnet das Startmenü von Windows": "Клавиша Windows открывает меню «Пуск» Windows",
+  "Win+V öffnet den Verlauf von Windows": "Win+V открывает журнал Windows",
+  "Alt+Tab öffnet die Ansicht von Windows": "Alt+Tab открывает вид Windows"
 }

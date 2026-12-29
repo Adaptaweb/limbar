@@ -24,7 +24,7 @@ import {
   barButtons,
   buttonAt,
   cycleKey,
-  keysWanted, startKeyWanted, clipKeyWanted,
+  keysWanted, startKeyWanted, clipKeyWanted, altTabWanted,
   numberKey,
   clickAction,
   compactIcon,
@@ -854,6 +854,8 @@ test("the bar stands on the bottom unless the top is saved", () => {
   assert.equal(normalizeTaskbar({}).spotlight, true);
   assert.equal(normalizeTaskbar({ spotlight: false }).spotlight, false);
   assert.deepEqual([{}, { enabled: true }, { enabled: true, clipKey: false }].map((v) => clipKeyWanted(normalizeTaskbar(v))), [false, true, false]);
+  assert.deepEqual([{}, { enabled: true }, { enabled: true, altTab: false }].map((v) => altTabWanted(normalizeTaskbar(v))), [false, true, false]);
+  assert.deepEqual([{}, { altTabLook: "icons" }, { altTabLook: "flip" }].map((v) => normalizeTaskbar(v).altTabLook), ["carousel", "icons", "carousel"]);
   assert.equal(normalizeTaskbar({}).startIcon, "windows");
   for (const v of START_ICONS) assert.equal(normalizeTaskbar({ startIcon: v }).startIcon, v);
   for (const v of ["orb", "Windows", "logo", 1, null, {}]) assert.equal(normalizeTaskbar({ startIcon: v }).startIcon, "windows");

@@ -2376,5 +2376,21 @@
   "PC herunterfahren?": "PC をシャットダウンしますか?",
   "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "アプリは開いたままです。続けるにはもう一度サインインします。",
   "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "アプリは開いたままで、PC の消費電力はごくわずかです。",
-  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "すべてのアプリが閉じます。先に作業を保存してください。"
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "すべてのアプリが閉じます。先に作業を保存してください。",
+  "Fenster wechseln": "ウィンドウの切り替え",
+  "Bewegen": "移動",
+  "Entf": "Del",
+  "Alt+Tab öffnet Crests Fensterwechsler": "Alt+Tab で Crest のウィンドウ切り替えを開く",
+  "Alt halten und Tab drücken, loslassen wechselt. Aus öffnet Alt+Tab die Ansicht von Windows": "Alt を押したまま Tab を押し、離すと切り替わります。オフにすると Alt+Tab は Windows の表示を開きます",
+  "Mosaik": "モザイク",
+  "Alle Fenster auf einmal": "すべてのウィンドウを一度に表示",
+  "App-Symbole": "アプリのアイコン",
+  "Ein Symbol je App, darunter ihre Fenster": "アプリごとに 1 つのアイコン、その下にウィンドウ",
+  "Karussell": "カルーセル",
+  "Ein Fenster groß in der Mitte, auf dem ganzen Bildschirm": "中央に大きなウィンドウを 1 つ、画面全体に表示",
+  "Form der Symbole": "アイコンの形",
+  "Start-Schaltfläche": "スタートボタン",
+  "Die Windows-Taste öffnet das Startmenü von Windows": "Windows キーで Windows のスタートメニューが開きます",
+  "Win+V öffnet den Verlauf von Windows": "Win+V で Windows の履歴が開きます",
+  "Alt+Tab öffnet die Ansicht von Windows": "Alt+Tab で Windows の表示が開きます"
 }

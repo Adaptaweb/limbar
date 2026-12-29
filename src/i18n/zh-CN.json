@@ -2376,5 +2376,21 @@
   "PC herunterfahren?": "关闭电脑?",
   "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "应用会保持打开。继续使用时需要重新登录。",
   "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "应用会保持打开,电脑几乎不耗电。",
-  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "所有应用都会关闭。请先保存你的工作。"
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "所有应用都会关闭。请先保存你的工作。",
+  "Fenster wechseln": "切换窗口",
+  "Bewegen": "移动",
+  "Entf": "Del",
+  "Alt+Tab öffnet Crests Fensterwechsler": "Alt+Tab 打开 Crest 的窗口切换器",
+  "Alt halten und Tab drücken, loslassen wechselt. Aus öffnet Alt+Tab die Ansicht von Windows": "按住 Alt 并按 Tab,松开即切换。关闭后 Alt+Tab 打开 Windows 的视图",
+  "Mosaik": "马赛克",
+  "Alle Fenster auf einmal": "同时显示所有窗口",
+  "App-Symbole": "应用图标",
+  "Ein Symbol je App, darunter ihre Fenster": "每个应用一个图标,下方是它的窗口",
+  "Karussell": "轮播",
+  "Ein Fenster groß in der Mitte, auf dem ganzen Bildschirm": "中间一个大窗口,占满整个屏幕",
+  "Form der Symbole": "图标形状",
+  "Start-Schaltfläche": "开始按钮",
+  "Die Windows-Taste öffnet das Startmenü von Windows": "Windows 键打开 Windows 的开始菜单",
+  "Win+V öffnet den Verlauf von Windows": "Win+V 打开 Windows 的历史记录",
+  "Alt+Tab öffnet die Ansicht von Windows": "Alt+Tab 打开 Windows 的视图"
 }

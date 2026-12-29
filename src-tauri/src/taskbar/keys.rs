@@ -435,6 +435,20 @@ pub fn taskbar_keys_status() -> String {
     (*STATUS.lock().unwrap_or_else(|e| e.into_inner())).to_owned()
 }
 
+/// Makes Crest the sender of the last input, with a mouse move of nothing: without a hotkey of its own, Windows lets it bring a window
+/// forward only as that.
+pub(super) fn last_input() {
+    unsafe { SendInput(&[INPUT { r#type: INPUT_MOUSE, ..Default::default() }], size_of::<INPUT>() as i32) };
+}
+
+/// The bar on the monitor of the window in front, by its label; None while it is hidden.
+pub(super) fn bar_in_front() -> Option<String> {
+    let all = screens::all();
+    let bars: Vec<(String, isize)> = all.iter().map(|(l, h)| (l.clone(), tasks::monitor_of(HWND(*h as _)))).collect();
+    let label = target(tasks::monitor_of(unsafe { GetForegroundWindow() }), &bars)?;
+    all.iter().any(|(l, h)| *l == label && unsafe { IsWindowVisible(HWND(*h as _)) }.as_bool()).then_some(label)
+}
+
 /// A bar key was pressed (shell::on_shortcut): to the bar on the monitor of the window in front. Win+T and Win+B do nothing while
 /// that bar is hidden. False when no bar got it.
 pub(crate) fn pressed(app: &AppHandle, name: &str) -> bool {
@@ -448,13 +462,10 @@ pub(crate) fn pressed(app: &AppHandle, name: &str) -> bool {
         return false;
     }
     if matches!(key, Key::Start | Key::Clipboard) {
-        // No hotkey of Crest's brought this one, so Windows lets Crest take the front only as the sender of the last input: a mouse
-        // move of nothing.
+        // No hotkey of Crest's brought this one.
         if let Some(&(_, bar)) = all.iter().find(|(l, _)| *l == label) {
-            unsafe {
-                SendInput(&[INPUT { r#type: INPUT_MOUSE, ..Default::default() }], size_of::<INPUT>() as i32);
-                let _ = SetForegroundWindow(HWND(bar as _));
-            }
+            last_input();
+            let _ = unsafe { SetForegroundWindow(HWND(bar as _)) };
         }
     }
     app.emit_to(label.as_str(), "taskbar://key", key).is_ok()

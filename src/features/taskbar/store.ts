@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { followStores } from "../../lib/bridge";
 import { createStore } from "../../lib/store";
+import type { StartPart } from "./startParts";
 import { listening, tauriTransport } from "../../lib/tauriTransport";
 import { isNative, settingsWindow } from "../../platform/native";
 import { display, status, taskbar, type RecycleBin } from "../../platform/services";
@@ -9,7 +10,7 @@ import { settings, updateSettings } from "../../settings/store";
 import { normalizeFavorites } from "../launcher/apps";
 import { backdropBar } from "../themes/followBar";
 import { feedStores, panelStores } from "./barStores";
-import { applyWindowsPins, clipKeyWanted, keptPinIds, everyZones, keysWanted, micWanted, startKeyWanted, statusWanted, trayOnBar, type BarItem, type BarSize, type TaskbarSettings, type WindowList, type Zone } from "./model";
+import { altTabWanted, applyWindowsPins, clipKeyWanted, keptPinIds, everyZones, keysWanted, micWanted, startKeyWanted, statusWanted, trayOnBar, type BarItem, type BarSize, type TaskbarSettings, type WindowList, type Zone } from "./model";
 import { ownHeights, ownSize, screensOff, sizeFor, withSize, withZones, zonesFor } from "./screens";
 
 /** In the bar's window: the open windows grouped by app, as Rust last sent them. */
@@ -27,6 +28,8 @@ export const demoBarOffered = createStore(false);
 export const barScreen = createStore<string | null>(null);
 /** In the settings: the item picked on the bar of Settings → Taskbar → Screens, "add" for what can be added to it; null before any pick. */
 export const barPick = createStore<BarItem | "add" | null>(null);
+/** What Settings → Start menu shows, chosen on its cards. */
+export const startPart = createStore<StartPart>("menu");
 /** In a bar's window, while its Recycle Bin button shows: the bin's count as Rust last sent it. */
 export const recycleBin = createStore<RecycleBin | null>(null);
 
@@ -215,8 +218,8 @@ export function startTaskbar() {
     const clear = !docked && keepClear;
     // The bars with a height of their own; the page of each draws it, Rust keeps its room (bar.rs `band_on`).
     const heights = ownHeights(settings.get().taskbar);
-    // The search and the clipboard in the middle of the screen, and the Start menu there or over all of it, need the bars' windows as tall as their monitors.
-    const tall = clipKeyWanted(settings.get().taskbar) || (spotlight && settings.get().behavior.hotkeys.search !== "") || (startMenu && startLook.layout !== "menu");
+    // The search, the clipboard and the window switcher in the middle of the screen, and the Start menu there or over all of it, need the bars' windows as tall as their monitors.
+    const tall = clipKeyWanted(settings.get().taskbar) || altTabWanted(settings.get().taskbar) || (spotlight && settings.get().behavior.hotkeys.search !== "") || (startMenu && startLook.layout !== "menu");
     const key = JSON.stringify([enabled, height, docked, position, clear, heights, tall]);
     if (key !== last) {
       last = key;
@@ -239,11 +242,11 @@ export function startTaskbar() {
       const send = () => taskbar.windowAnimation(anim);
       queue = queue.then(send, send);
     }
-    // The Windows key for Crest's Start menu and Win+V for its clipboard, after the bar's change so there is a bar to open them on.
-    const wantStart = startKeyWanted(settings.get().taskbar), wantClips = clipKeyWanted(settings.get().taskbar);
-    if (`${wantStart}|${wantClips}` !== winKeys) {
-      winKeys = `${wantStart}|${wantClips}`;
-      const send = () => taskbar.startKey(wantStart, wantClips).catch(() => {});
+    // The Windows key for Crest's Start menu and Win+V for its clipboard and Alt+Tab for its switcher, after the bar's change so there is a bar to open them on.
+    const wantStart = startKeyWanted(settings.get().taskbar), wantClips = clipKeyWanted(settings.get().taskbar), wantTabs = altTabWanted(settings.get().taskbar);
+    if (`${wantStart}|${wantClips}|${wantTabs}` !== winKeys) {
+      winKeys = `${wantStart}|${wantClips}|${wantTabs}`;
+      const send = () => taskbar.startKey(wantStart, wantClips, wantTabs).catch(() => {});
       queue = queue.then(send, send);
     }
     // The bar's Windows keys, in a queue of their own so two changes never overlap (each may restart Explorer), and each only after

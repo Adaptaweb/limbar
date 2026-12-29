@@ -24,7 +24,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
-use super::{bar, tasks};
+use super::{bar, switcher, tasks};
 
 /// A thumbnail's box in the card, CSS px of the bar's page, and the listed window it shows.
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -34,6 +34,9 @@ pub struct Slot {
     y: f64,
     w: f64,
     h: f64,
+    /// How opaque, 0 to 1; whole when missing.
+    #[serde(default)]
+    alpha: Option<f64>,
 }
 
 /// Where a thumbnail shows, CSS px of the bar's page: inside its slot, with its window's proportions.
@@ -80,6 +83,11 @@ fn inside(slot: &Slot, (vw, vh): (f64, f64)) -> bool {
     slot.x >= 0.0 && slot.y >= 0.0 && slot.x + slot.w <= vw && slot.y + slot.h <= vh
 }
 
+/// A slot's opacity as a layered window takes it.
+fn alpha_of(alpha: Option<f64>) -> u8 {
+    alpha.filter(|a| a.is_finite()).map_or(255, |a| (a.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
 /// A source of `source` px in a box (x, y, w, h), physical px: its proportions kept, centred, never larger than the window.
 fn fit((bx, by, bw, bh): (i32, i32, i32, i32), (sw, sh): (i32, i32)) -> Option<(i32, i32, i32, i32)> {
     if bw <= 0 || bh <= 0 || sw <= 0 || sh <= 0 {
@@ -118,7 +126,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
 
 /// Draws the calling bar's card's thumbnails in `slots` and answers, per slot in order, where each shows, or null where none
 /// does. Each call is the whole set: `[]` takes them all away. Only a listed window, of the process it was listed with, on this
-/// bar's monitor, in a box inside this bar's window, while it shows. Sync: on the main thread, where the popups live.
+/// bar's monitor or in its open switcher (switcher.rs), in a box inside this bar's window, while it shows. Sync: on the main thread, where the popups live.
 #[tauri::command]
 pub fn taskbar_preview(window: WebviewWindow, slots: Vec<Slot>) -> Result<Vec<Option<Shown>>, String> {
     bar::from_bar(&window)?;
@@ -150,7 +158,7 @@ pub fn taskbar_preview(window: WebviewWindow, slots: Vec<Slot>) -> Result<Vec<Op
             let source = HWND(slot.id as _);
             // A minimized window has no live picture: DWM would compose only its minimized caption. Its iconic bitmap is its own
             // app's to give the shell (DwmSetIconicThumbnail takes only a window of the calling process), so the page shows the icon.
-            let wanted = inside(slot, view) && tasks::previewable(slot.id, &label, monitor) && !unsafe { IsIconic(source) }.as_bool();
+            let wanted = inside(slot, view) && (tasks::previewable(slot.id, &label, monitor) || switcher::shows(&label, slot.id)) && !unsafe { IsIconic(source) }.as_bool();
             let thumb = match (thumbs.remove(&slot.id), wanted) {
                 (Some(t), true) => t,
                 (Some(t), false) => return drop_thumb(t),
@@ -213,6 +221,7 @@ fn place(t: &Thumb, owner: HWND, source: HWND, slot: &Slot, origin: PhysicalPosi
     unsafe {
         // The thumbnail first, then the popup shows: never an empty popup for a frame.
         DwmUpdateThumbnailProperties(t.thumb, &props).ok()?;
+        SetLayeredWindowAttributes(HWND(t.hwnd as _), COLORREF(0), alpha_of(slot.alpha), LWA_ALPHA).ok()?;
         // Created topmost, the popup would sit at the top of the topmost band, over a window that covers the card.
         let above = GetWindow(owner, GW_HWNDPREV).ok().map(|h| h.0 as isize);
         let (after, keep) = match insert_after(above, t.hwnd) {
@@ -277,6 +286,11 @@ mod tests {
     }
 
     #[test]
+    fn a_slot_is_whole_unless_it_asks_for_less() {
+        assert_eq!([None, Some(0.45), Some(7.0), Some(f64::NAN)].map(alpha_of), [255, 115, 255, 255]);
+    }
+
+    #[test]
     fn a_window_that_measures_nothing_gets_no_thumbnail() {
         assert_eq!(fit((0, 0, 384, 240), (0, 500)), None);
         assert_eq!(fit((0, 0, 384, 240), (500, -1)), None);
@@ -285,7 +299,7 @@ mod tests {
 
     #[test]
     fn the_pages_slots_are_finite_positive_once_each_and_few() {
-        let s = |id, w| Slot { id, x: 0.0, y: 0.0, w, h: 10.0 };
+        let s = |id, w| Slot { id, x: 0.0, y: 0.0, w, h: 10.0, alpha: None };
         // One entry per slot the page sent, in order, so each answer stays on its own box.
         let kept = sanitize(vec![s(1, 10.0), s(1, 10.0), s(2, f64::NAN), s(3, -1.0), s(4, 10.0)]);
         assert_eq!(kept.iter().map(|s| s.map(|s| s.id)).collect::<Vec<_>>(), [Some(1), None, None, None, Some(4)]);
@@ -313,7 +327,7 @@ mod tests {
 
     #[test]
     fn a_slot_outside_the_calling_bar_gets_no_thumbnail() {
-        let s = |x, y, w, h| Slot { id: 1, x, y, w, h };
+        let s = |x, y, w, h| Slot { id: 1, x, y, w, h, alpha: None };
         assert!(inside(&s(0.0, 0.0, 192.0, 120.0), (1920.0, 604.0)));
         assert!(inside(&s(1728.0, 484.0, 192.0, 120.0), (1920.0, 604.0)));
         assert!(!inside(&s(5000.0, -3000.0, 192.0, 120.0), (1920.0, 604.0)));

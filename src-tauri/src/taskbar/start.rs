@@ -368,6 +368,12 @@ pub(super) fn press_windows_v() {
     let _ = send(&[VK_LWIN, windows::Win32::UI::Input::KeyboardAndMouse::VK_V]);
 }
 
+/// Alt+Tab for Windows itself (winkey.rs): only the Tab while Alt is still held, which keeps Windows' switcher open until it is let go.
+pub(super) fn press_alt_tab(held: bool) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_MENU, VK_TAB};
+    let _ = send(if held { &[VK_TAB] } else { &[VK_MENU, VK_TAB] });
+}
+
 /// Presses `vks` together and lets go.
 fn send(vks: &[VIRTUAL_KEY]) -> Result<(), String> {
     let inputs = keys(vks);

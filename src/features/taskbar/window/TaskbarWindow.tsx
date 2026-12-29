@@ -48,6 +48,7 @@ import { Capsule } from "./Capsule";
 import { AppsPanel, FolderIcon } from "./AppsPanel";
 import { AppMenu, BarMenu, BarSpotMenu, CrestMenu, Line, FolderMenu, GroupMenu, MoveMenu, RecycleMenu, SettingsRow, WindowList, WindowMenu, closeWindows, type HitRect } from "./BarMenu";
 import { BarPanel, panelGlass } from "./BarPanel";
+import { endSwitch, onSwitchKey, switching } from "./Switcher";
 import { launchFailed, launching, useLaunchBounce } from "./bounce";
 import { restBox, useDock } from "./dock";
 import { leaveSpotlight } from "./Spotlight";
@@ -179,6 +180,13 @@ export function TaskbarWindow() {
   const closeMenu = useCallback(() => setMenu(null), [setMenu]);
   const open = panel.use();
   const covered = panelGlass.use()?.whole === true;
+  const switches = switching.use()?.shown === true;
+  useEffect(() => {
+    if (!switches) return;
+    closePanel();
+    setMenu(null);
+    setCard(null);
+  }, [switches, setMenu, setCard]);
   useEffect(() => {
     if (!open) return;
     setMenu(null);
@@ -218,7 +226,9 @@ export function TaskbarWindow() {
   // The card closes when the bar hides, changes size or moves (a work area, a monitor rearranged): its thumbnails sit where its
   // boxes were. On unmount it takes them away, as a reload does at load (main.tsx).
   useEffect(() => {
-    if (paused) setCard(null);
+    if (!paused) return;
+    setCard(null);
+    endSwitch();
   }, [paused, setCard]);
   useEffect(() => {
     const close = () => setCard(null);
@@ -340,7 +350,7 @@ export function TaskbarWindow() {
   // An open menu or panel holds the bar up, and so does an app asking for attention.
   const layout = `${laid.map((b) => b.key)}|${JSON.stringify(zones)}|${size}|${trayVisible.map((i) => i.key)}|${fit.mode}:${fit.visible}:${fit.trayBack}:${fit.hide}|${glyphs}`;
   const { down, place: placeMenuZone, placePreview } = useHitZone(bar, shape, edge, setBoxes, layout, {
-    open: menu !== null || open !== null || preview !== null || focusIn,
+    open: menu !== null || open !== null || preview !== null || focusIn || switches,
     attention: buttons.some((b) => indicator(b, active, flashing) === "attention"),
     dragging,
     reach: spreading && (tiles || shape === "capsule") ? dockReach(size) : 0,
@@ -447,6 +457,8 @@ export function TaskbarWindow() {
   const refusedOn = (b: BarButton) => (code: unknown) => {
     if (code === "refused") setError({ key: b.key, text: t("Windows hat {name} nicht nach vorn gelassen", { name: b.name }) });
   };
+  /** The same for a window picked in the switcher, whose app this bar may not show. */
+  const refusedBy = useCallback((name: string) => setError({ key: "start", text: t("Windows hat {name} nicht nach vorn gelassen", { name }) }), []);
   /** A file held over an app (K1): after DRAG_REST its one window comes forward, or its previews open for several. */
   const dragTimer = useRef<number | undefined>(undefined);
   const dragRest = (b: BarButton): Pick<ItemProps, "onDragEnter" | "onDragLeave"> => ({
@@ -580,6 +592,7 @@ export function TaskbarWindow() {
     keyHandler.current = onKey;
   });
   useEffect(() => taskbar.onKey((k) => void keyHandler.current(k)), []);
+  useEffect(() => taskbar.onSwitch((e) => onSwitchKey(e, refusedBy)), [refusedBy]);
 
   /**
    * The span on the bar a panel opens over, which BarPanel reads as the item it opened from: the button's own, or for a hidden item's
@@ -1254,6 +1267,7 @@ export function TaskbarWindow() {
         surface={look.panel}
         onPlace={placeMenuZone}
         onStartFail={(text) => setError({ key: "start", text })}
+        onRefused={refusedBy}
         widgets={{
           widths: hidden.map((id) => fit.hideW[fit.hide.indexOf(id)]),
           // Left to right as the bar's zones, as tall as the bar; a click does what it does on the bar, and a panel it opens takes this one's place.

@@ -51,6 +51,10 @@ const COMBINES: Combine[] = ["always", "full", "never"];
 export type EmptyDouble = "none" | "desktop" | "taskmgr";
 const EMPTY_DOUBLES: EmptyDouble[] = ["none", "desktop", "taskmgr"];
 
+/** Crest's Alt+Tab: every window at once, the apps' icons, or one window large with its neighbours beside it. */
+export const SWITCH_LOOKS = ["grid", "icons", "carousel"] as const;
+export type SwitchLook = (typeof SWITCH_LOOKS)[number];
+
 /**
  * The bar: on or off, the items in each zone, the bar's height and its icons' size in CSS px, its background (the closed
  * notch's or the theme's), the pinned apps (null: never seeded), the ids Windows' taskbar had pinned when the notch last read them,
@@ -126,6 +130,9 @@ export interface TaskbarSettings {
   spotlight: boolean;
   /** Win+V opens Crest's clipboard in the middle of the screen (window/ClipPanel.tsx), not Windows' history. */
   clipKey: boolean;
+  /** Alt+Tab opens Crest's window switcher in place of Windows', in the look `altTabLook`. */
+  altTab: boolean;
+  altTabLook: SwitchLook;
   /** A faint glow of colour along the search panel's edge (window/SearchGlow.tsx). */
   searchGlow: boolean;
   /** The other monitors get a bar too, as Windows' "Show my taskbar on all displays". */
@@ -283,6 +290,8 @@ export const TASKBAR_DEFAULTS: TaskbarSettings = {
   keepClear: false,
   spotlight: true,
   clipKey: true,
+  altTab: true,
+  altTabLook: "carousel",
   searchGlow: true,
   allScreens: true,
   appsOn: "own",
@@ -516,6 +525,8 @@ export function normalizeTaskbar(v: unknown): TaskbarSettings {
     startAllApps: s.startAllApps === true,
     spotlight: s.spotlight !== false,
     clipKey: s.clipKey !== false,
+    altTab: s.altTab !== false,
+    altTabLook: SWITCH_LOOKS.find((l) => l === s.altTabLook) ?? "carousel",
     startLook: normalizeStartLook(s.startLook),
     startCategories: normalizeCategories(s.startCategories),
     allDesktops: s.allDesktops === true,
@@ -594,6 +605,9 @@ export const startKeyWanted = (t: TaskbarSettings): boolean => t.enabled && t.st
 
 /** Whether Win+V opens Crest's clipboard (`taskbar.startKey`'s `clips`), for which the history is recorded even with its tool off (main.tsx). */
 export const clipKeyWanted = (t: Pick<TaskbarSettings, "enabled" | "clipKey">): boolean => t.enabled && t.clipKey;
+
+/** Whether Alt+Tab opens Crest's window switcher (`taskbar.startKey`'s `tabs`): while there is a bar to show it. */
+export const altTabWanted = (t: Pick<TaskbarSettings, "enabled" | "altTab">): boolean => t.enabled && t.altTab;
 
 /** Whether Rust follows the network and the volume for the bar (`status.barOn`): while the bar is on and a zone holds Stato. */
 export const statusWanted = (t: TaskbarSettings): boolean => t.enabled && onAnyBar(t, "status");

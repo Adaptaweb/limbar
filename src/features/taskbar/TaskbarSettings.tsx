@@ -9,7 +9,7 @@ import { nav } from "../../notch/nav";
 import { isNative } from "../../platform/native";
 import { taskbar, type KeysStatus } from "../../platform/services";
 import { settings } from "../../settings/store";
-import { Button, Group, Row, Segmented, Select, Slider, StyleCards, Switch } from "../../ui/controls";
+import { Button, Group, Row, Segmented, Select, Slider, Switch } from "../../ui/controls";
 import type { RowSymbol } from "../../ui/materialNames";
 import { HotkeyRow } from "../window/WindowSettings";
 import { FavoriteList } from "../launcher/FavoriteList";
@@ -22,8 +22,12 @@ import { barLook, barVeil, themeVeils } from "./look";
 import { normalizeFolders } from "./folderModel";
 import { fitIcon, HEIGHT, ICON, START_ICONS, TRANSPARENCY, WIDGET_SIZE, STATUS_STYLES, type BarSize, type AppsOn, type BarEdge, type BarShape, type Combine, type EmptyDouble, type MarkStyle, type MarkColor, type BarBorder, type BarShadow, type BarSpacing, type StartIcon, type StatusIcons, type StatusStyle } from "./model";
 import { ownSize, sizeFor, withScreen, withSize } from "./screens";
-import { barScreen, demoBarOffered, setTaskbar } from "./store";
-import { StartLookSettings, StartLayoutSettings } from "./StartLookSettings";
+import { barScreen, demoBarOffered, setTaskbar, startPart } from "./store";
+import { PictureCards } from "./PictureCards";
+import { StartLookSettings, StartLayoutSettings, StartPlaceRow } from "./StartLookSettings";
+import { START_PARTS, type StartPart } from "./startParts";
+import { StartPartCards, StartStage } from "./StartStage";
+import { SwitcherSettings } from "./SwitcherSettings";
 import { StartMark } from "./window/StartMark";
 
 /*
@@ -353,14 +357,14 @@ function StartIconPick() {
   // Brand names stay as they are, as the Style row's button writes them.
   const startLabel: Record<StartIcon, string> = { windows: "Windows", "windows-round": t("Windows, abgerundet"), crest: APP_NAME, dots: t("Punkte"), rocket: t("Rakete"), sparkle: t("Funkeln"), star: t("Stern") };
   return (
-    <div className="p-3">
-      <StyleCards<StartIcon>
-        label={t("Startsymbol")}
-        value={startIcon}
-        onChange={(startIcon) => setTaskbar({ startIcon })}
-        options={START_ICONS.map((v) => ({ value: v, label: startLabel[v], preview: <StartMark icon={v} size={18} className="self-center" /> }))}
-      />
-    </div>
+    <PictureCards<StartIcon>
+      label={t("Startsymbol")}
+      value={startIcon}
+      onChange={(startIcon) => setTaskbar({ startIcon })}
+      height={64}
+      min={112}
+      options={START_ICONS.map((v) => ({ value: v, label: startLabel[v], preview: <StartMark icon={v} size={24} /> }))}
+    />
   );
 }
 
@@ -443,41 +447,68 @@ function StartContentRows() {
   );
 }
 
-/** The Start menu page: what the Start button and the Windows key open, the menu's apps, and the button's icon; the same on every bar. */
+/** The Start menu page: the desktop as it is set, the four things a key opens on it, and the options of the chosen one. */
 export function StartPage() {
-  const { startMenu, startLook, startAllApps, spotlight, clipKey } = settings.use().taskbar;
-  const large = startLook.layout !== "menu";
+  const part = startPart.use();
   return (
     <>
-      <Group id="settings-taskbar-start">
-        <StartMenuRows />
-      </Group>
+      <StartStage />
+      <StartPartCards />
+      <StartPartGroups part={part} />
+    </>
+  );
+}
+
+/** The page's rows for the settings' search: every part's, whichever is chosen. */
+export function StartIndex() {
+  return START_PARTS.map((part) => <StartPartGroups key={part} part={part} />);
+}
+
+function StartPartGroups({ part }: { part: StartPart }) {
+  const { startMenu, startLook, startAllApps, spotlight, clipKey } = settings.use().taskbar;
+  if (part === "search")
+    return (
       <Group id="settings-taskbar-search" title={t("Suche")}>
         <Row icon="search" label={t("In der Mitte des Bildschirms")} hint={t("Wie Spotlight auf dem Mac; aus öffnet das Tastenkürzel die Suche über der Leiste")}>
           <Switch label={t("In der Mitte des Bildschirms")} checked={spotlight} onChange={(on) => setTaskbar({ spotlight: on })} />
         </Row>
         <HotkeyRow kind="search" icon="keyboard" />
       </Group>
+    );
+  if (part === "clipboard")
+    return (
       <Group id="settings-taskbar-clipboard" title={t("Zwischenablage")}>
         <Row icon="content_paste" label={t("Win+V öffnet Crests Zwischenablage")} hint={t("In der Mitte des Bildschirms, mit Suche. Angeheftete Kopien bleiben verschlüsselt auf diesem PC, alle anderen verschwinden, wenn Crest schließt. Aus öffnet Win+V den Verlauf von Windows")}>
           <Switch label={t("Win+V öffnet Crests Zwischenablage")} checked={clipKey} onChange={(on) => setTaskbar({ clipKey: on })} />
         </Row>
       </Group>
+    );
+  if (part === "switcher") return <SwitcherSettings />;
+  const large = startLook.layout !== "menu";
+  return (
+    <>
       {startMenu && <StartLayoutSettings />}
       {startMenu && (
-        <Group id="settings-taskbar-start-content" title={t("Inhalt")}>
-          {large && (
-            <Row icon="apps" label={t("Alle Apps anzeigen")} hint={t("Aus siehst du nur die angehefteten Apps und Ordner; die Suche findet trotzdem jede App")}>
-              <Switch label={t("Alle Apps anzeigen")} checked={startAllApps} onChange={(on) => setTaskbar({ startAllApps: on })} />
-            </Row>
-          )}
-          {/* The whole screen has no lists, nor has the centred panel with the pins alone. */}
-          {(!large || (startAllApps && startLook.layout === "center")) && <StartContentRows />}
-        </Group>
+        <StartLookSettings
+          content={
+            <Group id="settings-taskbar-start-content" title={t("Inhalt")}>
+              {large && (
+                <Row icon="apps" label={t("Alle Apps anzeigen")} hint={t("Aus siehst du nur die angehefteten Apps und Ordner; die Suche findet trotzdem jede App")}>
+                  <Switch label={t("Alle Apps anzeigen")} checked={startAllApps} onChange={(on) => setTaskbar({ startAllApps: on })} />
+                </Row>
+              )}
+              {/* The whole screen has no lists, nor has the centred panel with the pins alone. */}
+              {(!large || (startAllApps && startLook.layout === "center")) && <StartContentRows />}
+            </Group>
+          }
+        />
       )}
-      {startMenu && <StartLookSettings />}
-      <Group id="settings-taskbar-start-icon" title={t("Startsymbol")}>
+      <Group id="settings-taskbar-start-icon" title={t("Start-Schaltfläche")}>
         <StartIconPick />
+        {startMenu && !large && <StartPlaceRow />}
+      </Group>
+      <Group id="settings-taskbar-start" title={t("Allgemein")}>
+        <StartMenuRows />
       </Group>
     </>
   );

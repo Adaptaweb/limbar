@@ -2376,5 +2376,21 @@
   "PC herunterfahren?": "هل تريد إيقاف تشغيل الحاسوب؟",
   "Deine Apps bleiben offen. Zum Weiterarbeiten meldest du dich wieder an.": "تبقى تطبيقاتك مفتوحة. للمتابعة ستسجّل الدخول من جديد.",
   "Deine Apps bleiben offen, und der PC verbraucht kaum Strom.": "تبقى تطبيقاتك مفتوحة ويستهلك الحاسوب طاقة قليلة جدًا.",
-  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "ستُغلق كل التطبيقات. احفظ عملك أولًا."
+  "Alle Apps werden geschlossen. Speichere vorher deine Arbeit.": "ستُغلق كل التطبيقات. احفظ عملك أولًا.",
+  "Fenster wechseln": "تبديل النوافذ",
+  "Bewegen": "تنقل",
+  "Entf": "Del",
+  "Alt+Tab öffnet Crests Fensterwechsler": "يفتح Alt+Tab مبدّل النوافذ في Crest",
+  "Alt halten und Tab drücken, loslassen wechselt. Aus öffnet Alt+Tab die Ansicht von Windows": "اضغط مع الاستمرار على Alt ثم Tab، واتركه للتبديل. عند الإيقاف يفتح Alt+Tab عرض Windows",
+  "Mosaik": "فسيفساء",
+  "Alle Fenster auf einmal": "كل النوافذ معًا",
+  "App-Symbole": "أيقونات التطبيقات",
+  "Ein Symbol je App, darunter ihre Fenster": "أيقونة لكل تطبيق وتحتها نوافذه",
+  "Karussell": "عرض دوّار",
+  "Ein Fenster groß in der Mitte, auf dem ganzen Bildschirm": "نافذة كبيرة في الوسط على كامل الشاشة",
+  "Form der Symbole": "شكل الأيقونات",
+  "Start-Schaltfläche": "زر ابدأ",
+  "Die Windows-Taste öffnet das Startmenü von Windows": "يفتح مفتاح Windows قائمة ابدأ الخاصة بنظام Windows",
+  "Win+V öffnet den Verlauf von Windows": "يفتح Win+V سجل Windows",
+  "Alt+Tab öffnet die Ansicht von Windows": "يفتح Alt+Tab عرض Windows"
 }
