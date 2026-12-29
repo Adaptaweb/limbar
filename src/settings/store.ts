@@ -43,7 +43,7 @@ export interface Settings {
   hoverDelay: "fast" | "normal" | "patient";
   /** With Open on hover, a click opens the notch while a full-screen app is in front, such as a game (focusRules.ts openModeNow, #213). Windows only. */
   fullscreenClick: boolean;
-  /** Order = order in the tool bar. Installed plugins are tools `plugin:<id>` (src/features/plugins). */
+  /** Order = order in the tool bar. */
   tools: { id: string; enabled: boolean }[];
   /** The base currency of the converter, the calculator and the bar's markets ("" = the region's, see features/convert/base.ts); under the name it was first saved with. */
   trading: { base: string };
@@ -338,8 +338,7 @@ function besideBar(s: Settings): Settings {
 function migrate(saved: Settings): Settings {
   const s = Object.fromEntries(Object.entries(saved).filter(([key]) => !RETIRED.includes(key))) as unknown as Settings;
   const known = new Set<string>(TOOL_IDS);
-  // Plugin tools stay; src/features/plugins/store.ts drops those no longer installed once it has read the list.
-  const tools = (s.tools ?? []).filter((t) => known.has(t.id) || /^plugin:[a-z0-9-]{3,32}$/.test(t.id));
+  const tools = (s.tools ?? []).filter((t) => known.has(t.id));
   for (const id of TOOL_IDS) {
     if (tools.some((t) => t.id === id)) continue;
     // Overview is the start page, so put it first for existing installs.

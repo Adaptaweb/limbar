@@ -28,6 +28,12 @@ export const calendarError: Record<string, string> = {
   failed: "Abruf fehlgeschlagen",
 };
 
+/** A source's error in words. Google answers "not found" for a calendar that is not public, so that one says what to do. */
+export function sourceError(error: string, host = ""): string {
+  if (error === "not-found" && host === "calendar.google.com") return t("Nicht öffentlich oder nicht gefunden: in Google die Privatadresse im iCal-Format kopieren und hier einfügen");
+  return t(calendarError[error] ?? "Abruf fehlgeschlagen");
+}
+
 /** "09:30 - 10:00", or the start alone for an event without length; all-day events say so. */
 export function eventTime(e: CalendarEvent): string {
   if (e.allDay) return t("Ganztägig");
@@ -116,8 +122,8 @@ export function CalendarView() {
   };
   const failText = failing
     .map((f) => {
-      const name = settings.get().calendar.sources.find((s) => s.id === f.id)?.name || t("Kalender");
-      return `${name}: ${t(calendarError[f.error!] ?? "Abruf fehlgeschlagen")}`;
+      const source = settings.get().calendar.sources.find((s) => s.id === f.id);
+      return `${source?.name || t("Kalender")}: ${sourceError(f.error!, source?.host)}`;
     })
     .join(" · ");
 

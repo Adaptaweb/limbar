@@ -8,7 +8,6 @@ import { pinned } from "../notch/useNotchState";
 import { findTab, pageTabs, tabs, type NotchTab } from "../notch/tabs";
 import { isLanguage, type Language } from "../i18n/core";
 import { language, t } from "../i18n";
-import { plugins, setPluginEnabled } from "../features/plugins/store";
 import { answerAsk, asks, dismissPop, history } from "../features/notices/store";
 import { dismissDownload } from "../features/downloads/store";
 import { saved } from "../features/capture/store";
@@ -100,7 +99,7 @@ export function startDemo() {
     openMode: pinOpen ? "click" : "hover",
     hoverDelay: "normal",
     setup: { done: true },
-    tools: [...DEMO_TOOLS.map((id) => ({ id, enabled: true })), ...s.tools.filter((x) => !DEMO_TOOLS.includes(x.id)).map((x) => ({ ...x, enabled: x.id.startsWith("plugin:") }))],
+    tools: [...DEMO_TOOLS.map((id) => ({ id, enabled: true })), ...s.tools.filter((x) => !DEMO_TOOLS.includes(x.id)).map((x) => ({ ...x, enabled: false }))],
     trading: { base: "EUR" },
     weather: { name: "Amsterdam", lat: 52.37, lon: 4.89, auto: false },
     ask: { provider: "anthropic", configs: { ...s.ask.configs, anthropic: { model: "claude-opus-5-5", effort: "high", baseUrl: "" } } },
@@ -151,13 +150,6 @@ export function startDemo() {
     }
   }
 
-  // The sample plugin is installed (src/platform/services.ts); its tool is on once the list has been read.
-  const offPlugins = plugins.subscribe(() => {
-    if (!plugins.get().length) return;
-    offPlugins();
-    plugins.get().forEach((m) => setPluginEnabled(m.id, true));
-  });
-
   // Touch has no hover, and Tailwind's group-hover never applies there: the buttons that appear on hover (copy, delete, show) stay visible.
   if (coarse) {
     const style = document.createElement("style");
@@ -182,7 +174,6 @@ export function startDemo() {
   settings.subscribe(state);
   language.subscribe(ready);
   language.subscribe(state);
-  plugins.subscribe(() => post({ event: "ready", tools: toolList() }));
   setTimeout(() => (post({ event: "ready", tools: toolList() }), state(true)), 0);
   if (params.has("open") || params.has("tool")) demoOpen(params.get("tool"));
 }

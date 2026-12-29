@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CALENDAR_DEFAULTS, PALETTE, agenda, dayLabel, dueEvent, firstWeekday, linkHost, meetingLink, newSourceId, nextChange, nextColor, monthGrid, nextEvent, normalizeCalendar, startOfDay, weekOf } from "./model.ts";
+import { CALENDAR_DEFAULTS, PALETTE, agenda, calendarLinks, dayLabel, dueEvent, firstWeekday, isGooglePage, linkHost, meetingLink, newSourceId, nextChange, nextColor, monthGrid, nextEvent, normalizeCalendar, startOfDay, weekOf } from "./model.ts";
 
 const at = (d: number, h = 0, m = 0) => new Date(2026, 10, d, h, m).getTime(); // November 2026
 const ev = (id: string, start: number, end: number, allDay = false) => ({ id, start, end, allDay });
@@ -40,6 +40,33 @@ test("source ids, colours and link hosts", () => {
   assert.equal(linkHost("https://outlook.office365.com/owa/calendar/a/b/calendar.ics"), "outlook.office365.com");
   assert.equal(linkHost("caldav.fastmail.com"), "caldav.fastmail.com");
   assert.equal(linkHost("not a link"), "");
+});
+
+test("a Google calendar's page, share link and embed code become its public iCal address", () => {
+  const ical = (id: string) => `https://calendar.google.com/calendar/ical/${encodeURIComponent(id)}/public/basic.ics`;
+  const page = "https://calendar.google.com/calendar/embed?src=team%40example.com&ctz=America%2FSantiago";
+  assert.deepEqual(calendarLinks(` ${page} `), [ical("team@example.com")]);
+  assert.equal(ical("team@example.com"), "https://calendar.google.com/calendar/ical/team%40example.com/public/basic.ics");
+  assert.deepEqual(calendarLinks(page.replace("https://", "")), [ical("team@example.com")]);
+  assert.deepEqual(calendarLinks(`<iframe src="${page.replace(/&/g, "&amp;")}&amp;src=es.cl%23holiday%40group.v.calendar.google.com" style="border: 0"></iframe>`), [
+    ical("team@example.com"),
+    ical("es.cl#holiday@group.v.calendar.google.com"),
+  ]);
+  const cid = btoa("team@example.com").replace(/=+$/, "");
+  assert.deepEqual(calendarLinks(`https://calendar.google.com/calendar/u/0?cid=${cid}`), [ical("team@example.com")]);
+  assert.deepEqual(calendarLinks("https://calendar.google.com/calendar/u/0?cid=%%%"), ["https://calendar.google.com/calendar/u/0?cid=%%%"]);
+});
+
+test("other links stay as they are", () => {
+  for (const link of [
+    "https://calendar.google.com/calendar/ical/team%40example.com/private-0123/basic.ics",
+    "webcal://p52-caldav.icloud.com/published/2/x",
+    "https://evil.example/calendar/embed?src=team%40example.com",
+    "not a link",
+  ]) assert.deepEqual(calendarLinks(link), [link]);
+  assert.deepEqual(calendarLinks("  "), []);
+  assert.ok(isGooglePage("https://calendar.google.com/calendar/u/0/r"));
+  assert.ok(!isGooglePage("https://calendar.google.com/calendar/ical/x/public/basic.ics") && !isGooglePage("https://example.com/a.ics"));
 });
 
 test("agenda: days from today, all-day first, multi-day on each day", () => {

@@ -85,9 +85,9 @@ crest-notify part deploy "Deploying v2" -i rocket -t 600
 | --- | --- |
 | `<id>` | 1 to 32 characters: lowercase letters, digits, `-` and `_` |
 | `[text]` | Up to 48 characters; the words after the id |
-| `-i`, `--icon <name>` | One of Crest's icons (the list is in [plugins.md](plugins.md#icons)); nothing is loaded from outside |
+| `-i`, `--icon <name>` | One of Crest's icons ([listed below](#icons)); nothing is loaded from outside |
 | `-p`, `--progress <0-100>` | A small bar after the text |
-| `-o`, `--open <tool>` | The tool a click opens: a tool id such as `timer`, `notices`, or `plugin:<id>` for a plugin; it only works while that tool is on |
+| `-o`, `--open <tool>` | The tool a click opens: a tool id such as `timer` or `notices`; it only works while that tool is on |
 | `-t`, `--ttl <seconds>` | Removes the part after that many seconds, at most a day |
 | `-c`, `--clear` | Removes the part |
 | `-s`, `--source <name>` | Shown as the tooltip |
@@ -201,3 +201,7 @@ If `crest-notify` is not on your `PATH`, put the full path in its place, for exa
 - App logos come from Windows (the app's package, its Start menu entry or the icon it registered for its notifications); only files on this PC's drives are read and nothing is downloaded.
 - The crest-notify channel is a named pipe that only your Windows account can open: its access list grants your user and nobody else, connections from other computers are refused, clients from another sign-in session are refused, and the pipe name includes your session and user id. Crest only opens the channel when no other program holds that name; if one does, the settings say the channel could not be opened. On its side, crest-notify sends nothing unless it can check that the program at the other end of the pipe runs under your account and at least at its own integrity level (so a sandboxed low-integrity program cannot pose as Crest), and it connects for identification only, so that program could not act as you even if it were someone else's.
 - A notice's text is only ever shown as text; it is never run.
+
+## Icons
+
+`puzzle`, `star`, `heart`, `bell`, `clock`, `timer`, `calendar`, `cloud`, `sun`, `moon`, `chart`, `code`, `terminal`, `music`, `book`, `quote`, `globe`, `rocket`, `lightning`, `check`, `warning`, `flag`, `fire`, `coffee`, `game`, `build`, `bug`, `branch`, `download`, `upload`, `cpu`, `battery`, `wifi`, `money`, `cart`, `mail`, `chat`, `user`, `home`, `leaf`.

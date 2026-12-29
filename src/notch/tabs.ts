@@ -73,7 +73,6 @@ import { ScreenTimeView } from "../features/screentime/ScreenTimeView";
 import { WallpapersView } from "../features/wallpapers/WallpapersView";
 import { Translate } from "../ui/iconset";
 import { TranslateView } from "../features/translate/TranslateView";
-import { pluginTab } from "../features/plugins/tabs";
 
 /**
  * Registry of all tools in the open notch. New tool = new entry here
@@ -88,7 +87,7 @@ export interface NotchTab {
   id: string;
   label: string;
   icon: Icon;
-  /** Its colour in the tool bar while coloured icons are on (Settings, Themes); plugins have none. */
+  /** Its colour in the tool bar while coloured icons are on (Settings, Themes). */
   hue?: Hue;
   size: ToolSize;
   View: ComponentType;
@@ -154,7 +153,7 @@ export const findOnScreenTab: NotchTab = { id: "find", label: "Auf dem Bildschir
 
 export const pageTabs = [settingsTab, setupTab, whatsNewTab, findOnScreenTab];
 
-/** A built-in tool, a page, or an installed plugin (`plugin:<id>`). */
+/** A tool or a page. */
 export function findTab(id: string): NotchTab | undefined {
-  return pageTabs.find((t) => t.id === id) ?? tabs.find((t) => t.id === id) ?? pluginTab(id);
+  return pageTabs.find((t) => t.id === id) ?? tabs.find((t) => t.id === id);
 }

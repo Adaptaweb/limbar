@@ -11,12 +11,12 @@ import { allThemes } from "../../themes/store";
 import { BUILT_IN_THEMES } from "../../themes/themes";
 import type { SearchAction } from "./model";
 import { SETTINGS } from "./settingsTable";
-import { askReady, askableTools, intentPrompt, parseIntent, type IntentCatalog } from "./understand";
+import { askReady, intentPrompt, parseIntent, type IntentCatalog } from "./understand";
 
 /** How long Ask may take before the row gives up. */
 const ASK_LIMIT = 20_000;
 /** SettingsView's pages, as its `section` ids. */
-const SECTIONS = ["general", "display", "window", "tools", "timer", "ai", "accounts", "themes", "notices", "plugins", "wallpapers", "taskbar", "taskbar-items", "taskbar-widgets", "taskbar-size", "taskbar-apps", "taskbar-look", "taskbar-hide", "taskbar-start", "taskbar-surface", "surface"];
+const SECTIONS = ["general", "display", "window", "tools", "timer", "ai", "accounts", "themes", "notices", "wallpapers", "taskbar", "taskbar-items", "taskbar-widgets", "taskbar-size", "taskbar-apps", "taskbar-look", "taskbar-hide", "taskbar-start", "taskbar-surface", "surface"];
 
 /** Whether Capisci can ask: the provider chosen in Ask has a model and a key, or a server of the user's own. */
 export async function askReadyNow(): Promise<boolean> {
@@ -27,10 +27,10 @@ export async function askReadyNow(): Promise<boolean> {
 
 const catalog = (): IntentCatalog => ({
   settings: SETTINGS,
-  // Crest's own names only: the user's themes are matched here (parseIntent), plugins never named.
+  // Crest's own names only: the user's themes are matched here (parseIntent).
   themes: BUILT_IN_THEMES.map((th) => ({ id: th.id, name: th.name })),
   widgets: PART_IDS,
-  tools: askableTools(settings.get().tools.filter((x) => x.enabled).map((x) => x.id)),
+  tools: settings.get().tools.filter((x) => x.enabled).map((x) => x.id),
   sections: SECTIONS,
 });
 

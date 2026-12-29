@@ -1,14 +1,17 @@
 import { useRef, useState } from "react";
 import { Plus, X } from "../../ui/iconset";
-import { secrets } from "../../platform/services";
+import { openMeetingLink, secrets } from "../../platform/services";
 import { settings, updateSettings } from "../../settings/store";
 import { Button, Group, Row, Segmented, Select, Switch, TextField } from "../../ui/controls";
 import { t } from "../../i18n";
-import { HORIZONS, MAX_SOURCES, PALETTE, linkHost, newSourceId, nextColor, type CalendarSettings as Config, type CalendarSource } from "./model";
+import { HORIZONS, MAX_SOURCES, PALETTE, calendarLinks, isGooglePage, linkHost, newSourceId, nextColor, type CalendarSettings as Config, type CalendarSource } from "./model";
 import { calendar } from "./store";
-import { calendarError } from "./CalendarView";
+import { sourceError } from "./CalendarView";
 
 type Draft = { id: string | null; kind: "ics" | "caldav"; name: string; color: string; url: string; user: string; secret: string };
+
+/** Where Google shows a calendar's private iCal address. */
+const GOOGLE_SETTINGS = "https://calendar.google.com/calendar/r/settings";
 
 const setCalendar = (patch: (c: Config) => Partial<Config>) => updateSettings((s) => ({ calendar: { ...s.calendar, ...patch(s.calendar) } }));
 
@@ -17,7 +20,8 @@ const horizonLabel = (m: number) => (m < 60 ? t("{n} Min.", { n: m }) : t("{n} S
 /** Settings → Connections → Calendar: ICS links and CalDAV accounts, the notice before an event and the next-event part's horizon. */
 export function CalendarSettings() {
   const c = settings.use().calendar;
-  const status = calendar.use().data?.sources ?? [];
+  const data = calendar.use().data;
+  const status = data?.sources ?? [];
   const [draft, setDraft] = useState<Draft | null>(null);
 
   const edit = (s: CalendarSource) => setDraft({ id: s.id, kind: s.kind, name: s.name, color: s.color, url: s.url, user: s.user, secret: "" });
@@ -31,6 +35,8 @@ export function CalendarSettings() {
     <Group title={t("Kalender")} id="settings-calendar">
       {c.sources.map((s) => {
         const error = status.find((x) => x.id === s.id)?.error;
+        // Without a name typed here, an iCal link goes by the calendar's own.
+        const own = s.kind === "ics" ? data?.calendars.find((x) => x.source === s.id)?.name : undefined;
         const where = s.kind === "ics" ? s.host : `${s.user} · ${linkHost(s.url)}`;
         return (
           <Row icon="calendar_month"
@@ -38,10 +44,10 @@ export function CalendarSettings() {
             label={
               <span className="flex items-center gap-2">
                 <span className="size-2 shrink-0 rounded-full" style={{ background: s.color }} />
-                {s.name || where || t("Kalender")}
+                {s.name || own || where || t("Kalender")}
               </span>
             }
-            hint={error ? <span className="text-orange">{t(calendarError[error] ?? "Abruf fehlgeschlagen")}</span> : `${s.kind === "ics" ? t("ICS-Link") : "CalDAV"} · ${where}`}
+            hint={error ? <span className="text-orange">{sourceError(error, s.host)}</span> : `${s.kind === "ics" ? t("ICS-Link") : "CalDAV"} · ${where}`}
           >
             <div className="flex items-center gap-1.5">
               <Button onClick={() => edit(s)}>{t("Bearbeiten")}</Button>
@@ -95,7 +101,9 @@ function SourceForm({ draft: d, onChange, onDone }: { draft: Draft; onChange: (d
   const set = (patch: Partial<Draft>) => onChange({ ...d, ...patch });
   const isNew = d.id === null;
   // A new source needs its secret; an edited one keeps the stored one when the field stays empty.
-  const valid = d.kind === "ics" ? (isNew ? !!linkHost(d.secret) : !d.secret.trim() || !!linkHost(d.secret)) : !!linkHost(d.url) && !!d.user.trim() && (!isNew || !!d.secret.trim());
+  const links = d.kind === "ics" ? calendarLinks(d.secret) : [];
+  const readable = links.length > 0 && !!linkHost(links[0]) && !isGooglePage(links[0]);
+  const valid = d.kind === "ics" ? readable || (!isNew && !links.length) : !!linkHost(d.url) && !!d.user.trim() && (!isNew || !!d.secret.trim());
 
   // A second Enter or click while the secret is being stored would add the source twice.
   const saving = useRef(false);
@@ -105,16 +113,26 @@ function SourceForm({ draft: d, onChange, onDone }: { draft: Draft; onChange: (d
     const sources = settings.get().calendar.sources;
     const id = d.id ?? newSourceId(sources.map((s) => s.id));
     const before = sources.find((s) => s.id === id);
-    // The secret first: the settings change starts a fetch, which reads it.
+    // A Google page can show several calendars: the first is this source, each other one a source of its own.
+    const extra: CalendarSource[] = [];
+    // The secrets first: the settings change starts a fetch, which reads them.
     try {
-      if (d.secret.trim()) await secrets.set(`calendar.${id}`, d.secret.trim());
+      if (d.kind === "ics") {
+        if (links.length) await secrets.set(`calendar.${id}`, links[0]);
+        for (const link of links.slice(1, 1 + MAX_SOURCES - sources.length - (before ? 0 : 1))) {
+          const all = [...sources, ...extra];
+          const more: CalendarSource = { id: newSourceId([id, ...all.map((s) => s.id)]), kind: "ics", name: "", color: nextColor([...all, { color: d.color }]), url: "", user: "", host: linkHost(link) };
+          await secrets.set(`calendar.${more.id}`, link);
+          extra.push(more);
+        }
+      } else if (d.secret.trim()) await secrets.set(`calendar.${id}`, d.secret.trim());
     } catch (e) {
       saving.current = false;
       throw e;
     }
-    const host = d.kind === "ics" ? (d.secret.trim() ? linkHost(d.secret) : (before?.host ?? "")) : "";
+    const host = d.kind === "ics" ? (links.length ? linkHost(links[0]) : (before?.host ?? "")) : "";
     const source: CalendarSource = { id, kind: d.kind, name: d.name.trim(), color: d.color, url: d.kind === "caldav" ? d.url.trim() : "", user: d.kind === "caldav" ? d.user.trim() : "", host };
-    setCalendar((cur) => ({ sources: before ? cur.sources.map((s) => (s.id === id ? source : s)) : [...cur.sources, source] }));
+    setCalendar((cur) => ({ sources: [...(before ? cur.sources.map((s) => (s.id === id ? source : s)) : [...cur.sources, source]), ...extra] }));
     onDone();
   };
 
@@ -136,12 +154,17 @@ function SourceForm({ draft: d, onChange, onDone }: { draft: Draft; onChange: (d
         </Row>
       )}
       {d.kind === "ics" ? (
+        <>
         <Row icon="link"
           label={t("Link")}
-          hint={t("Die geheime iCal-Adresse aus Google, Outlook oder iCloud; liegt in der Anmeldeinformationsverwaltung")}
+          hint={t("Die geheime iCal-Adresse aus Google, Outlook oder iCloud, oder der Link eines öffentlichen Google-Kalenders; liegt in der Anmeldeinformationsverwaltung")}
         >
           <TextField secret value={d.secret} onChange={(secret) => set({ secret })} placeholder={isNew ? "webcal://…" : t("Gespeichert")} width="w-52" onSubmit={() => void save()} autoFocus />
         </Row>
+        <Row icon="lock" label={t("Privater Google-Kalender")} hint={t("In Google links den Kalender wählen, dann unter „Kalender integrieren“ die Privatadresse im iCal-Format kopieren")}>
+          <Button onClick={() => void openMeetingLink(GOOGLE_SETTINGS).catch(() => {})}>{t("Öffnen")}</Button>
+        </Row>
+        </>
       ) : (
         <>
           <Row icon="dns" label={t("Server")} hint={t("z. B. https://caldav.icloud.com oder die Adresse des Kalenders")}>

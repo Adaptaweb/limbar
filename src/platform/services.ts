@@ -12,7 +12,6 @@ import type { DrivesRaw } from "../features/system/storage";
 import type { RulesPayload } from "../features/window/model";
 import type { PartMessage } from "../features/notices/scriptParts";
 import type { Ask } from "../features/notices/asks";
-import type { PluginManifest } from "../features/plugins/model";
 import type { BarKey, ButtonBox, JumpList, TrayState, WindowList, WindowState } from "../features/taskbar/model";
 import type { SwitchEvent } from "../features/taskbar/switcher";
 import type { AppBadge, Decor } from "../features/taskbar/decorModel";
@@ -1986,62 +1985,6 @@ const mockPartHandlers = new Set<(p: PartMessage) => void>();
 export function mockPart(p: Partial<PartMessage> & { id: string }) {
   mockPartHandlers.forEach((h) => h({ source: "crest-notify", clear: false, ...p }));
 }
-
-// ---------- Plugins (src-tauri/src/plugins.rs) ----------
-
-export interface StagedPlugin {
-  token: string;
-  manifest: PluginManifest;
-  /** The installed version this one replaces. */
-  replaces: string | null;
-}
-
-export type StorageOp = { op: "get" | "remove"; key: string } | { op: "set"; key: string; value: unknown } | { op: "keys" };
-export interface PluginFetch { url: string; method?: string; headers?: Record<string, string>; body?: string }
-export interface PluginResponse { status: number; contentType: string; body: string }
-
-const notInBrowser = () => Promise.reject("not-native");
-
-/**
- * Demo: the sample plugin (examples/plugins/hello-crest) is installed in memory. Removing it and picking a folder
- * again shows the real install screen with its permissions; the plugin's data and its one request are made up here.
- */
-const demoPlugins = (() => {
-  let installed = demo;
-  const data = new Map<string, unknown>();
-  const manifest = () => import("../../examples/plugins/hello-crest/crest-plugin.json").then((m) => m.default as PluginManifest);
-  return {
-    list: () => (installed ? manifest().then((m) => [m]) : Promise.resolve([])),
-    pick: () => Promise.resolve("hello-crest"),
-    stage: (): Promise<StagedPlugin> => manifest().then((m) => ({ token: "demo", manifest: m, replaces: null })),
-    commit: () => manifest().then((m) => ((installed = true), m)),
-    remove: () => ((installed = false), data.clear(), Promise.resolve()),
-    storage: (op: StorageOp): Promise<unknown> => {
-      if (op.op === "keys") return Promise.resolve([...data.keys()]);
-      if (op.op === "get") return Promise.resolve(data.get(op.key) ?? null);
-      if (op.op === "set") data.set(op.key, op.value);
-      else data.delete(op.key);
-      return Promise.resolve(null);
-    },
-    fetch: (): Promise<PluginResponse> => {
-      const lines = ["Keep it logically awesome.", "Design for failure.", "Half measures are as bad as nothing at all.", "Favor focus over features."];
-      return Promise.resolve({ status: 200, contentType: "text/plain", body: lines[Math.floor(Math.random() * lines.length)] });
-    },
-  };
-})();
-
-/** Install, list and remove plugins, and run what their pages ask for (src/features/plugins/PluginView.tsx). */
-export const pluginApi = {
-  list: (): Promise<PluginManifest[]> => (isNative ? invoke<PluginManifest[]>("plugins_list") : demo ? demoPlugins.list() : Promise.resolve([])),
-  /** The system's folder or .zip picker; null when cancelled. */
-  pick: (zip: boolean): Promise<string | null> => (isNative ? invoke<string | null>("plugins_pick", { zip }) : demo ? demoPlugins.pick() : Promise.resolve(null)),
-  stage: (path: string): Promise<StagedPlugin> => (isNative ? invoke<StagedPlugin>("plugins_stage", { path }) : demo ? demoPlugins.stage() : notInBrowser()),
-  commit: (token: string): Promise<PluginManifest> => (isNative ? invoke<PluginManifest>("plugins_commit", { token }) : demo ? demoPlugins.commit() : notInBrowser()),
-  discard: (token: string): Promise<void> => (isNative ? invoke("plugins_discard", { token }) : Promise.resolve()),
-  remove: (id: string): Promise<void> => (isNative ? invoke("plugins_remove", { id }) : demo ? demoPlugins.remove() : notInBrowser()),
-  storage: (id: string, op: StorageOp): Promise<unknown> => (isNative ? invoke("plugins_storage", { id, op }) : demo ? demoPlugins.storage(op) : notInBrowser()),
-  fetch: (id: string, request: PluginFetch): Promise<PluginResponse> => (isNative ? invoke<PluginResponse>("plugins_fetch", { id, request }) : demo ? demoPlugins.fetch() : notInBrowser()),
-};
 
 // ---------- Window behaviour (display.rs, shell.rs) ----------
 

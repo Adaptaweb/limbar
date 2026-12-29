@@ -73,7 +73,6 @@ import { useMica } from "../features/themes/mica";
 import { useHue, useIconColors, type Hue } from "../features/themes/hues";
 import { HUE_PILL, plusInk } from "../features/themes/themes";
 import { recording } from "../features/capture/store";
-import { plugins } from "../features/plugins/store";
 import { viewMetrics, viewZoom } from "./viewZoom";
 import { CoverBackdrop, coverBackdrop } from "../features/now-playing/CoverBackdrop";
 import { darkInk } from "../features/themes/store";
@@ -127,8 +126,6 @@ export function Notch() {
   const pop = popping.use(), popped = pop !== null;
   const idleLine = !focus && idleStyle === "line";
   const alert = idleLine && (urgent || statusOn || popped);
-  // Plugin tools exist once their list has been read.
-  plugins.use();
   const visible = toolSettings.filter((t) => t.enabled).map((t) => findTab(t.id)).filter((t): t is NotchTab => !!t);
   const { tabId } = nav.use();
   // Hidden tool active (e.g. just disabled) → first visible one.

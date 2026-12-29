@@ -118,7 +118,7 @@ Cada widget de la barra se abre con un clic y se cierra con otro.
 
 ### Todo en su sitio
 
-La configuración tiene cuatro pestañas: **Barra de tareas**, **Notch**, **Todas las barras** y **Limbar**. Lo que comparten la notch y el panel de la barra (herramientas, temporizador, IA, avisos, plugins, recursos y ventanas) está en **Limbar**, junto a temas, conexiones y la configuración general, así que ningún ajuste aparece dos veces.
+La configuración tiene cuatro pestañas: **Barra de tareas**, **Notch**, **Todas las barras** y **Limbar**. Lo que comparten la notch y el panel de la barra (herramientas, temporizador, IA, avisos, recursos y ventanas) está en **Limbar**, junto a temas, conexiones y la configuración general, así que ningún ajuste aparece dos veces.
 
 <p align="center">
   <img src="docs/limbar/ajustes-todas-las-barras.png" alt="Ajustes compartidos por todas las barras" />

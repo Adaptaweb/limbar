@@ -18,7 +18,6 @@ import {
   Palette,
   Play,
   Plugs,
-  PuzzlePiece,
   Gauge,
   Bug,
   SlidersHorizontal,
@@ -38,8 +37,6 @@ import { APP_NAME, CREST_SERVICES } from "../../lib/brand";
 import { createStore } from "../../lib/store";
 import { nav, navigate, settingsQuery } from "../../notch/nav";
 import { findTab, setupTab } from "../../notch/tabs";
-import { PluginSettings } from "../plugins/PluginSettings";
-import { plugins } from "../plugins/store";
 import {
   autostart,
   build,
@@ -126,7 +123,6 @@ type PageId =
   | "accounts"
   | "themes"
   | "notices"
-  | "plugins"
   | "resources"
   | "wallpapers"
   | "taskbar"
@@ -150,7 +146,6 @@ const allPages: NavPage[] = [
   { id: "themes", label: "Theme", icon: Palette, hue: "pink" },
   { id: "wallpapers", label: "Hintergründe", icon: ImageSquare, hue: "sky" },
   { id: "notices", label: "Mitteilungen", icon: BellSimple, hue: "red" },
-  { id: "plugins", label: "Plugins", icon: PuzzlePiece, hue: "green" },
   { id: "resources", label: "Ressourcen", icon: Gauge, hue: "teal" },
   { id: "taskbar-items", label: "Taskleiste", icon: Monitor, hue: "blue" },
   { id: "taskbar-start", label: "Menü Start", icon: SquaresFour, hue: "sky" },
@@ -169,7 +164,7 @@ const BAR_NAV: PageId[] = ["taskbar-items", "taskbar-start", "taskbar-notch", "t
  * these and the Notch tab are all there is: the tools, timer, AI and the rest serve the bar's panel as well as the notch, and the notch's
  * own look (Display) is the Notch tab's.
  */
-const CREST_PAGES: PageId[] = ["tools", "timer", "ai", "notices", "plugins", "resources", "window", "accounts", "general"];
+const CREST_PAGES: PageId[] = ["tools", "timer", "ai", "notices", "resources", "window", "accounts", "general"];
 /** With the bar on, the page the notch's own look is on: the Notch tab of the bar's navigation. */
 const NOTCH_TAB: Partial<Record<PageId, PageId>> = { display: "taskbar-notch" };
 /** Whether the bar's navigation holds every page (the bar can run and is on). */
@@ -207,7 +202,6 @@ const sectionPage: Record<string, PageId> = {
   files: "tools",
   calendar: "accounts",
   notices: "notices",
-  plugins: "plugins",
   resources: "resources",
   taskbar: "taskbar",
   "taskbar-items": "taskbar-items",
@@ -384,7 +378,7 @@ export function SettingsView({ chrome }: { chrome?: Chrome }) {
     if (searching && hidden.current) setRows(readRows(hidden.current));
   }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Rows that wait for data (monitors, vault, plugins) join the hidden pages after the first read.
+  // Rows that wait for data (monitors, vault) join the hidden pages after the first read.
   useEffect(() => {
     const root = hidden.current;
     if (!searching || !root) return;
@@ -780,7 +774,6 @@ function CrestHub({ pages, bug, onOpen }: { pages: NavPage[]; bug: boolean; onOp
     timer: "Timer, Wecker und Fokus",
     ai: "Chat und Nutzung der KI-Dienste",
     notices: "Mitteilungen von Windows und Ruhezeiten",
-    plugins: "Erweiterungen von anderen",
     resources: "Prozessor, Speicher und Netz",
     window: "Vollbild, Tastenkürzel und Maus",
   };
@@ -918,7 +911,6 @@ function PageContent({ page }: { page: PageId }) {
         </>
       )}
       {page === "notices" && <NoticesSettings />}
-      {page === "plugins" && <PluginSettings />}
       {page === "resources" && <ResourcesSettings />}
       {page === "ai" && (
         <>
@@ -1904,9 +1896,7 @@ function Weather() {
 /** Show/hide tools and drag to reorder. At least one stays on. */
 function Tools() {
   const s = settings.use();
-  // Plugin tools are listed once their list has been read.
-  plugins.use();
-  // Only listed tools count: one from a plugin that is gone cannot be the one that stays on.
+  // Only tools that exist count towards the one that stays on.
   const enabledCount = s.tools.filter((x) => x.enabled && findTab(x.id)).length;
   const [dragging, setDragging] = useState<string | null>(null);
 

@@ -48,7 +48,7 @@ test("every tool has a name to be found by, the widgets' own tools too", () => {
   const info = Object.fromEntries([...src.matchAll(/^\s+([a-zA-Z]+): \{ label: "([^"]+)"/gm)].map((m) => [m[1], { label: m[2] }]));
   for (const id of TOOL_IDS) assert.ok(toolLabel(id, info), id);
   assert.equal(toolLabel("weather", info), "Wetter");
-  assert.equal(toolLabel("plugin:x", info), undefined);
+  assert.equal(toolLabel("unknown", info), undefined);
 });
 
 test("a tool or a widget is found by its name in any of Crest's languages", () => {

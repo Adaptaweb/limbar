@@ -24,9 +24,6 @@ export interface IntentLocal {
   themes: readonly { id: string; name: string }[];
 }
 
-/** The tools that may be named to Ask: Crest's own, never a plugin's (its id names what the user installed). */
-export const askableTools = (ids: readonly string[]): string[] => ids.filter((id) => !id.startsWith("plugin:"));
-
 /** Ask can answer: a model, and a key or, for a server of the user's own, its address (ai.rs needs no key there). */
 export const askReady = (provider: AskProvider, config: AskProviderConfig, hasKey: boolean): boolean =>
   config.model.trim() !== "" && (hasKey || (provider === "custom" && config.baseUrl.trim() !== ""));

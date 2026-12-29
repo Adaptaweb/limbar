@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.14.0",
+    "date": "2026-12-29",
+    "items": [
+      {
+        "en": "Paste a Google Calendar share or embed link and Limbar adds it, one calendar for each in the link (Settings, Connections)",
+        "es": "Pega un enlace de Google Calendar para compartir o insertar y Limbar lo agrega, un calendario por cada uno del enlace (Configuración, Conexiones)"
+      },
+      {
+        "en": "For a private calendar, a button opens Google's settings, where its secret iCal address is",
+        "es": "Para un calendario privado, un botón abre la configuración de Google, donde está su dirección secreta en formato iCal"
+      },
+      {
+        "en": "The Plugins page is gone. Notices from your scripts keep working",
+        "es": "Se quitó la página de Plugins. Los avisos de tus scripts siguen funcionando"
+      }
+    ]
+  },
+  {
     "version": "1.13.0",
     "date": "2026-12-29",
     "items": [

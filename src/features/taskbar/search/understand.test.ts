@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LauncherApp } from "../../launcher/apps.ts";
 import { SETTINGS } from "./settingsTable.ts";
-import { askReady, askableTools, intentPrompt, parseIntent, type IntentCatalog } from "./understand.ts";
+import { askReady, intentPrompt, parseIntent, type IntentCatalog } from "./understand.ts";
 
 const catalog: IntentCatalog = {
   settings: SETTINGS,
@@ -57,7 +57,6 @@ test("blank values from Ask are not actions: no muted PC, no first app launched"
   for (const reply of ['{"do":"set","id":"volume","to":""}', '{"do":"set","id":"height","to":"  "}', '{"do":"app","name":""}', '{"do":"app","name":"  "}']) assert.equal(parse(reply), null, reply);
 });
 
-test("only Crest's own names go to Ask: the user's themes are matched here, plugins never named", () => {
+test("only Crest's own names go to Ask: the user's themes are matched here", () => {
   assert.deepEqual(parse('{"do":"set","id":"theme","to":"il mio tramonto"}'), { do: "set", id: "theme", to: "custom-1" });
-  assert.deepEqual(askableTools(["timer", "plugin:my-thing", "weather"]), ["timer", "weather"]);
 });

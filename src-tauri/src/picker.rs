@@ -1,4 +1,4 @@
-//! The system's picker for a folder or a file, over the notch: for installing a plugin, restoring a backup, a notice sound and
+//! The system's picker for a folder or a file, over the notch: for a wallpaper folder, restoring a backup, a notice sound and
 //! an app for the Launcher.
 //! The frontend keeps the notch open meanwhile (`holdOpen`), as the dialog takes the pointer and the focus away from it.
 

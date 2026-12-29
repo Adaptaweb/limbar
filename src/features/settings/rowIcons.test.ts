@@ -21,7 +21,6 @@ const FILES = [
   "features/breaks/BreaksSettings.tsx",
   "features/settings/BackupSettings.tsx",
   "features/settings/ResourcesSettings.tsx",
-  "features/plugins/PluginSettings.tsx",
   "notch/SizeSettings.tsx",
   "notch/EdgeSettings.tsx",
   "features/usage/ForecastSettings.tsx",

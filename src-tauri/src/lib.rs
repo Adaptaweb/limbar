@@ -37,7 +37,6 @@ mod notices;
 mod notify_wire;
 mod osd;
 mod picker;
-mod plugins;
 pub mod portable;
 mod power;
 mod privacy;
@@ -95,9 +94,8 @@ pub(crate) fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Res
     std::fs::rename(&tmp, path)
 }
 
-/// Crest's windows only ever show its own pages: a dropped link or a script must not navigate one elsewhere, above all
-/// not to a plugin page, which as the top frame would get the app's commands. Plugins run in their iframe (this
-/// check only sees the top frame).
+/// Crest's windows only ever show its own pages: a dropped link or a script must not navigate one elsewhere, as the
+/// page there would get the app's commands.
 pub(crate) fn own_page(url: &tauri::Url) -> bool {
     match url.scheme() {
         "tauri" | "about" => true,
@@ -294,13 +292,6 @@ pub fn run() {
         .manage(usage::UsageState::default())
         .manage(display::DisplayState::default())
         .manage(calendar::CalendarState::default())
-        .manage(plugins::PluginsState::default())
-        // Plugin pages, each only from its own folder (plugins.rs).
-        .register_asynchronous_uri_scheme_protocol(plugins::SCHEME, |ctx, request, responder| {
-            let app = ctx.app_handle().clone();
-            let webview = ctx.webview_label().to_string();
-            tauri::async_runtime::spawn_blocking(move || responder.respond(plugins::protocol(&app, &webview, &request)));
-        })
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
             hit_test::set_hit_rect,
@@ -552,14 +543,6 @@ pub fn run() {
             notices::notices_copy_code,
             backup::backup_save,
             backup::backup_open,
-            plugins::plugins_list,
-            plugins::plugins_pick,
-            plugins::plugins_stage,
-            plugins::plugins_commit,
-            plugins::plugins_discard,
-            plugins::plugins_remove,
-            plugins::plugins_storage,
-            plugins::plugins_fetch,
             portable::portable_info,
             portable::portable_check,
             portable::portable_install,
@@ -1209,8 +1192,7 @@ mod tests {
     fn windows_stay_on_crests_own_pages() {
         let ok = |u: &str| super::own_page(&u.parse().unwrap());
         assert!(ok("http://tauri.localhost/index.html") && ok("tauri://localhost/") && ok("about:blank"));
-        // A plugin page or a website dropped as a link.
-        assert!(!ok("http://crestplugin.localhost/hello/index.html"));
+        // A website dropped as a link.
         assert!(!ok("https://example.com/") && !ok("file:///C:/Windows/") && !ok("http://tauri.localhost.example.com/"));
     }
 }

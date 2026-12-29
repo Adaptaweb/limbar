@@ -1,5 +1,5 @@
 //! Camera tool: WebView2 asks the host app before a page may use the camera. Crest's own page gets it, for
-//! video only; the microphone and every other page (a plugin frame, anything navigated to) are refused, so
+//! video only; the microphone and every other page (anything navigated to) are refused, so
 //! WebView2 never shows its own prompt either. The grant is not saved in the profile: each request is decided here.
 
 use tauri::WebviewWindow;
@@ -50,7 +50,7 @@ mod tests {
     #[test]
     fn camera_only_for_crests_own_page() {
         assert_eq!(verdict(COREWEBVIEW2_PERMISSION_KIND_CAMERA, "http://tauri.localhost/"), Some(true));
-        assert_eq!(verdict(COREWEBVIEW2_PERMISSION_KIND_CAMERA, "http://crestplugin.localhost/demo/index.html"), Some(false));
+        assert_eq!(verdict(COREWEBVIEW2_PERMISSION_KIND_CAMERA, "http://other.localhost/demo/index.html"), Some(false));
         assert_eq!(verdict(COREWEBVIEW2_PERMISSION_KIND_CAMERA, "https://example.com/"), Some(false));
         assert_eq!(verdict(COREWEBVIEW2_PERMISSION_KIND_CAMERA, "not a url"), Some(false));
         assert_eq!(verdict(COREWEBVIEW2_PERMISSION_KIND_MICROPHONE, "http://tauri.localhost/"), Some(false));

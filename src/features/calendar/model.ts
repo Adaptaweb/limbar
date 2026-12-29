@@ -83,6 +83,44 @@ export function linkHost(link: string): string {
   }
 }
 
+/** The ids of the calendars a Google link shows (`?src=` of an embedded calendar, `?cid=` of a shared one), [] for any other link. */
+function googleIds(u: URL): string[] {
+  if (u.protocol !== "https:" || (u.hostname !== "calendar.google.com" && !(u.hostname === "www.google.com" && u.pathname.startsWith("/calendar/")))) return [];
+  if (/\/ical\//.test(u.pathname)) return [];
+  const shared = u.searchParams.getAll("cid").map((cid) => {
+    if (cid.includes("@")) return cid;
+    try {
+      // The id in base64, without its padding.
+      return new TextDecoder().decode(Uint8Array.from(atob(cid.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
+    } catch {
+      return "";
+    }
+  });
+  return [...new Set([...u.searchParams.getAll("src"), ...shared])].filter((id) => /^[^\s@/]+@[^\s@/]+$/.test(id));
+}
+
+/**
+ * What a pasted link stands for, as addresses to fetch: a Google calendar's page, share link or embed code becomes the public
+ * iCal address of each calendar in it, which Google serves only while that calendar is public. Any other link stays as it is.
+ */
+export function calendarLinks(pasted: string): string[] {
+  const embed = /<iframe[^>]*\ssrc=["']([^"']+)["']/i.exec(pasted);
+  const link = (embed ? embed[1].replace(/&amp;/g, "&") : pasted).trim();
+  if (!link) return [];
+  try {
+    const ids = googleIds(new URL(link.includes("://") ? link : `https://${link}`));
+    if (ids.length) return ids.map((id) => `https://calendar.google.com/calendar/ical/${encodeURIComponent(id)}/public/basic.ics`);
+  } catch {
+    // Not a link: linkHost refuses it.
+  }
+  return [link];
+}
+
+/** A link to a Google page that names no calendar: it holds nothing to read. */
+export function isGooglePage(link: string): boolean {
+  return linkHost(link) === "calendar.google.com" && !/\/ical\//.test(link);
+}
+
 export function startOfDay(t: number): number {
   const d = new Date(t);
   d.setHours(0, 0, 0, 0);

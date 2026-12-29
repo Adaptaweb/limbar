@@ -19,7 +19,7 @@ pub const MAX_PART_TTL: u64 = 24 * 60 * 60;
 pub const MAX_ASK_OPTIONS: usize = 4;
 pub const MAX_ASK_TIMEOUT: u64 = 600;
 
-/// Icons a custom part or a plugin may name; drawn from Crest's own set (src/features/plugins/icons.tsx), never loaded from outside.
+/// Icons a custom part may name; drawn from Crest's own set (src/notch/row/parts/scriptIcons.tsx), never loaded from outside.
 pub const ICONS: &[&str] = &[
     "puzzle", "star", "heart", "bell", "clock", "timer", "calendar", "cloud", "sun", "moon", "chart", "code", "terminal", "music", "book",
     "quote", "globe", "rocket", "lightning", "check", "warning", "flag", "fire", "coffee", "game", "build", "bug", "branch", "download",
@@ -77,7 +77,7 @@ pub struct Part {
     /// 0 to 100.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progress: Option<f64>,
-    /// A tool id (`timer`) or a plugin's (`plugin:hello-crest`) the notch opens on when the part is clicked.
+    /// A tool id (`timer`) the notch opens on when the part is clicked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open: Option<String>,
     /// Seconds until the part goes by itself.
@@ -361,9 +361,9 @@ mod tests {
 
     #[test]
     fn parts() {
-        let r = parse(br#"{"part":{"id":"build","text":" Compiling ","icon":"build","progress":40,"open":"plugin:hello-crest","ttl":60}}"#).unwrap();
+        let r = parse(br#"{"part":{"id":"build","text":" Compiling ","icon":"build","progress":40,"open":"timer","ttl":60}}"#).unwrap();
         let p = r.part.unwrap();
-        assert_eq!((p.text.as_deref(), p.icon.as_deref(), p.progress, p.open.as_deref(), p.ttl), (Some("Compiling"), Some("build"), Some(40.0), Some("plugin:hello-crest"), Some(60)));
+        assert_eq!((p.text.as_deref(), p.icon.as_deref(), p.progress, p.open.as_deref(), p.ttl), (Some("Compiling"), Some("build"), Some(40.0), Some("timer"), Some(60)));
         // A part needs no title.
         assert!(parse(br#"{"part":{"id":"a","progress":0}}"#).is_ok());
         assert_eq!(parse(br#"{"part":{"id":"a"}}"#), Err("part-empty"));
